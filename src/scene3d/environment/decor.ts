@@ -50,6 +50,12 @@ export function buildDecor(ctx: SceneContext) {
         left.raycast = () => undefined;
         const right = new THREE.Mesh(wingGeo, birdMat);
         right.raycast = () => undefined;
+        // Decor birds must never cast shadows: on the transparent arena
+        // floor their silhouettes read as gameplay markers.
+        for (const mesh of [bodyMesh, left, right]) {
+          mesh.castShadow = false;
+          mesh.receiveShadow = false;
+        }
         bird.add(left, right);
         flockGroup.add(bird);
         birds.push({ group: bird, left, right, phase: rng() * Math.PI * 2 });
@@ -86,6 +92,10 @@ export function buildDecor(ctx: SceneContext) {
       right.scale.set(0.17, 0.13, 1);
       right.position.x = 0.085;
       right.raycast = () => undefined;
+      for (const mesh of [left, right]) {
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+      }
       const leftPivot = new THREE.Group();
       leftPivot.add(left);
       const rightPivot = new THREE.Group();
