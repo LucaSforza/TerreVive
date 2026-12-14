@@ -217,6 +217,13 @@ describe('localized log and validation', () => {
     expect(t('log.bounce', { player: 'Anna', card: 'n-bruto' })).toContain('torna in mano');
   });
 
+  it('land and element params are translated once, from raw values', () => {
+    setLang('en');
+    const text = t('land.place', { remaining: 2, land: 'neutra' });
+    expect(text).toContain('neutral');
+    expect(text).not.toContain('land.');
+  });
+
   it('parameter interpolation and the main UI keys', () => {
     setLang('en');
     expect(t('game.winner', { player: 'Luca' })).toBe('Luca wins!');

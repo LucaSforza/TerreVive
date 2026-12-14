@@ -20,7 +20,6 @@ import {
   getLang,
   initI18n,
   keywordInfo,
-  landName,
   onLangChange,
   setLang,
   t,
@@ -1024,7 +1023,7 @@ function landActionsHtml(): string {
   const player = game.players[game.turn];
   if (game.pendingLand) {
     return `<div class="land-actions pending">
-      <span>${esc(t('land.place', { remaining: game.pendingLand.remaining, land: landName(game.pendingLand.type) }))}</span>
+      <span>${esc(t('land.place', { remaining: game.pendingLand.remaining, land: game.pendingLand.type }))}</span>
       <button type="button" class="ghost small" data-action="cancel-land">${esc(game.pendingLand.placed ? t('land.giveUpRest') : t('common.cancel'))}</button>
     </div>`;
   }
