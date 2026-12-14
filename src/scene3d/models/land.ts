@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sceneAssets } from '../shared/assets';
 import type { LandType } from '../../engine';
 import type { SceneContext } from '../shared/context';
 import { HEX_R, TOP_Y, OWNER_COLORS, ELEMENT_PALETTE } from '../shared/constants';
@@ -22,6 +23,23 @@ export function islandBase(ctx: SceneContext,
 ): THREE.Group {
   const { mat, GEO, add, detail, groundMat, LAND_GROUND, grassGeo, dryGrassGeo, reedGeo, grassMat, makeInstanced, foamFx, rippleFx, pulseFx, ownedBasic, hexRingGeo, gradientMap, ownedMaterials } = ctx;
   const group = new THREE.Group();
+  const model = sceneAssets.islet;
+  if (model) {
+    // Realistic rock column from the Blender model (3 variants), with a PBR
+    // top surface per land type.
+    const variant = ['A', 'B', 'C'][Math.floor(rng() * 3)];
+    const body = model.getObjectByName(`Islet_${variant}`)?.clone(true);
+    const top = model.getObjectByName(`Islet_${variant}_Top`)?.clone(true) as THREE.Mesh | undefined;
+    if (body && top) {
+      body.rotation.y = Math.floor(rng() * 6) * (Math.PI / 3);
+      top.rotation.y = body.rotation.y;
+      top.material = ctx.groundPbr(LAND_GROUND[kind]);
+      top.receiveShadow = true;
+      group.add(body, top);
+      addIsletTrim(ctx, group, owner);
+      return group;
+    }
+  }
   // top surface with procedural texture, side in earth/rock
   const topMat = groundMat(LAND_GROUND[kind]);
   const sideMat = groundMat(kind === 'fuoco' ? 'basalt' : 'land', rockColor);
@@ -92,6 +110,20 @@ export function islandBase(ctx: SceneContext,
 }
 
 const _dummy = new THREE.Object3D();
+/** Owner-coloured band and light rim on the islet's top edge (readability). */
+function addIsletTrim(ctx: SceneContext, group: THREE.Group, owner: number | null): void {
+  const { mat, GEO, add, ownedBasic, hexRingGeo } = ctx;
+  const bandColor = owner === null ? 0xb9ab8f : OWNER_COLORS[owner];
+  const bandMat = mat(bandColor, owner === null ? 0 : bandColor, owner === null ? 0 : 0.3);
+  bandMat.side = THREE.DoubleSide;
+  add(group, GEO.hexBand, bandMat, [0, 0.4, 0], [1, 1, 1], [0, 0, 0], false);
+  const rim = new THREE.Mesh(hexRingGeo, ownedBasic(0xffffff, 0.12));
+  rim.scale.setScalar(0.97);
+  rim.position.y = TOP_Y + 0.008;
+  rim.raycast = () => undefined;
+  group.add(rim);
+}
+
 export function composeMatrix(ctx: SceneContext, x: number, y: number, z: number, rotY: number, sx: number, sy: number, sz: number): THREE.Matrix4 {
   const { mat, GEO, add, detail, groundMat, LAND_GROUND, grassGeo, dryGrassGeo, reedGeo, grassMat, makeInstanced, foamFx, rippleFx, pulseFx, ownedBasic, hexRingGeo, gradientMap, ownedMaterials } = ctx;
   _dummy.position.set(x, y, z);

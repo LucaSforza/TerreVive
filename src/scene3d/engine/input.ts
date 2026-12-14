@@ -88,7 +88,7 @@ export function createInput(ctx: SceneContext) {
       canvas.style.cursor = 'grabbing';
       const sign = Math.cos(ctx.azimuthBase) >= 0 ? 1 : -1;
       ctx.userYaw = clamp(startYaw + sign * dx * 0.005, -0.35, 0.35);
-      ctx.userPitch = clamp(startPitch + dy * 0.0035, -0.2, 0.2);
+      ctx.userPitch = clamp(startPitch + dy * 0.0035, -0.25, 0.5);
     }
   };
   const endPointer = (e: PointerEvent, cancelled: boolean): void => {

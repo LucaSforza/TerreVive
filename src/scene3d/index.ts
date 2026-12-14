@@ -20,7 +20,7 @@ import { buildAtmosphere } from './environment/atmosphere';
 import { buildWater } from './environment/water';
 import { buildDecor } from './environment/decor';
 import { buildPollen } from './environment/pollen';
-import { buildStadium } from './stadium/stadium';
+import { buildArena } from './stadium/arena';
 import { createFx } from './engine/tweens';
 import { createElixirFx } from './engine/elixirFx';
 import { createSync } from './engine/sync';
@@ -72,6 +72,7 @@ export function createBoardScene(
     distCurrent: 20,
     stadiumYawCurrent: 0,
     events,
+    introT: 0,
     insetTop: 0,
     insetBottom: 0,
   } as SceneContext;
@@ -135,7 +136,7 @@ export function createBoardScene(
   Object.assign(ctx, buildWater(ctx));
   Object.assign(ctx, buildDecor(ctx));
   Object.assign(ctx, buildPollen(ctx));
-  Object.assign(ctx, buildStadium(ctx));
+  Object.assign(ctx, buildArena(ctx));
   Object.assign(ctx, createFx(ctx));
   Object.assign(ctx, createElixirFx(ctx));
   Object.assign(ctx, createSync(ctx));

@@ -45,6 +45,8 @@ export interface SceneContext {
   /** HUD-covered screen bands (CSS px), see BoardScene.setInsets. */
   events: SceneEvents;
   playHarvest: (from: THREE.Vector3, to: THREE.Vector3, owner: number, tag: string) => void;
+  /** Seconds into the opening camera shot. */
+  introT: number;
   insetTop: number;
   insetBottom: number;
   // shared materials and geometries
@@ -76,6 +78,7 @@ export interface SceneContext {
     seed?: number,
   ) => THREE.CanvasTexture;
   groundTextures: Record<GroundKind, THREE.CanvasTexture>;
+  groundPbr: (kind: GroundKind) => THREE.MeshStandardMaterial;
   groundMat: (kind: GroundKind, tint?: number) => THREE.MeshToonMaterial;
   LAND_GROUND: Record<LandType | 'well' | 'god', GroundKind>;
   // instanced grass and ambient FX registries

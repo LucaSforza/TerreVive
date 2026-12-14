@@ -6,6 +6,9 @@ import { TOP_Y, OWNER_COLORS } from '../shared/constants';
 import type { CreatureRec } from '../shared/types';
 
 /** Render loop: camera, environment, stadium, creatures and FX animation. */
+const INTRO_DUR = 3.6;
+const easeInOutSine = (k: number): number => 0.5 - 0.5 * Math.cos(Math.PI * k);
+
 export function createLoop(ctx: SceneContext) {
   const {
     renderer, scene, camera, camTarget, windUniform, instancedRecs, inScene,
@@ -70,9 +73,16 @@ export function createLoop(ctx: SceneContext) {
 
     // smooth camera toward the target azimuth, polar and distance
     const damp = 1 - Math.exp(-dt * 5.5);
-    ctx.azimuthCurrent = lerp(ctx.azimuthCurrent, ctx.azimuthBase + ctx.userYaw, damp);
-    ctx.polarCurrent = lerp(ctx.polarCurrent, 0.85 + ctx.userPitch, damp);
-    ctx.distCurrent = lerp(ctx.distCurrent, ctx.distTarget, damp);
+    // Opening shot: low over the sea with the sky and the stands, sweeping
+    // down onto the board (skipped when animations are off).
+    if (ctx.introT < INTRO_DUR && ctx.animationsEnabled) ctx.introT += dt;
+    else ctx.introT = INTRO_DUR;
+    const intro = 1 - easeInOutSine(clamp(ctx.introT / INTRO_DUR, 0, 1));
+    const introDamp = intro > 0 ? 1 : damp;
+    ctx.azimuthCurrent = lerp(ctx.azimuthCurrent, ctx.azimuthBase + ctx.userYaw + intro * 0.95, introDamp);
+    ctx.polarCurrent = lerp(ctx.polarCurrent, 0.85 + ctx.userPitch + intro * 0.55, introDamp);
+    ctx.distCurrent = lerp(ctx.distCurrent, ctx.distTarget + intro * 9, introDamp);
+    camTarget.y = 0.3 + intro * 4.2;
     camera.position.set(
       camTarget.x + ctx.distCurrent * Math.sin(ctx.polarCurrent) * Math.sin(ctx.azimuthCurrent),
       camTarget.y + ctx.distCurrent * Math.cos(ctx.polarCurrent),
@@ -95,8 +105,12 @@ export function createLoop(ctx: SceneContext) {
     }
     // the stadium rotates with player 2's flip: the near side of the stands
     // always stays the one nearest the camera
-    ctx.stadiumYawCurrent = lerp(ctx.stadiumYawCurrent, ctx.azimuthBase, damp);
-    stadium.rotation.y = ctx.stadiumYawCurrent;
+    // The procedural stadium is asymmetric (low near side) and turns with the
+    // flip; the Blender amphitheatre is symmetric and stays put.
+    if (!stadium.userData.fixed) {
+      ctx.stadiumYawCurrent = lerp(ctx.stadiumYawCurrent, ctx.azimuthBase, damp);
+      stadium.rotation.y = ctx.stadiumYawCurrent;
+    }
 
     if (ctx.animationsEnabled) {
       envTime += dt;
