@@ -820,12 +820,12 @@ function cardBackHtml(extraClass = ''): string {
   </span>`;
 }
 
-/** Energy as filled and empty gems (the number remains the source of truth). */
-function gemsHtml(energy: number): string {
-  const slots = Math.min(16, Math.max(10, energy));
+/** Elixir as filled and empty gems (the number remains the source of truth). */
+function gemsHtml(elixir: number): string {
+  const slots = Math.min(16, Math.max(10, elixir));
   let pips = '';
-  for (let i = 0; i < slots; i++) pips += `<span class="gem ${i < energy ? 'full' : 'empty'}"></span>`;
-  return `<span class="gems" role="img" aria-label="${esc(t('game.energyAria', { energy: energy }))}">${pips}</span><strong class="gems-num">${energy}</strong>`;
+  for (let i = 0; i < slots; i++) pips += `<span class="gem ${i < elixir ? 'full' : 'empty'}"></span>`;
+  return `<span class="gems" role="img" aria-label="${esc(t('game.elixirAria', { elixir: elixir }))}">${pips}</span><strong class="gems-num">${elixir}</strong>`;
 }
 
 function cardDetailHtml(): string {
@@ -1275,7 +1275,7 @@ function playerBar(idx: number, label: string): string {
   const active = game!.turn === idx && game!.winner === null;
   return `<div class="player-bar ${active ? 'active' : ''}" style="--owner:${OWNER_COLORS[idx]}">
     <span class="pb-name">${info.emoji} ${esc(p.name)} <small>${label}</small></span>
-    <span class="pb-stats"><span title="${esc(t('game.godHealth'))}">❤️ ${p.hp}</span><span class="pb-energy" title="${esc(t('common.energy'))}">💎${gemsHtml(p.energy)}</span></span>
+    <span class="pb-stats"><span title="${esc(t('game.godHealth'))}">❤️ ${p.hp}</span><span class="pb-elixir" title="${esc(t('common.elixir'))}">💎${gemsHtml(p.elixir)}</span></span>
   </div>`;
 }
 
@@ -1336,8 +1336,8 @@ function detailHtml(): string {
     const playable = cardPlayable(game, game.turn, def);
     const noTarget = def.type === 'event' && !['damage', 'heal', 'empower', 'bounce'].includes(def.effect?.kind ?? '');
     const hint = !playable
-      ? def.cost > game.players[game.turn].energy
-        ? t('detail.needEnergy', { cost: def.cost })
+      ? def.cost > game.players[game.turn].elixir
+        ? t('detail.needElixir', { cost: def.cost })
         : def.req > landCount(game, game.turn, def.element as Element)
           ? t('detail.needLands', { req: def.req, element: def.element })
           : t('detail.noFreeLand')
@@ -1358,7 +1358,7 @@ function detailHtml(): string {
   const cell = cellAt(game, selection.col, selection.row);
   if (cell.god !== null) {
     const p = game.players[cell.god];
-    return `<div class="detail"><div class="detail-main"><strong>${esc(t('detail.godOf', { player: p.name }))}</strong><p>${esc(t('detail.godBody', { hp: p.hp, energy: p.energy }))}</p></div>
+    return `<div class="detail"><div class="detail-main"><strong>${esc(t('detail.godOf', { player: p.name }))}</strong><p>${esc(t('detail.godBody', { hp: p.hp, elixir: p.elixir }))}</p></div>
       <div class="detail-actions"><button type="button" class="ghost small" data-action="deselect">${esc(t('common.close'))}</button></div></div>`;
   }
   if (cell.well) {
@@ -1445,7 +1445,7 @@ function landActionsHtml(): string {
     ${btn('two-neutral', t('land.twoNeutral'))}
     ${btn('element', `${el.emoji} ${t('land.oneElement', { element: player.element })}`)}
     ${btn('draw', t('land.draw'))}
-    ${btn('energy', t('land.plusEnergy'))}
+    ${btn('elixir', t('land.plusElixir'))}
   </div>`;
 }
 

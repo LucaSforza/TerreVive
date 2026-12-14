@@ -60,7 +60,7 @@ const en = {
   'common.settings': 'Settings',
   'common.language': 'Language',
   'common.invalidAction': 'Invalid action.',
-  'common.energy': 'Energy',
+  'common.elixir': 'Elixir',
   'common.cards': '{count} cards',
 
   'home.tagline':
@@ -192,7 +192,7 @@ const en = {
   'card.structureTitle': 'Structure: cannot move or attack',
   'card.attackTitle': 'Attack {atk}',
   'card.healthTitle': 'Health {hp}',
-  'card.costTitle': 'Energy cost: {cost}',
+  'card.costTitle': 'Elixir cost: {cost}',
   'card.reqTitle': 'Requires {req} {element} land(s)',
   'card.noReqTitle': '{element} card: no land required',
   'card.copiesTitle': 'Copies in the deck',
@@ -287,13 +287,13 @@ const en = {
   'rules.title': 'How to play',
   'rules.objective': '<strong>Goal:</strong> reduce the enemy god’s health (20) to 0.',
   'rules.turn':
-    '<strong>Each turn</strong> you gain +3 energy 💎 and draw 1 card. Then, once per turn, choose a <strong>land action</strong>: create 2 neutral lands, 1 land of your element, draw 1 card, or gain +1 energy. Lands rise on empty tiles adjacent to one of your lands or your god: you build the board.',
+    '<strong>Each turn</strong> you gain +3 elixir 💎 and draw 1 card. Then, once per turn, choose a <strong>land action</strong>: create 2 neutral lands, 1 land of your element, draw 1 card, or gain +1 elixir. Lands rise on empty tiles adjacent to one of your lands or your god: you build the board.',
   'rules.cards':
-    '<strong>Cards:</strong> creatures and structures are summoned by paying energy onto one of your free lands; some require a number of lands of their element. Events take effect immediately.',
+    '<strong>Cards:</strong> creatures and structures are summoned by paying elixir onto one of your free lands; some require a number of lands of their element. Events take effect immediately.',
   'rules.creatures':
     '<strong>Creatures:</strong> each turn, each creature can move 1 hex onto a free land and attack once (in any order), but not on the turn it is summoned, unless it has Haste. Combat damage is mutual and simultaneous. A creature adjacent to the enemy god can attack it.',
   'rules.wells':
-    '<strong>Wells 💎:</strong> each well holds a charge of elixir. At the end of your turn, for each <strong>charged</strong> well with at least one of your creatures adjacent to it, gain +1 energy and the well empties (at most 1 energy per well, however many creatures are adjacent). If nobody is adjacent, the charge stays. Empty wells refill at the start of the next turn.',
+    '<strong>Wells 💎:</strong> each well holds a charge of elixir. At the end of your turn, for each <strong>charged</strong> well with at least one of your creatures adjacent to it, gain +1 elixir and the well empties (at most 1 elixir per well, however many creatures are adjacent). If nobody is adjacent, the charge stays. Empty wells refill at the start of the next turn.',
   'rules.decks':
     '<strong>Decks:</strong> {size} cards, at most {max} copies of each card (Legendary cards: at most 1 copy), only neutral cards and cards of one element. You can build your own in the Decks section.',
   'rules.keywords': 'Keywords',
@@ -310,13 +310,13 @@ const en = {
   'tutorial.step1':
     'Welcome to Terre Vive! Your god is at the bottom (❤️ 20), the enemy god at the top. Reduce the enemy god’s health to 0 to win.',
   'tutorial.step2':
-    'Each turn you gain +3 energy 💎 and draw a card. First, use the land action to raise new islets from the sea, starting from your god.',
+    'Each turn you gain +3 elixir 💎 and draw a card. First, use the land action to raise new islets from the sea, starting from your god.',
   'tutorial.step3':
-    'Summon creatures onto your lands by paying energy. Some cards require lands of their element: you can see them carved on the sides of the card frame.',
+    'Summon creatures onto your lands by paying elixir. Some cards require lands of their element: you can see them carved on the sides of the card frame.',
   'tutorial.step4':
     'Tap one of your creatures to move it (blue tiles) or attack (red tiles). Combat damage is mutual!',
   'tutorial.step5':
-    'Move creatures next to the crystal wells 💎: at the end of your turn you will collect their elixir (+1 energy per charged well, which then refills at the start of the next turn). Then cross the board and attack the enemy god. Have a great match!',
+    'Move creatures next to the crystal wells 💎: at the end of your turn you will collect their elixir (+1 elixir per charged well, which then refills at the start of the next turn). Then cross the board and attack the enemy god. Have a great match!',
 
   'game.quit': 'Leave the match',
   'game.opponent': 'opponent',
@@ -338,22 +338,22 @@ const en = {
   'game.changeSettings': 'Change settings',
   'game.mainMenu': 'Main menu',
   'game.godHealth': 'God health',
-  'game.energyAria': 'Energy {energy}',
+  'game.elixirAria': 'Elixir {elixir}',
   'game.opponentHandAria': 'Cards in the opponent’s hand: {count}',
   'game.noCards': 'no cards',
   'game.cellAria': 'Tile {col},{row}',
 
-  'detail.needEnergy': 'You need {cost} energy.',
+  'detail.needElixir': 'You need {cost} elixir.',
   'detail.needLands': 'You need {req} {element} land(s).',
   'detail.noFreeLand': 'No free land of yours to summon onto.',
   'detail.tapLand': 'Tap one of your highlighted lands to summon.',
   'detail.tapTarget': 'Tap a highlighted target.',
   'detail.play': 'Play',
   'detail.godOf': '👑 {player}’s god',
-  'detail.godBody': '❤️ {hp} · 💎 {energy}. Attack it with an adjacent creature.',
+  'detail.godBody': '❤️ {hp} · 💎 {elixir}. Attack it with an adjacent creature.',
   'detail.wellTitle': '💎 Crystal well',
   'detail.wellBody':
-    'Each well holds a charge of elixir. At the end of your turn, if one of your creatures is adjacent to a charged well, you collect +1 energy and the well empties; it refills at the start of the next turn. At most 1 energy per well.',
+    'Each well holds a charge of elixir. At the end of your turn, if one of your creatures is adjacent to a charged well, you collect +1 elixir and the well empties; it refills at the start of the next turn. At most 1 elixir per well.',
   'detail.wellCharged': 'Charged with elixir.',
   'detail.wellDischarged': 'Empty: it refills at the start of the next turn.',
   'detail.canMove': 'Can move (blue). ',
@@ -372,23 +372,23 @@ const en = {
   'land.twoNeutral': '🏝️ 2 neutral lands',
   'land.oneElement': '1 {element} land',
   'land.draw': '🃏 Draw',
-  'land.plusEnergy': '💎 +1 energy',
+  'land.plusElixir': '💎 +1 elixir',
   'land.actionAria': 'Land action',
 
   // Match log (engine).
   'log.gameStarted': 'Match started: {player} against {player2}.',
   'log.fatigue': '{player} is out of cards: fatigue, {amount} damage to the god.',
   'log.handFullDiscard': '{player}’s hand is full: {card} is discarded.',
-  'log.structureEnergy': '{card}: +{amount} energy.',
+  'log.structureElixir': '{card}: +{amount} elixir.',
   'log.structureHealGod': '{card}: god healed by {amount}.',
   'log.structureHealCreatures': '{card}: creatures healed by {amount}.',
   'log.structureBuffCreatures': '{card}: creatures buffed.',
-  'log.turnOf': '{player}’s turn ({energy} energy).',
+  'log.turnOf': '{player}’s turn ({elixir} elixir).',
   'log.shieldBlocks': '{card}’s shield prevents the damage.',
   'log.destroyed': '{card} is destroyed.',
   'log.wins': '{player} wins the match!',
   'log.landActionDraw': '{player} uses the land action to draw.',
-  'log.landActionEnergy': '{player} uses the land action for +1 energy.',
+  'log.landActionElixir': '{player} uses the land action for +1 elixir.',
   'log.landCreated': '{player} creates a {land} land.',
   'log.summon': '{player} summons {card} ({atk}/{hp}).',
   'log.playEvent': '{player} plays {card}.',
@@ -396,8 +396,8 @@ const en = {
   'log.attackGod': '{card} attacks the god for {amount}.',
   'log.attack': '{card} attacks {card2} ({amount} damage).',
   'log.attackRetaliation': '{card} attacks {card2} ({amount} damage, {retaliation} retaliation).',
-  'log.harvest': '{player} collects {amount} energy from the wells.',
-  'log.harvestWell': '{player} collects the elixir from the well at {col},{row} (+1 energy).',
+  'log.harvest': '{player} collects {amount} elixir from the wells.',
+  'log.harvestWell': '{player} collects the elixir from the well at {col},{row} (+1 elixir).',
   'log.wellsRecharged': 'The wells refill with elixir ({amount}).',
   'log.lastBreath': '{card}’s Last Breath triggers.',
   'log.tokenSummon': '{player} summons {card}.',
@@ -415,7 +415,7 @@ const en = {
   'err.landNotPlaceable':
     'Land cannot be placed there: it needs an empty tile adjacent to one of your lands or your god.',
   'err.cardNotInHand': 'Card not in hand.',
-  'err.notEnoughEnergy': 'You need {cost} energy, you have {have}.',
+  'err.notEnoughElixir': 'You need {cost} elixir, you have {have}.',
   'err.needLands': 'You need {req} {element} land(s).',
   'err.chooseSummonLand': 'Choose one of your free lands to summon onto.',
   'err.summonOwnLandOnly': 'You can only summon onto one of your free lands.',
@@ -459,7 +459,7 @@ const it: Record<MsgKey, string> = {
   'common.settings': 'Impostazioni',
   'common.language': 'Lingua',
   'common.invalidAction': 'Azione non valida.',
-  'common.energy': 'Energia',
+  'common.elixir': 'Elisir',
   'common.cards': '{count} carte',
 
   'home.tagline':
@@ -589,7 +589,7 @@ const it: Record<MsgKey, string> = {
   'card.structureTitle': 'Struttura: immobile, non attacca',
   'card.attackTitle': 'Attacco {atk}',
   'card.healthTitle': 'Vita {hp}',
-  'card.costTitle': 'Costo in energia: {cost}',
+  'card.costTitle': 'Costo in elisir: {cost}',
   'card.reqTitle': 'Richiede {req} terra/e {element}',
   'card.noReqTitle': 'Carta {element}: nessuna terra richiesta',
   'card.copiesTitle': 'Copie nel mazzo',
@@ -684,13 +684,13 @@ const it: Record<MsgKey, string> = {
   'rules.title': 'Come si gioca',
   'rules.objective': '<strong>Obiettivo:</strong> ridurre a 0 la vita (20) del dio avversario.',
   'rules.turn':
-    '<strong>Ogni turno</strong> ricevi +3 energia 💎 e peschi 1 carta. Poi, una volta per turno, scegli un’<strong>azione terra</strong>: crea 2 terre neutrali, 1 terra del tuo elemento, pesca 1 carta oppure +1 energia. Le terre emergono su celle vuote adiacenti a una tua terra o al tuo dio: la plancia la costruisci tu.',
+    '<strong>Ogni turno</strong> ricevi +3 elisir 💎 e peschi 1 carta. Poi, una volta per turno, scegli un’<strong>azione terra</strong>: crea 2 terre neutrali, 1 terra del tuo elemento, pesca 1 carta oppure +1 elisir. Le terre emergono su celle vuote adiacenti a una tua terra o al tuo dio: la plancia la costruisci tu.',
   'rules.cards':
-    '<strong>Carte:</strong> creature e strutture si evocano pagando energia su una tua terra libera; alcune richiedono un certo numero di terre del loro elemento. Gli eventi hanno effetto immediato.',
+    '<strong>Carte:</strong> creature e strutture si evocano pagando elisir su una tua terra libera; alcune richiedono un certo numero di terre del loro elemento. Gli eventi hanno effetto immediato.',
   'rules.creatures':
     '<strong>Creature:</strong> ogni turno ciascuna può muovere di 1 esagono su una terra libera e attaccare 1 volta (in qualsiasi ordine), ma non nel turno in cui è evocata, salvo Scatto. In combattimento il danno è reciproco e simultaneo. Una creatura adiacente al dio nemico può attaccarlo.',
   'rules.wells':
-    '<strong>Pozzi 💎:</strong> ogni pozzo contiene una carica di elisir. A fine turno, per ogni pozzo <strong>carico</strong> con almeno una tua creatura adiacente raccogli +1 energia e il pozzo si svuota (massimo 1 energia per pozzo, anche con più creature adiacenti). Se nessuno è adiacente, la carica resta. I pozzi scarichi si ricaricano a inizio del turno successivo.',
+    '<strong>Pozzi 💎:</strong> ogni pozzo contiene una carica di elisir. A fine turno, per ogni pozzo <strong>carico</strong> con almeno una tua creatura adiacente raccogli +1 elisir e il pozzo si svuota (massimo 1 elisir per pozzo, anche con più creature adiacenti). Se nessuno è adiacente, la carica resta. I pozzi scarichi si ricaricano a inizio del turno successivo.',
   'rules.decks':
     '<strong>Mazzi:</strong> {size} carte, massimo {max} copie per carta (carte leggendarie: massimo 1 copia), solo carte neutre e di un elemento. Puoi crearne di tuoi nella sezione Mazzi.',
   'rules.keywords': 'Parole chiave',
@@ -707,13 +707,13 @@ const it: Record<MsgKey, string> = {
   'tutorial.step1':
     'Benvenuto a Terre Vive! Il tuo dio è in basso (❤️ 20), quello nemico in alto. Vince chi riduce a 0 la vita del dio avversario.',
   'tutorial.step2':
-    'Ogni turno ricevi +3 energia 💎 e peschi una carta. Prima cosa: usa l’azione terra per far emergere nuove isolette dal mare, partendo dal tuo dio.',
+    'Ogni turno ricevi +3 elisir 💎 e peschi una carta. Prima cosa: usa l’azione terra per far emergere nuove isolette dal mare, partendo dal tuo dio.',
   'tutorial.step3':
-    'Evoca le creature sulle tue terre pagando energia. Alcune carte richiedono terre del loro elemento: le vedi incise sui lati della cornice della carta.',
+    'Evoca le creature sulle tue terre pagando elisir. Alcune carte richiedono terre del loro elemento: le vedi incise sui lati della cornice della carta.',
   'tutorial.step4':
     'Tocca una tua creatura per muoverla (celle azzurre) o attaccare (celle rosse). Il danno in combattimento è reciproco!',
   'tutorial.step5':
-    'Avvicina le creature ai pozzi di cristallo 💎: a fine turno raccoglierai il loro elisir (+1 energia per pozzo carico, che si ricarica a inizio del turno successivo). Poi attraversa la plancia e attacca il dio nemico. Buona partita!',
+    'Avvicina le creature ai pozzi di cristallo 💎: a fine turno raccoglierai il loro elisir (+1 elisir per pozzo carico, che si ricarica a inizio del turno successivo). Poi attraversa la plancia e attacca il dio nemico. Buona partita!',
 
   'game.quit': 'Esci dalla partita',
   'game.opponent': 'avversario',
@@ -736,22 +736,22 @@ const it: Record<MsgKey, string> = {
   'game.changeSettings': 'Cambia impostazioni',
   'game.mainMenu': 'Menu principale',
   'game.godHealth': 'Vita del dio',
-  'game.energyAria': 'Energia {energy}',
+  'game.elixirAria': 'Elisir {elixir}',
   'game.opponentHandAria': 'Carte in mano all’avversario: {count}',
   'game.noCards': 'nessuna carta',
   'game.cellAria': 'Cella {col},{row}',
 
-  'detail.needEnergy': 'Servono {cost} energia.',
+  'detail.needElixir': 'Servono {cost} elisir.',
   'detail.needLands': 'Servono {req} terre {element}.',
   'detail.noFreeLand': 'Nessuna tua terra libera dove evocare.',
   'detail.tapLand': 'Tocca una tua terra evidenziata per evocare.',
   'detail.tapTarget': 'Tocca un bersaglio evidenziato.',
   'detail.play': 'Gioca',
   'detail.godOf': '👑 Dio di {player}',
-  'detail.godBody': '❤️ {hp} · 💎 {energy}. Attaccalo con una creatura adiacente.',
+  'detail.godBody': '❤️ {hp} · 💎 {elixir}. Attaccalo con una creatura adiacente.',
   'detail.wellTitle': '💎 Pozzo di cristallo',
   'detail.wellBody':
-    'Ogni pozzo contiene una carica di elisir. A fine turno, se una tua creatura è adiacente a un pozzo carico, raccogli +1 energia e il pozzo si svuota; si ricarica a inizio del turno successivo. Massimo 1 energia per pozzo.',
+    'Ogni pozzo contiene una carica di elisir. A fine turno, se una tua creatura è adiacente a un pozzo carico, raccogli +1 elisir e il pozzo si svuota; si ricarica a inizio del turno successivo. Massimo 1 elisir per pozzo.',
   'detail.wellCharged': 'Carico di elisir.',
   'detail.wellDischarged': 'Scarico: si ricarica a inizio del turno successivo.',
   'detail.canMove': 'Può muovere (azzurro). ',
@@ -770,22 +770,22 @@ const it: Record<MsgKey, string> = {
   'land.twoNeutral': '🏝️ 2 terre neutrali',
   'land.oneElement': '1 terra {element}',
   'land.draw': '🃏 Pesca',
-  'land.plusEnergy': '💎 +1 energia',
+  'land.plusElixir': '💎 +1 elisir',
   'land.actionAria': 'Azione terra',
 
   'log.gameStarted': 'Partita iniziata: {player} contro {player2}.',
   'log.fatigue': '{player} non ha più carte: fatica, {amount} danni al dio.',
   'log.handFullDiscard': '{player} ha la mano piena: {card} viene scartata.',
-  'log.structureEnergy': '{card}: +{amount} energia.',
+  'log.structureElixir': '{card}: +{amount} elisir.',
   'log.structureHealGod': '{card}: dio curato di {amount}.',
   'log.structureHealCreatures': '{card}: creature curate di {amount}.',
   'log.structureBuffCreatures': '{card}: creature potenziate.',
-  'log.turnOf': 'Turno di {player} ({energy} energia).',
+  'log.turnOf': 'Turno di {player} ({elixir} elisir).',
   'log.shieldBlocks': 'Lo scudo di {card} annulla il danno.',
   'log.destroyed': '{card} viene distrutta.',
   'log.wins': '{player} vince la partita!',
   'log.landActionDraw': '{player} usa l’azione terra per pescare.',
-  'log.landActionEnergy': '{player} usa l’azione terra per +1 energia.',
+  'log.landActionElixir': '{player} usa l’azione terra per +1 elisir.',
   'log.landCreated': '{player} crea una terra {land}.',
   'log.summon': '{player} evoca {card} ({atk}/{hp}).',
   'log.playEvent': '{player} gioca {card}.',
@@ -793,8 +793,8 @@ const it: Record<MsgKey, string> = {
   'log.attackGod': '{card} attacca il dio per {amount}.',
   'log.attack': '{card} attacca {card2} ({amount} danni).',
   'log.attackRetaliation': '{card} attacca {card2} ({amount} danni, contrattacco {retaliation}).',
-  'log.harvest': '{player} raccoglie {amount} energia dai pozzi.',
-  'log.harvestWell': '{player} raccoglie l’elisir dal pozzo in {col},{row} (+1 energia).',
+  'log.harvest': '{player} raccoglie {amount} elisir dai pozzi.',
+  'log.harvestWell': '{player} raccoglie l’elisir dal pozzo in {col},{row} (+1 elisir).',
   'log.wellsRecharged': 'I pozzi si ricaricano di elisir ({amount}).',
   'log.lastBreath': 'Ultimo Respiro di {card}.',
   'log.tokenSummon': '{player} evoca {card}.',
@@ -811,7 +811,7 @@ const it: Record<MsgKey, string> = {
   'err.landNotPlaceable':
     'Terra non piazzabile lì: serve una cella vuota adiacente a una tua terra o al tuo dio.',
   'err.cardNotInHand': 'Carta non in mano.',
-  'err.notEnoughEnergy': 'Servono {cost} energia, ne hai {have}.',
+  'err.notEnoughElixir': 'Servono {cost} elisir, ne hai {have}.',
   'err.needLands': 'Servono {req} terre {element}.',
   'err.chooseSummonLand': 'Scegli una tua terra libera dove evocare.',
   'err.summonOwnLandOnly': 'Puoi evocare solo su una tua terra libera.',
@@ -858,11 +858,11 @@ const CARD_TEXT_EN: Record<string, CardText> = {
   'n-saggia': { name: 'Wandering Sage', text: 'When summoned: draw 1 card.' },
   'n-cavaliere': { name: 'Dusk Knight', text: 'Haste.' },
   'n-colosso': { name: 'Stone Colossus', text: 'Slow to wake, hard to stop.' },
-  'n-torre': { name: 'Watchtower', text: 'Structure. At the start of your turn: +1 energy.' },
+  'n-torre': { name: 'Watchtower', text: 'Structure. At the start of your turn: +1 elixir.' },
   'n-rifornimenti': { name: 'Supplies', text: 'Draw 2 cards.' },
   'n-pozione': { name: 'Vigor Potion', text: 'Heal a creature or a god by 4.' },
   'n-allenamento': { name: 'Hard Training', text: 'Give one of your creatures +2/+2.' },
-  'n-mercato': { name: 'Wandering Market', text: 'Gain 2 energy.' },
+  'n-mercato': { name: 'Wandering Market', text: 'Gain 2 elixir.' },
   'n-alchimista': { name: 'Wandering Alchemist', text: 'Last Breath: draw 1 card.' },
   'n-bardo': { name: 'Bard of the Lands', text: 'Your other creatures have +0/+1.' },
   'n-cacciatore': {
@@ -900,7 +900,7 @@ const CARD_TEXT_EN: Record<string, CardText> = {
   },
   'f-lama-brace': { name: 'Ember Blade', text: 'Deal 3 damage to a creature and draw 1 card.' },
 
-  'a-ondina': { name: 'Undine', text: 'Flying. When summoned: +1 energy.' },
+  'a-ondina': { name: 'Undine', text: 'Flying. When summoned: +1 elixir.' },
   'a-tartaruga': { name: 'Armored Turtle', text: 'Taunt.' },
   'a-serpente': { name: 'Current Serpent', text: 'Swift.' },
   'a-maga': { name: 'Tide Mage', text: 'Ranged. When summoned: draw 1 card.' },
@@ -913,7 +913,7 @@ const CARD_TEXT_EN: Record<string, CardText> = {
   'a-guardiano-marea': { name: 'Tide Guardian', text: 'Shield. Taunt.' },
   'a-fontana': {
     name: 'Moon Fountain',
-    text: 'Structure. At the start of your turn: +1 energy and heal your god by 1.',
+    text: 'Structure. At the start of your turn: +1 elixir and heal your god by 1.',
   },
   'a-ondata': {
     name: 'Surge',
@@ -946,7 +946,7 @@ const CARD_TEXT_EN: Record<string, CardText> = {
   'd-tesoro': { name: 'Buried Treasure', text: 'Draw 2 cards.' },
   'd-tempesta': { name: 'Sandstorm', text: 'Deal 3 damage to all creatures.' },
   'd-ginn': { name: 'Lamp Djinn', text: 'Legendary. Flying. When summoned: draw 2 cards.' },
-  'd-sciacallo': { name: 'Golden Jackal', text: 'Haste. Last Breath: +1 energy.' },
+  'd-sciacallo': { name: 'Golden Jackal', text: 'Haste. Last Breath: +1 elixir.' },
   'd-custode': { name: 'Treasure Keeper', text: 'Last Breath: draw 2 cards.' },
   'd-miraggio': { name: 'Mirage', text: 'One of your creatures gains Shield and +1/+1.' },
   'd-obelisco': {
@@ -964,11 +964,11 @@ const CARD_TEXT_IT: Record<string, CardText> = {
   'n-saggia': { name: 'Saggia Viandante', text: 'All’evocazione: pesca 1 carta.' },
   'n-cavaliere': { name: 'Cavaliere del Vespro', text: 'Scatto.' },
   'n-colosso': { name: 'Colosso di Pietra', text: 'Lento a svegliarsi, difficile da fermare.' },
-  'n-torre': { name: 'Torre di Guardia', text: 'Struttura. A inizio turno: +1 energia.' },
+  'n-torre': { name: 'Torre di Guardia', text: 'Struttura. A inizio turno: +1 elisir.' },
   'n-rifornimenti': { name: 'Rifornimenti', text: 'Pesca 2 carte.' },
   'n-pozione': { name: 'Pozione di Vigore', text: 'Cura 4 a una creatura o a un dio.' },
   'n-allenamento': { name: 'Allenamento Duro', text: 'Una tua creatura ottiene +2/+2.' },
-  'n-mercato': { name: 'Mercato Itinerante', text: 'Ottieni 2 energia.' },
+  'n-mercato': { name: 'Mercato Itinerante', text: 'Ottieni 2 elisir.' },
   'n-alchimista': { name: 'Alchimista Errante', text: 'Ultimo Respiro: pesca 1 carta.' },
   'n-bardo': { name: 'Bardo delle Terre', text: 'Le altre tue creature hanno +0/+1.' },
   'n-cacciatore': {
@@ -1006,7 +1006,7 @@ const CARD_TEXT_IT: Record<string, CardText> = {
   },
   'f-lama-brace': { name: 'Lama di Brace', text: 'Infliggi 3 danni a una creatura e pesca 1 carta.' },
 
-  'a-ondina': { name: 'Ondina', text: 'Volo. All’evocazione: +1 energia.' },
+  'a-ondina': { name: 'Ondina', text: 'Volo. All’evocazione: +1 elisir.' },
   'a-tartaruga': { name: 'Tartaruga Corazzata', text: 'Provocazione.' },
   'a-serpente': { name: 'Serpente di Corrente', text: 'Carica.' },
   'a-maga': { name: 'Maga delle Maree', text: 'Distanza. All’evocazione: pesca 1 carta.' },
@@ -1019,7 +1019,7 @@ const CARD_TEXT_IT: Record<string, CardText> = {
   'a-guardiano-marea': { name: 'Guardiano di Marea', text: 'Scudo. Provocazione.' },
   'a-fontana': {
     name: 'Fontana di Luna',
-    text: 'Struttura. A inizio turno: +1 energia e cura il tuo dio di 1.',
+    text: 'Struttura. A inizio turno: +1 elisir e cura il tuo dio di 1.',
   },
   'a-ondata': {
     name: 'Ondata',
@@ -1052,7 +1052,7 @@ const CARD_TEXT_IT: Record<string, CardText> = {
   'd-tesoro': { name: 'Tesoro Sepolto', text: 'Pesca 2 carte.' },
   'd-tempesta': { name: 'Tempesta di Sabbia', text: 'Infliggi 3 danni a tutte le creature.' },
   'd-ginn': { name: 'Ginn della Lampada', text: 'Leggendaria. Volo. All’evocazione: pesca 2 carte.' },
-  'd-sciacallo': { name: 'Sciacallo Dorato', text: 'Scatto. Ultimo Respiro: +1 energia.' },
+  'd-sciacallo': { name: 'Sciacallo Dorato', text: 'Scatto. Ultimo Respiro: +1 elisir.' },
   'd-custode': { name: 'Custode del Tesoro', text: 'Ultimo Respiro: pesca 2 carte.' },
   'd-miraggio': { name: 'Miraggio', text: 'Una tua creatura ottiene Scudo e +1/+1.' },
   'd-obelisco': {

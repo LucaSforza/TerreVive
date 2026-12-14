@@ -104,11 +104,11 @@ describe('localized cards', () => {
     setLang('en');
     expect(cardName('f-fenice')).toBe('Young Phoenix');
     expect(cardName('n-torre')).toBe('Watchtower');
-    expect(cardText('n-mercato')).toBe('Gain 2 energy.');
+    expect(cardText('n-mercato')).toBe('Gain 2 elixir.');
     expect(cardText('f-fenice')).toContain('Flying');
     setLang('it');
     expect(cardName('f-fenice')).toBe('Fenice Giovane');
-    expect(cardText('n-mercato')).toBe('Ottieni 2 energia.');
+    expect(cardText('n-mercato')).toBe('Ottieni 2 elisir.');
   });
 
   it('elements and keywords are localized', () => {
@@ -176,10 +176,10 @@ describe('localized log and validation', () => {
     expect(state.log[0].key).toBe('log.gameStarted');
     setLang('en');
     expect(formatMessage(state.log[0])).toBe('Match started: Luca against Anna.');
-    expect(state.log.map(formatMessage).join(' ')).toContain('energy');
+    expect(state.log.map(formatMessage).join(' ')).toContain('elixir');
     setLang('it');
     expect(formatMessage(state.log[0])).toBe('Partita iniziata: Luca contro Anna.');
-    expect(state.log.map(formatMessage).join(' ')).toContain('energia');
+    expect(state.log.map(formatMessage).join(' ')).toContain('elisir');
     expect(state.log.map(formatMessage).join(' ').toLowerCase()).not.toContain('faeria');
   });
 

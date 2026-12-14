@@ -828,8 +828,8 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 }
 .opp-empty { color: var(--muted); font-size: 0.9rem; align-self: center; }
 
-/* Energy gems in the player bars. */
-.pb-energy { display: inline-flex; align-items: center; gap: 0.35rem; }
+/* Elixir gems in the player bars. */
+.pb-elixir { display: inline-flex; align-items: center; gap: 0.35rem; }
 .gems { display: inline-flex; gap: 2px; align-items: center; }
 .gem {
   width: 0.62rem; height: 0.62rem;

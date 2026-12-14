@@ -10,7 +10,7 @@
 **Terre Vive** is a tactical duel in which the board does not exist at the
 start: the players build it, hex by hex, over a sea at sunset. Each turn is
 a choice between expanding, strengthening your element, drawing or
-accumulating energy; every creature you summon then has to physically cross
+accumulating elixir; every creature you summon then has to physically cross
 the lands to reach the enemy god. Strategy lies as much in *where* you build
 as in *what* you play.
 
@@ -163,7 +163,7 @@ Usage rules:
   hard offset shadow (no diffuse blur, no glassmorphism): they look like card
   stock resting on the scene.
 - **Simple geometric icons**, ~2px stroke, same optical grid: flame, drop, leaf,
-  sun/dune for the elements; heart, sword, energy drop for the statistics. One
+  sun/dune for the elements; heart, sword, elixir drop for the statistics. One
   icon, one meaning, everywhere.
 - **The board is the protagonist**: UI contained at the edges, hand at the
   bottom, god information at the ends, a collapsible move log. No windows that
@@ -223,7 +223,7 @@ Terre Vive is inspired by the genre, it is not a clone. Intended differences:
   lantern-statue gods, creatures from a fairy-tale garden — its own palette
   and silhouettes, no sought-after visual resemblance.
 - **Entirely original names and texts**: cards, playable elements and the world
-  are invented here. Even the energy name in the code (`energy`) is a
+  are invented here. Even the elixir name in the code (`elixir`) is a
   development placeholder: **before any public release it must be given a
   final name** (candidates: *sap*, *essence*, *dew*) to avoid confusion with
   other brands.
@@ -251,8 +251,8 @@ A faithful description of the engine (`src/engine.ts`) and the cards
   elixir charge (charged/empty, §3.7). The well cells also always stay free of
   lands and creatures.
 - Each player has a **28-card deck**, a hand (maximum **8 cards**) and a reserve
-  of **energy** (in the code, `energy`; a provisional name to be reviewed before
-  public release: see §2.9). Energy accumulates from one turn to the next, with
+  of **elixir** (in the code, `elixir`; a provisional name to be reviewed before
+  public release: see §2.9). Elixir accumulates from one turn to the next, with
   no cap.
 - **The player who reduces the enemy god to 0 life or less wins.** If both gods
   fall at the same moment, the player with more remaining life wins; in an exact
@@ -267,7 +267,7 @@ A faithful description of the engine (`src/engine.ts`) and the cards
   first player begins their turn by drawing the start-of-turn card (so they start
   with 4 cards in hand; the second player will have 5 at the start of their first
   turn: compensation for moving second). There is no mulligan.
-- Both start with 0 energy; the first player immediately receives the +3 of the
+- Both start with 0 elixir; the first player immediately receives the +3 of the
   start of turn.
 
 ### 3.3 Turn structure
@@ -276,9 +276,9 @@ At the **start of the turn**, automatically and in this order:
 
 1. **recharge of the wells**: all empty wells become charged with elixir (§3.7),
    before any action;
-2. **+3 energy**;
+2. **+3 elixir**;
 3. start-of-turn effects of your structures on the field, in board order (e.g.
-   +1 energy, heal, empower, area damage or damage to the enemy god); after each
+   +1 elixir, heal, empower, area damage or damage to the enemy god); after each
    structure, deaths and any Last Breath effects (§3.9) are resolved;
 4. your creatures regain movement and attack;
 5. **draw 1 card** (if the hand is full, the drawn card is discarded; if the deck
@@ -290,7 +290,7 @@ During the turn, **in any order** and interleaving actions:
 - play cards from the hand, paying their cost and requirements (§3.5);
 - move and attack with creatures (§3.6).
 
-At the **end of the turn**: energy is harvested from the wells (§3.7) and the
+At the **end of the turn**: elixir is harvested from the wells (§3.7) and the
 turn passes to the opponent. An unused land action is lost: it does not
 accumulate.
 
@@ -303,7 +303,7 @@ Once per turn, choosing one of four options:
 | **2 neutral lands** | Place 2 neutral lands |
 | **1 elemental land** | Place 1 land of your own element |
 | **Draw** | Draw 1 card |
-| **Energy** | +1 energy |
+| **Elixir** | +1 elixir |
 
 Placement rules:
 
@@ -317,12 +317,12 @@ Placement rules:
 - Before placing the first land you can cancel the choice and recover the action;
   once a land is placed, the action is spent.
 - The choice is the strategic heart of the game: two neutrals give space and
-  speed, one elemental unlocks the strong cards, draw and energy give up territory
+  speed, one elemental unlocks the strong cards, draw and elixir give up territory
   for immediate resources.
 
 ### 3.5 Cards: costs, requirements, types
 
-Every card has a **cost** in energy and, if elemental, a **requirement**: the
+Every card has a **cost** in elixir and, if elemental, a **requirement**: the
 number of lands of that element you must own to play it. The requirement
 **is not consumed**: it is a development threshold for your territory. Neutral
 cards have requirement 0. Cost and requirement are independent: a card can be
@@ -335,7 +335,7 @@ Three card types:
   field until their health drops to 0.
 - **Structures**: summoned like creatures and occupy the land, but they are
   immobile and do not attack; they give continuous or start-of-turn effects
-  (extra energy, heals, attack aura…). They can be attacked and destroyed like
+  (extra elixir, heals, attack aura…). They can be attacked and destroyed like
   creatures.
 - **Events**: played from the hand for an immediate effect (damage, heal, draw,
   empower, area damage…), then discarded. They do not require free lands, but
@@ -346,7 +346,7 @@ Other rules:
 - A cell hosts **at most one** creature or structure.
 - Heals never exceed the maximum (20 for gods, maximum health for creatures);
   empowering also increases the maximum health.
-- Some creatures have **on-summon** effects (draw, energy, heal or damage to the
+- Some creatures have **on-summon** effects (draw, elixir, heal or damage to the
   god, area damage, damage to the enemy creature with the most attack — ties
   resolved in board order —, empowering the others, summoning allied creatures on
   adjacent free own lands), resolved right after the summon.
@@ -389,10 +389,10 @@ Other rules:
 - Each well has an **elixir charge**: it is either **charged** or **empty** (state
   in the game state, shown by the scene; at the start of the match all wells are
   charged).
-- At the end of your turn, **+1 energy for each charged well adjacent to at least
+- At the end of your turn, **+1 elixir for each charged well adjacent to at least
   one of your creatures** (structures do not count), up to a maximum of +4. A
   harvested well becomes **empty**; several creatures on the same well give no
-  extra bonus (maximum 1 energy per well per turn).
+  extra bonus (maximum 1 elixir per well per turn).
 - If no creature is adjacent, **the charge stays**: an empty well is only the one
   that has been harvested.
 - **Recharge**: at the start of each turn, before any action, all empty wells
@@ -693,7 +693,7 @@ ranked mode is ever wanted.
   with cards or content. Monitoring and automatic backups before public opening.
 - **Model**: free game for everyone, full collection from the start. Any revenue only
   from **cosmetics** (card backs, alternative lands, emotes) or **donations**; never
-  cards, power, energy or advantages in a match. If revenue does not cover costs,
+  cards, power, elixir or advantages in a match. If revenue does not cover costs,
   the infrastructure is scaled down; pay-to-win is not introduced.
 - Transparency: a public page with costs and principles, should donations ever be
   requested.
@@ -707,7 +707,7 @@ ranked mode is ever wanted.
   for sharing with attribution, or all rights reserved if control over the brand is
   wanted); fonts only with a verified free licence and self-hosted.
 - **Brand and names**: verify that "Terre Vive" can be used (IT/EU trademark search)
-  and review the energy name (`energy` is only an internal placeholder) before any
+  and review the elixir name (`elixir` is only an internal placeholder) before any
   public communication. No name, asset, text or card from other games, in any form.
 - **Contributions**: clear rules (inbound licence, attribution, review) before
   opening the repository to external contributions.
@@ -732,7 +732,7 @@ ranked mode is ever wanted.
 
 To be decided explicitly, not by inertia:
 
-1. Final name of the energy (candidates: sap, essence, dew).
+1. Final name of the elixir (candidates: sap, essence, dew).
 2. Licence of code and assets; possible opening of the repository.
 3. If and when to introduce online play (Phase 2) and with which provider.
 4. Dedicated self-hosted font vs system stack.

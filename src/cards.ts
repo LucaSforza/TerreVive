@@ -26,14 +26,14 @@ export type Effect =
   | { kind: 'empower'; atk: number; hp: number; draw?: number; shield?: boolean }
   | { kind: 'area-enemies'; amount: number }
   | { kind: 'area-all'; amount: number }
-  | { kind: 'energy'; amount: number }
+  | { kind: 'elixir'; amount: number }
   | { kind: 'heal-and-draw'; amount: number }
   // Bounce: an enemy creature returns to its owner's hand (Wave).
   | { kind: 'bounce' };
 
 export type SummonEffect =
   | { kind: 'draw'; amount: number }
-  | { kind: 'energy'; amount: number }
+  | { kind: 'elixir'; amount: number }
   | { kind: 'heal-god'; amount: number }
   | { kind: 'damage-god'; amount: number } // to the enemy god
   | { kind: 'damage-area-enemies'; amount: number }
@@ -51,7 +51,7 @@ export type SummonEffect =
  */
 export type DeathEffect =
   | { kind: 'draw'; amount: number }
-  | { kind: 'energy'; amount: number }
+  | { kind: 'elixir'; amount: number }
   | { kind: 'heal-god'; amount: number }
   | { kind: 'damage-area-enemies'; amount: number }
   | { kind: 'empower-others'; atk: number; hp: number }
@@ -60,7 +60,7 @@ export type DeathEffect =
   | { kind: 'summon-rebirth'; cardId: string };
 
 export type TurnEffect =
-  | { kind: 'energy'; amount: number }
+  | { kind: 'elixir'; amount: number }
   | { kind: 'heal-god'; amount: number }
   | { kind: 'heal-creatures'; amount: number }
   | { kind: 'empower-creatures'; atk: number; hp: number }
@@ -123,11 +123,11 @@ export const CARDS: CardDef[] = [
   c({ id: 'n-saggia', element: 'neutra', type: 'creature', cost: 3, atk: 2, hp: 3, emoji: '🧙', onSummon: { kind: 'draw', amount: 1 } }),
   c({ id: 'n-cavaliere', element: 'neutra', type: 'creature', cost: 4, atk: 4, hp: 3, keywords: ['haste'], emoji: '🐎' }),
   c({ id: 'n-colosso', element: 'neutra', type: 'creature', cost: 6, atk: 6, hp: 7, emoji: '🗿' }),
-  c({ id: 'n-torre', element: 'neutra', type: 'structure', cost: 3, atk: 0, hp: 5, keywords: ['structure'], emoji: '🗼', onTurnStart: { kind: 'energy', amount: 1 } }),
+  c({ id: 'n-torre', element: 'neutra', type: 'structure', cost: 3, atk: 0, hp: 5, keywords: ['structure'], emoji: '🗼', onTurnStart: { kind: 'elixir', amount: 1 } }),
   c({ id: 'n-rifornimenti', element: 'neutra', type: 'event', cost: 2, emoji: '🎒', effect: { kind: 'draw', amount: 2 } }),
   c({ id: 'n-pozione', element: 'neutra', type: 'event', cost: 1, emoji: '🧪', effect: { kind: 'heal', amount: 4 } }),
   c({ id: 'n-allenamento', element: 'neutra', type: 'event', cost: 2, emoji: '💪', effect: { kind: 'empower', atk: 2, hp: 2 } }),
-  c({ id: 'n-mercato', element: 'neutra', type: 'event', cost: 1, emoji: '🪙', effect: { kind: 'energy', amount: 2 } }),
+  c({ id: 'n-mercato', element: 'neutra', type: 'event', cost: 1, emoji: '🪙', effect: { kind: 'elixir', amount: 2 } }),
   // Expansion
   c({ id: 'n-alchimista', expansion: true, element: 'neutra', type: 'creature', cost: 3, atk: 2, hp: 3, keywords: ['last-breath'], emoji: '⚗️', onDeath: { kind: 'draw', amount: 1 } }),
   c({ id: 'n-bardo', expansion: true, element: 'neutra', type: 'creature', cost: 2, atk: 1, hp: 3, emoji: '🎶', auraHp: 1 }),
@@ -151,7 +151,7 @@ export const CARDS: CardDef[] = [
   c({ id: 'f-lama-brace', expansion: true, element: 'fuoco', type: 'event', cost: 2, req: 1, emoji: '🗡️', effect: { kind: 'damage', amount: 3, onlyCreature: true, draw: 1 } }),
 
   // ---- Water (13) ----
-  c({ id: 'a-ondina', element: 'acqua', type: 'creature', cost: 1, req: 1, atk: 1, hp: 2, keywords: ['flying'], emoji: '🧜', onSummon: { kind: 'energy', amount: 1 } }),
+  c({ id: 'a-ondina', element: 'acqua', type: 'creature', cost: 1, req: 1, atk: 1, hp: 2, keywords: ['flying'], emoji: '🧜', onSummon: { kind: 'elixir', amount: 1 } }),
   c({ id: 'a-tartaruga', element: 'acqua', type: 'creature', cost: 3, req: 1, atk: 2, hp: 7, keywords: ['taunt'], emoji: '🐢' }),
   c({ id: 'a-serpente', element: 'acqua', type: 'creature', cost: 3, req: 1, atk: 3, hp: 4, keywords: ['charge'], emoji: '🐍' }),
   c({ id: 'a-maga', element: 'acqua', type: 'creature', cost: 4, req: 2, atk: 3, hp: 5, keywords: ['ranged'], emoji: '🔮', onSummon: { kind: 'draw', amount: 1 } }),
@@ -163,7 +163,7 @@ export const CARDS: CardDef[] = [
   c({ id: 'a-sirena', expansion: true, element: 'acqua', type: 'creature', cost: 3, req: 1, atk: 2, hp: 4, keywords: ['last-breath'], emoji: '🧜‍♀️', onDeath: { kind: 'heal-god', amount: 3 } }),
   c({ id: 'a-kraken', expansion: true, element: 'acqua', type: 'creature', cost: 8, req: 3, atk: 8, hp: 8, keywords: ['charge', 'legendary'], emoji: '🦑', legendary: true }),
   c({ id: 'a-guardiano-marea', expansion: true, element: 'acqua', type: 'creature', cost: 4, req: 2, atk: 3, hp: 6, keywords: ['shield', 'taunt'], emoji: '🦀' }),
-  c({ id: 'a-fontana', expansion: true, element: 'acqua', type: 'structure', cost: 3, req: 1, atk: 0, hp: 5, keywords: ['structure'], emoji: '⛲', onTurnStart: [{ kind: 'energy', amount: 1 }, { kind: 'heal-god', amount: 1 }] }),
+  c({ id: 'a-fontana', expansion: true, element: 'acqua', type: 'structure', cost: 3, req: 1, atk: 0, hp: 5, keywords: ['structure'], emoji: '⛲', onTurnStart: [{ kind: 'elixir', amount: 1 }, { kind: 'heal-god', amount: 1 }] }),
   c({ id: 'a-ondata', expansion: true, element: 'acqua', type: 'event', cost: 3, req: 1, emoji: '🌀', effect: { kind: 'bounce' } }),
 
   // ---- Nature (13) ----
@@ -193,7 +193,7 @@ export const CARDS: CardDef[] = [
   c({ id: 'd-tempesta', element: 'deserto', type: 'event', cost: 3, req: 2, emoji: '🌪️', effect: { kind: 'area-all', amount: 3 } }),
   // Expansion
   c({ id: 'd-ginn', expansion: true, element: 'deserto', type: 'creature', cost: 6, req: 2, atk: 5, hp: 5, keywords: ['flying', 'legendary'], emoji: '🧞', legendary: true, onSummon: { kind: 'draw', amount: 2 } }),
-  c({ id: 'd-sciacallo', expansion: true, element: 'deserto', type: 'creature', cost: 2, req: 1, atk: 3, hp: 2, keywords: ['haste', 'last-breath'], emoji: '🐺', onDeath: { kind: 'energy', amount: 1 } }),
+  c({ id: 'd-sciacallo', expansion: true, element: 'deserto', type: 'creature', cost: 2, req: 1, atk: 3, hp: 2, keywords: ['haste', 'last-breath'], emoji: '🐺', onDeath: { kind: 'elixir', amount: 1 } }),
   c({ id: 'd-custode', expansion: true, element: 'deserto', type: 'creature', cost: 3, req: 1, atk: 2, hp: 5, keywords: ['last-breath'], emoji: '🗝️', onDeath: { kind: 'draw', amount: 2 } }),
   c({ id: 'd-miraggio', expansion: true, element: 'deserto', type: 'event', cost: 2, req: 1, emoji: '✨', effect: { kind: 'empower', atk: 1, hp: 1, shield: true } }),
   c({ id: 'd-obelisco', expansion: true, element: 'deserto', type: 'structure', cost: 4, req: 2, atk: 0, hp: 7, keywords: ['structure', 'taunt'], emoji: '🗿', onTurnStart: { kind: 'damage-god', amount: 1 } }),
