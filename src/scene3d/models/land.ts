@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sceneAssets } from '../shared/assets';
+import { buildDecoratedLand } from './landDecor';
 import type { LandType } from '../../engine';
 import type { SceneContext } from '../shared/context';
 import { HEX_R, TOP_Y, OWNER_COLORS, ELEMENT_PALETTE } from '../shared/constants';
@@ -368,6 +369,8 @@ export function addCactus(ctx: SceneContext, parent: THREE.Object3D, x: number, 
 }
 
 export function buildLandGroup(ctx: SceneContext, type: LandType, owner: number, col: number, row: number): THREE.Group {
+  const decorated = buildDecoratedLand(ctx, type, owner, col, row);
+  if (decorated) return decorated;
   const { mat, GEO, add, detail, groundMat, LAND_GROUND, grassGeo, dryGrassGeo, reedGeo, grassMat, makeInstanced, foamFx, rippleFx, pulseFx, ownedBasic, hexRingGeo, gradientMap, ownedMaterials } = ctx;
   const salt = { neutra: 1, fuoco: 2, acqua: 3, natura: 4, deserto: 5 }[type];
   const rng = seededRng(cellSeed(col, row, salt));

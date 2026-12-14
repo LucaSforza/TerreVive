@@ -10,6 +10,7 @@ const MODEL_URLS = {
   islet: new URL('../../assets/models/islet_rock.glb', import.meta.url).href,
   stadium: new URL('../../assets/models/arena_stadium.glb', import.meta.url).href,
   props: new URL('../../assets/models/arena_props.glb', import.meta.url).href,
+  landProps: new URL('../../assets/models/land_props.glb', import.meta.url).href,
 } as const;
 
 export type ModelKey = keyof typeof MODEL_URLS;
