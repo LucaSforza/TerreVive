@@ -678,7 +678,7 @@ function startOnlineHost(code: string): void {
   screen = 'online';
   online.host = new HostSession(
     joinTransport(matchRoomId(code)),
-    { nickname: myNickname(), deck: myDeckPayload() },
+    { nickname: myNickname(), deck: myDeckPayload(), boardView: settings.board },
     {
       onState: (state) => {
         const before = boardSnapshot();
@@ -715,7 +715,7 @@ function startOnlineGuest(code: string): void {
   screen = 'online';
   online.guest = new GuestSession(
     joinTransport(matchRoomId(code)),
-    { nickname: myNickname(), deck: myDeckPayload() },
+    { nickname: myNickname(), deck: myDeckPayload(), boardView: settings.board },
     {
       onState: (redacted) => {
         const before = boardSnapshot();
@@ -1002,6 +1002,11 @@ function onlineHtml(): string {
         <select id="deck-0" data-deck-select="0">
           ${decks.map((d) => `<option value="${esc(d.id)}" ${d.id === current.id ? 'selected' : ''}>${elementEmoji(d.element)} ${esc(d.name)} (${esc(elementName(d.element))})</option>`).join('')}
         </select></label>
+      <fieldset><legend>${esc(t('settings.board'))}</legend><div class="choices">
+        ${(['3d', '2d'] as const)
+          .map((b) => `<button type="button" data-action="board-view" data-board="${b}" class="${settings.board === b ? 'selected' : ''}">${esc(t(`board.${b}` as MsgKey))}</button>`)
+          .join('')}
+      </div><p class="hint">${esc(t('online.boardHint'))}</p></fieldset>
       ${
         waiting
           ? `<p class="status">${esc(online.status ? formatMessage(online.status) : '')}</p>
@@ -1585,6 +1590,7 @@ function gameHtml(): string {
           ${opponentHandHtml(opponent)}
         </div>
         <div class="hud-menu">
+          <button type="button" class="hud-btn" data-action="board-view" data-board="${settings.board === '2d' ? '3d' : '2d'}" aria-label="${esc(t('game.switchBoard'))}" title="${esc(t('game.switchBoard'))}">${settings.board === '2d' ? '3D' : '2D'}</button>
           <button type="button" class="hud-btn" data-action="rules" aria-label="${esc(t('common.rules'))}" title="${esc(t('common.rules'))}">📖</button>
           <button type="button" class="hud-btn ${showLog ? 'on' : ''}" data-action="toggle-log" aria-label="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}" title="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}">📜</button>
         </div>
