@@ -11,10 +11,11 @@
 // are rate-limited, incoming ones from blocked nicknames are ignored, and
 // the block list lives only in this browser's localStorage.
 import type { Element } from '../cards';
-import { PROTOCOL_VERSION, makeRoomCode } from './protocol';
+import { PROTOCOL_VERSION, isElement, makeRoomCode, makeSessionToken, normalizeRoomCode } from './protocol';
 import type { Transport } from './transport';
 
 export type LobbyStatus = 'idle' | 'looking' | 'busy';
+const LOBBY_STATUSES: readonly LobbyStatus[] = ['idle', 'looking', 'busy'];
 
 export interface LobbyPlayer {
   peerId: string;
@@ -33,7 +34,14 @@ export type LobbyMessage =
       protocol: number;
       status: LobbyStatus;
     }
-  | { type: 'challenge'; nickname: string; element: Element; quick: boolean }
+  | {
+      type: 'challenge';
+      nickname: string;
+      element: Element;
+      quick: boolean;
+      /** Random per-client value: breaks the tie when two challenges cross. */
+      nonce: string;
+    }
   | { type: 'challenge-accept'; roomCode: string }
   | { type: 'challenge-decline' };
 
@@ -75,6 +83,7 @@ export class LobbyClient {
   private status: LobbyStatus = 'idle';
   private lastChallengeAt = 0;
   private pendingChallengeTo: string | null = null;
+  private readonly nonce = makeSessionToken();
   private announceTimer: number | null = null;
   private sweepTimer: number | null = null;
   blocked: string[] = loadBlocked();
@@ -90,8 +99,8 @@ export class LobbyClient {
     });
     transport.onError((message) => callbacks.onError(message));
     this.announce();
-    this.announceTimer = window.setInterval(() => this.announce(), PRESENCE_INTERVAL_MS);
-    this.sweepTimer = window.setInterval(() => this.sweep(), PRESENCE_INTERVAL_MS);
+    this.announceTimer = globalThis.setInterval(() => this.announce(), PRESENCE_INTERVAL_MS) as unknown as number;
+    this.sweepTimer = globalThis.setInterval(() => this.sweep(), PRESENCE_INTERVAL_MS) as unknown as number;
   }
 
   setIdentity(nickname: string, element: Element): void {
@@ -154,6 +163,7 @@ export class LobbyClient {
       nickname: this.me.nickname,
       element: this.me.element,
       quick,
+      nonce: this.nonce,
     };
     this.transport.send(peerId, message);
     return true;
@@ -173,6 +183,9 @@ export class LobbyClient {
     const roomCode = makeRoomCode();
     const message: LobbyMessage = { type: 'challenge-accept', roomCode };
     this.transport.send(peerId, message);
+    // We are now committed to this match: a late accept of an outgoing
+    // challenge must not pull us into a second room.
+    this.pendingChallengeTo = null;
     this.setStatus('busy');
     return roomCode;
   }
@@ -194,7 +207,16 @@ export class LobbyClient {
     if (!message || typeof message !== 'object') return;
     switch (message.type) {
       case 'presence': {
-        if (typeof message.nickname !== 'string') return;
+        // Untrusted input from any lobby peer: one bad field must not break
+        // rendering for everyone (e.g. an unknown element).
+        if (
+          typeof message.nickname !== 'string' ||
+          !isElement(message.element) ||
+          typeof message.protocol !== 'number' ||
+          !LOBBY_STATUSES.includes(message.status)
+        ) {
+          return;
+        }
         this.players.set(peerId, {
           peerId,
           nickname: message.nickname.slice(0, 24),
@@ -207,14 +229,25 @@ export class LobbyClient {
         return;
       }
       case 'challenge': {
-        if (this.blocked.includes(message.nickname)) return;
+        if (typeof message.nickname !== 'string' || !isElement(message.element)) return;
+        const nickname = message.nickname.slice(0, 24);
+        if (this.blocked.includes(nickname)) return;
         if (this.status === 'busy') {
           this.declineChallenge(peerId);
           return;
         }
+        // Mutual challenge (typically two quick matches crossing): exactly one
+        // side must host. The lower nonce hosts; the other ignores the incoming
+        // challenge and waits for the accept of its own pending one.
+        if (this.pendingChallengeTo === peerId) {
+          if (typeof message.nonce !== 'string' || this.nonce > message.nonce) return;
+          const roomCode = this.acceptChallenge(peerId);
+          this.callbacks.onAccepted(roomCode, this.players.get(peerId) ?? null, 'host');
+          return;
+        }
         const from: LobbyPlayer = this.players.get(peerId) ?? {
           peerId,
-          nickname: message.nickname,
+          nickname,
           element: message.element,
           protocol: PROTOCOL_VERSION,
           status: 'idle',
@@ -231,9 +264,11 @@ export class LobbyClient {
       }
       case 'challenge-accept': {
         if (peerId !== this.pendingChallengeTo) return;
+        const roomCode = typeof message.roomCode === 'string' ? normalizeRoomCode(message.roomCode) : null;
+        if (!roomCode) return;
         this.pendingChallengeTo = null;
         this.setStatus('busy');
-        this.callbacks.onAccepted(message.roomCode, this.players.get(peerId) ?? null, 'guest');
+        this.callbacks.onAccepted(roomCode, this.players.get(peerId) ?? null, 'guest');
         return;
       }
       case 'challenge-decline': {
@@ -248,8 +283,8 @@ export class LobbyClient {
   }
 
   close(): void {
-    if (this.announceTimer !== null) window.clearInterval(this.announceTimer);
-    if (this.sweepTimer !== null) window.clearInterval(this.sweepTimer);
+    if (this.announceTimer !== null) globalThis.clearInterval(this.announceTimer);
+    if (this.sweepTimer !== null) globalThis.clearInterval(this.sweepTimer);
     this.transport.leave();
   }
 }
