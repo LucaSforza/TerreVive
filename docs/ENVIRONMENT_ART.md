@@ -103,3 +103,20 @@ gods) are **not** covered here: they stay Ghibli-style and are Phase 1B.
 - `Spectator`: one seated human figure, simple but well proportioned, ≤ 350 tris,
   no texture (vertex colour: skin, tunic, legs in distinct greys). The code tints it
   per instance. Origin at the seat contact point.
+
+### 5. `land_props.glb` — decorations on the land islets (≤ 1.5k tris each, one shared 1024² set)
+Small set pieces that sit on the flat top of an islet (y=0 = islet top, the
+code places them at TOP_Y). Their footprint must fit inside a circle of radius
+0.8. Realistic materials, a bit cleaner and more saturated than the stadium so the
+land types read at a glance. Origin at the base centre, +Y up. Each is a separate
+object with exactly this name:
+- Nature: `Tree_Broadleaf_A` (h≈1.1), `Tree_Broadleaf_B` (h≈0.8), `Bush` (h≈0.3),
+  `Mushrooms` (a cluster, h≈0.15), `Stump` (h≈0.2).
+- Neutral: `Rock_Mossy` (h≈0.25), `PathStones` (3-4 flat stones, h≈0.04).
+- Fire: `Tree_Charred` (dead, h≈0.9), `Obsidian` (sharp black glassy rocks, h≈0.3),
+  `EmberCrystal` (h≈0.35; give it its own material named `Ember`, which the code makes emissive).
+- Water: `Reeds` (a clump, h≈0.45), `LilyPad` (with a flower, flat), `Tree_Willow` (h≈1.1).
+- Desert: `Cactus_A` (h≈0.7), `Cactus_B` (h≈0.45), `Palm` (h≈1.2), `Bones` (flat),
+  `Rock_Desert` (h≈0.25).
+Leaves and reeds may use alpha-tested cards (one alpha texture inside the set).
+Name such a material with the suffix `_Cutout`, so the code turns on alphaTest.
