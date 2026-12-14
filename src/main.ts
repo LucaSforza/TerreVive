@@ -80,6 +80,18 @@ import {
 import { musicOn, playSfx, setMusicOn, syncMusic, type SfxName } from './audio';
 import { createBoardScene, type BoardScene, type SceneHighlight } from './scene3d';
 import {
+  makeRoomCode,
+  matchRoomId,
+  normalizeRoomCode,
+  toViewState,
+  LOBBY_ROOM_ID,
+  type DeckPayload,
+  type Intent,
+} from './net/protocol';
+import { joinTransport } from './net/transport';
+import { GuestSession, HostSession, type SessionEvent } from './net/session';
+import { LobbyClient, type LobbyPlayer } from './net/lobby';
+import {
   cardArtUrl,
   cardBackEmblemSvg,
   cornerSprigSvg,
@@ -88,8 +100,8 @@ import {
   shieldSvg,
 } from './cardart';
 
-type Mode = 'ai' | '2p';
-type Screen = 'home' | 'setup' | 'game' | 'collection' | 'decks' | 'deck-edit' | 'stats' | 'settings';
+type Mode = 'ai' | '2p' | 'online';
+type Screen = 'home' | 'setup' | 'game' | 'collection' | 'decks' | 'deck-edit' | 'stats' | 'settings' | 'online';
 type Selection =
   | { kind: 'card'; uid: number }
   | { kind: 'creature'; col: number; row: number }
@@ -125,6 +137,50 @@ let matchRecorded = false;
 let tutorialStep = -1;
 /** Handle of the pending AI turn timeout, so a quit or a new match can cancel it. */
 let aiTimer: number | null = null;
+
+// ---------- online (P2P friendly matches, issue #5) ----------
+// Host runs the engine (player 0); guest sends intents and renders the
+// redacted state it receives (player 1). See src/net/.
+interface OnlineState {
+  role: 'host' | 'guest' | null;
+  myIndex: 0 | 1;
+  roomCode: string;
+  joinCode: string;
+  nickname: string;
+  status: Message | null;
+  connected: boolean;
+  opponentName: string;
+  rematchVoted: boolean;
+  rematchFromOpponent: boolean;
+  ended: Message | null;
+  lobby: LobbyClient | null;
+  lobbyPlayers: LobbyPlayer[];
+  lobbyLooking: boolean;
+  incomingChallenge: LobbyPlayer | null;
+  host: HostSession | null;
+  guest: GuestSession | null;
+}
+const online: OnlineState = {
+  role: null,
+  myIndex: 0,
+  roomCode: '',
+  joinCode: '',
+  nickname: '',
+  status: null,
+  connected: false,
+  opponentName: '',
+  rematchVoted: false,
+  rematchFromOpponent: false,
+  ended: null,
+  lobby: null,
+  lobbyPlayers: [],
+  lobbyLooking: false,
+  incomingChallenge: null,
+  host: null,
+  guest: null,
+};
+const NICKNAME_KEY = 'terre-vive-nickname';
+const SESSION_KEY = 'terre-vive-online-session';
 
 const collection = {
   query: '',
@@ -182,7 +238,15 @@ function langSwitchHtml(): string {
 
 function isHumanTurn(): boolean {
   if (!game || game.winner !== null || aiThinking || passOverlay) return false;
+  if (setup.mode === 'online') return online.connected && !online.ended && game.turn === online.myIndex;
   return setup.mode === '2p' || game.turn === 0;
+}
+
+/** Index of the player whose hand/board side we render. */
+function viewPlayerIndex(): number {
+  if (!game) return 0;
+  if (setup.mode === 'online') return online.myIndex;
+  return setup.mode === 'ai' ? 0 : game.turn;
 }
 
 function selectedCardDef(): CardDef | null {
@@ -286,6 +350,55 @@ function act(fn: () => void, sound?: SfxName): void {
   render();
 }
 
+/**
+ * Routes a player action: locally (AI/2P), through the host session
+ * (online host: validate + sync guest), or as an intent to the host
+ * (online guest: no optimistic update, the host replies with the state).
+ */
+function actIntent(intent: Intent, sound?: SfxName): void {
+  if (setup.mode !== 'online') {
+    act(() => applyLocalIntent(intent), sound);
+    return;
+  }
+  const before = boardSnapshot();
+  try {
+    toast = null;
+    if (online.role === 'host' && online.host) {
+      online.host.applyOwnIntent(intent); // onState callback updates `game`
+    } else if (online.role === 'guest' && online.guest) {
+      online.guest.sendIntent(intent);
+      selection = null;
+      render();
+      return;
+    } else {
+      return;
+    }
+    if (sound) sfx(sound);
+    playBoardEventSounds(before);
+  } catch (err) {
+    toast =
+      err instanceof LocalizedError
+        ? { key: err.key, params: err.params, details: err.details }
+        : { key: 'common.invalidAction' };
+    sfx('error');
+  }
+  afterAction();
+  render();
+}
+
+function applyLocalIntent(intent: Intent): void {
+  if (!game) return;
+  switch (intent.kind) {
+    case 'land-action': chooseLandAction(game, intent.action); return;
+    case 'place-land': placeLand(game, intent.col, intent.row); return;
+    case 'cancel-land': cancelPendingLand(game); return;
+    case 'play-card': playCard(game, intent.handUid, intent.target); return;
+    case 'move': moveCreature(game, intent.from, intent.to); return;
+    case 'attack': attack(game, intent.from, intent.target); return;
+    case 'end-turn': endTurn(game); return;
+  }
+}
+
 function afterAction(): void {
   if (!game || game.winner === null || matchRecorded) return;
   matchRecorded = true;
@@ -294,13 +407,21 @@ function afterAction(): void {
     at: Date.now(),
     mode: setup.mode,
     winnerName: winner.name,
-    elements: [game.players[0].element, game.players[1].element],
+    elements:
+      setup.mode === 'online'
+        ? [game.players[online.myIndex].element, game.players[1 - online.myIndex].element]
+        : [game.players[0].element, game.players[1].element],
     turns: game.turnCount,
     vsAiWon: setup.mode === 'ai' ? game.winner === 0 : undefined,
     winnerElement: winner.element,
   });
   sfx('cheer');
-  sfx(setup.mode === 'ai' && game.winner !== 0 ? 'defeat' : 'victory');
+  sfx(
+    (setup.mode === 'ai' && game.winner !== 0) ||
+      (setup.mode === 'online' && game.winner !== online.myIndex)
+      ? 'defeat'
+      : 'victory',
+  );
 }
 
 /** Cancels a scheduled AI turn (quit or new match) and clears the thinking state. */
@@ -347,6 +468,10 @@ function doEndTurn(): void {
   confirmEnd = false;
   selection = null;
   const harvested = harvestAmount(game, game.turn);
+  if (setup.mode === 'online') {
+    actIntent({ kind: 'end-turn' }, harvested > 0 ? 'elixir' : 'click');
+    return;
+  }
   act(() => endTurn(game!), harvested > 0 ? 'elixir' : 'click');
   if (!game || game.winner !== null) return;
   if (setup.mode === '2p') {
@@ -376,7 +501,7 @@ function onCellClick(col: number, row: number): void {
   confirmEnd = false;
   const kind = currentTargets().get(`${col},${row}`);
   if (kind === 'land') {
-    act(() => placeLand(game!, col, row), 'land');
+    actIntent({ kind: 'place-land', col, row }, 'land');
     return;
   }
   if ((kind === 'summon' || kind === 'event') && selection?.kind === 'card') {
@@ -384,16 +509,15 @@ function onCellClick(col: number, row: number): void {
     const def = selectedCardDef();
     spawnPlayGhost(uid);
     selection = null;
-    act(() => playCard(game!, uid, { col, row }), def?.type === 'event' ? 'damage' : 'summon');
+    actIntent({ kind: 'play-card', handUid: uid, target: { col, row } }, def?.type === 'event' ? 'damage' : 'summon');
     return;
   }
   if ((kind === 'move' || kind === 'attack') && selection?.kind === 'creature') {
     const from = { col: selection.col, row: selection.row };
-    act(
-      () => {
-        if (kind === 'move') moveCreature(game!, from, { col, row });
-        else attack(game!, from, { col, row });
-      },
+    actIntent(
+      kind === 'move'
+        ? { kind: 'move', from, to: { col, row } }
+        : { kind: 'attack', from, target: { col, row } },
       kind === 'attack' ? 'attack' : 'click',
     );
     if (game && game.winner === null) {
@@ -414,6 +538,224 @@ function onCellClick(col: number, row: number): void {
   toast = null;
   sfx('click');
   render();
+}
+
+
+// ---------- online session wiring ----------
+
+function myDeckPayload(): DeckPayload {
+  const deck = deckById(setup.deckIds[0]);
+  return { name: deck.name, element: deck.element, cards: [...deck.cards] };
+}
+
+function myNickname(): string {
+  return online.nickname.trim() || setup.names[0].trim() || t('setup.player1');
+}
+
+function inviteLink(code: string): string {
+  const url = new URL(window.location.href);
+  url.hash = '';
+  url.searchParams.set('room', code);
+  return url.toString();
+}
+
+function persistSession(code: string, token: string): void {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ code, token }));
+  } catch { /* storage unavailable */ }
+}
+
+function loadPersistedSession(code: string): string | undefined {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as { code?: string; token?: string };
+    return parsed.code === code ? parsed.token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function leaveOnline(toHome = true): void {
+  online.host?.close();
+  online.guest?.close();
+  online.lobby?.close();
+  online.host = null;
+  online.guest = null;
+  online.lobby = null;
+  online.role = null;
+  online.connected = false;
+  online.ended = null;
+  online.rematchVoted = false;
+  online.rematchFromOpponent = false;
+  online.incomingChallenge = null;
+  online.lobbyLooking = false;
+  if (toHome) {
+    game = null;
+    screen = 'home';
+  }
+}
+
+function onOnlineEvent(event: SessionEvent): void {
+  switch (event.kind) {
+    case 'guest-joined':
+      online.connected = true;
+      online.opponentName = event.nickname;
+      online.status = { key: 'online.connectedTo', params: { player: event.nickname } };
+      break;
+    case 'guest-reconnected':
+      online.connected = true;
+      online.ended = null;
+      toast = { key: 'online.guestReconnected', params: { player: event.nickname } };
+      break;
+    case 'guest-left':
+      online.connected = false;
+      if (game && game.winner === null) toast = { key: 'online.guestLeft' };
+      break;
+    case 'host-left':
+      online.connected = false;
+      online.ended = {
+        key:
+          event.reason === 'version-mismatch'
+            ? 'online.versionMismatch'
+            : event.reason === 'invalid-deck'
+              ? 'online.invalidDeck'
+              : event.reason === 'room-full'
+                ? 'online.roomFull'
+                : 'online.hostLeft',
+      };
+      if (screen !== 'game') online.status = online.ended;
+      break;
+    case 'rejected':
+      toast = { key: event.errorKey as MsgKey };
+      sfx('error');
+      break;
+    case 'rematch-vote':
+      online.rematchFromOpponent = true;
+      break;
+    case 'error':
+      toast = { key: 'online.connectionError' };
+      break;
+  }
+  render();
+}
+
+function startOnlineHost(code: string): void {
+  leaveOnline(false);
+  setup.mode = 'online';
+  online.role = 'host';
+  online.myIndex = 0;
+  online.roomCode = code;
+  online.connected = false;
+  online.ended = null;
+  online.status = { key: 'online.waitingGuest' };
+  screen = 'online';
+  online.host = new HostSession(
+    joinTransport(matchRoomId(code)),
+    { nickname: myNickname(), deck: myDeckPayload() },
+    {
+      onState: (state) => {
+        const before = boardSnapshot();
+        const wasInGame = screen === 'game';
+        game = state;
+        if (!wasInGame) {
+          screen = 'game';
+          selection = null;
+          toast = null;
+          matchRecorded = false;
+          seenHandUids.clear();
+          tutorialStep = -1;
+        }
+        if (state.winner === null) matchRecorded = false;
+        playBoardEventSounds(before);
+        afterAction();
+        render();
+      },
+      onEvent: onOnlineEvent,
+    },
+  );
+  render();
+}
+
+function startOnlineGuest(code: string): void {
+  leaveOnline(false);
+  setup.mode = 'online';
+  online.role = 'guest';
+  online.myIndex = 1;
+  online.roomCode = code;
+  online.connected = false;
+  online.ended = null;
+  online.status = { key: 'online.connecting' };
+  screen = 'online';
+  online.guest = new GuestSession(
+    joinTransport(matchRoomId(code)),
+    { nickname: myNickname(), deck: myDeckPayload() },
+    {
+      onState: (redacted) => {
+        const before = boardSnapshot();
+        const wasInGame = screen === 'game';
+        game = toViewState(redacted, 1);
+        online.connected = true;
+        online.opponentName = redacted.players[0].name;
+        if (online.guest?.sessionToken) persistSession(code, online.guest.sessionToken);
+        if (!wasInGame) {
+          screen = 'game';
+          selection = null;
+          toast = null;
+          matchRecorded = false;
+          seenHandUids.clear();
+          tutorialStep = -1;
+        }
+        if (game.winner === null) {
+          matchRecorded = false;
+          online.rematchVoted = false;
+          online.rematchFromOpponent = false;
+        }
+        if (game.turn !== online.myIndex) selection = null;
+        playBoardEventSounds(before);
+        afterAction();
+        render();
+      },
+      onEvent: onOnlineEvent,
+    },
+    loadPersistedSession(code),
+  );
+  render();
+}
+
+function enterLobby(): void {
+  if (online.lobby) return;
+  online.lobby = new LobbyClient(
+    joinTransport(LOBBY_ROOM_ID),
+    { nickname: myNickname(), element: myDeckPayload().element },
+    {
+      onPlayers: (players) => {
+        online.lobbyPlayers = players;
+        if (screen === 'online') render();
+      },
+      onChallenge: (from) => {
+        online.incomingChallenge = from;
+        sfx('click');
+        render();
+      },
+      onAccepted: (roomCode, _from, role) => {
+        online.incomingChallenge = null;
+        online.lobbyLooking = false;
+        if (role === 'host') startOnlineHost(roomCode);
+        else startOnlineGuest(roomCode);
+      },
+      onDeclined: (from) => {
+        online.lobbyLooking = false;
+        online.lobby?.setStatus('idle');
+        toast = { key: 'online.challengeDeclined', params: { player: from?.nickname ?? '' } };
+        render();
+      },
+      onError: () => {
+        toast = { key: 'online.connectionError' };
+        render();
+      },
+    },
+  );
 }
 
 // ---------- UI components ----------
@@ -551,6 +893,7 @@ function homeHtml(): string {
     <nav class="home-menu">
       <button type="button" class="menu-btn primary-menu" data-action="nav" data-screen="setup" data-mode="ai"><span>🤖</span> ${esc(t('home.playVsAi'))}</button>
       <button type="button" class="menu-btn" data-action="nav" data-screen="setup" data-mode="2p"><span>👥</span> ${esc(t('home.twoPlayers'))}</button>
+      <button type="button" class="menu-btn" data-action="nav" data-screen="online"><span>🌐</span> ${esc(t('home.online'))}</button>
       <button type="button" class="menu-btn" data-action="nav" data-screen="collection"><span>🃏</span> ${esc(t('home.collection'))} <small>${esc(t('common.cards', { count: CARDS.length }))}</small></button>
       <button type="button" class="menu-btn" data-action="nav" data-screen="decks"><span>🎴</span> ${esc(t('home.myDecks'))} <small>${esc(t('home.customCount', { count: loadDecks().length }))}</small></button>
       <button type="button" class="menu-btn" data-action="nav" data-screen="stats"><span>📊</span> ${esc(t('home.statistics'))} <small>${esc(t('home.matchesCount', { count: stats.total }))}</small></button>
@@ -609,6 +952,73 @@ function setupHtml(): string {
       <button type="button" class="primary big" data-action="start">⚔️ ${esc(t('setup.startMatch'))}</button>
       <button type="button" class="ghost" data-action="nav" data-screen="decks">🎴 ${esc(t('setup.manageDecks'))}</button>
     </section>
+  </main>`;
+}
+
+
+function onlineHtml(): string {
+  const decks = allDecks();
+  const current = deckById(setup.deckIds[0]);
+  const waiting = online.role !== null && !online.connected && !online.ended;
+  const statusKey = (p: LobbyPlayer): MsgKey =>
+    p.status === 'looking' ? 'online.statusLooking' : p.status === 'busy' ? 'online.statusBusy' : 'online.statusIdle';
+  return `<main class="shell">
+    <header class="page-head">
+      <button type="button" class="back" data-action="online-back" aria-label="${esc(t('common.back'))}">←</button>
+      <h1>${esc(t('online.title'))}</h1>
+    </header>
+    <section class="panel">
+      <p class="hint">${esc(t('online.intro'))}</p>
+      <label class="name-label">${esc(t('online.nickname'))}
+        <input id="online-nickname" maxlength="24" autocomplete="off" placeholder="${esc(t('setup.player1'))}" value="${esc(online.nickname)}" /></label>
+      <label class="name-label">${esc(t('online.yourDeck'))}
+        <select id="deck-0" data-deck-select="0">
+          ${decks.map((d) => `<option value="${esc(d.id)}" ${d.id === current.id ? 'selected' : ''}>${elementEmoji(d.element)} ${esc(d.name)} (${esc(elementName(d.element))})</option>`).join('')}
+        </select></label>
+      ${
+        waiting
+          ? `<p class="status">${esc(online.status ? formatMessage(online.status) : '')}</p>
+             ${online.role === 'host' ? `<p class="hint">${esc(t('online.shareLink'))}</p>
+             <p class="room-code" data-room-code="${esc(online.roomCode)}">${esc(online.roomCode)}</p>
+             <input id="online-invite-link" readonly value="${esc(inviteLink(online.roomCode))}" />
+             <button type="button" class="ghost" data-action="online-copy">${esc(t('online.copyLink'))}</button>
+             <p class="hint">${esc(t('online.hostNote'))}</p>` : ''}`
+          : `<button type="button" class="primary big" data-action="online-create">${esc(t('online.createRoom'))}</button>
+             <div class="online-join">
+               <input id="online-join-code" maxlength="8" autocomplete="off" placeholder="${esc(t('online.roomCode'))}" value="${esc(online.joinCode)}" />
+               <button type="button" class="ghost" data-action="online-join">${esc(t('online.join'))}</button>
+             </div>`
+      }
+      ${online.ended ? `<p class="status toast" role="alert">${esc(formatMessage(online.ended))}</p>` : ''}
+      ${toast ? `<p class="status toast" role="alert">${esc(formatMessage(toast))}</p>` : ''}
+    </section>
+    <section class="panel">
+      <h2>${esc(t('online.lobby'))}</h2>
+      <p class="hint">${esc(t('online.lobbyIntro'))}</p>
+      ${
+        online.lobby
+          ? `<p class="status">${esc(t('online.playersOnline', { count: online.lobbyPlayers.length }))}</p>
+             ${online.lobbyLooking ? `<p class="status">${esc(t('online.looking'))}</p>` : ''}
+             <button type="button" class="primary" data-action="online-quick">${esc(online.lobbyLooking ? t('online.stopLooking') : t('online.quickMatch'))}</button>
+             <div class="lobby-list">
+               ${online.lobbyPlayers.map((p) => `<div class="deck-row">
+                   <div class="deck-row-main"><strong>${elementEmoji(p.element)} ${esc(p.nickname)}</strong>
+                   <small>${esc(elementName(p.element))} · ${esc(t(statusKey(p)))}</small></div>
+                   <div class="deck-row-actions">
+                     <button type="button" class="ghost small" data-action="online-challenge" data-peer="${esc(p.peerId)}" ${p.status === 'busy' ? 'disabled' : ''}>${esc(t('online.challenge'))}</button>
+                     <button type="button" class="ghost small danger" data-action="online-block" data-nickname="${esc(p.nickname)}">${esc(t('online.block'))}</button>
+                   </div>
+                 </div>`).join('') || `<p class="empty">${esc(t('online.nobody'))}</p>`}
+             </div>`
+          : `<button type="button" class="primary big" data-action="online-enter-lobby">${esc(t('online.lobby'))}</button>`
+      }
+    </section>
+    ${online.incomingChallenge ? `<div class="overlay"><div class="sheet center">
+      <p class="pass-emoji">⚔️</p>
+      <h2>${esc(t('online.challengeFrom', { player: online.incomingChallenge.nickname, element: elementName(online.incomingChallenge.element) }))}</h2>
+      <button type="button" class="primary" data-action="online-accept">${esc(t('online.accept'))}</button>
+      <button type="button" class="ghost" data-action="online-decline">${esc(t('online.decline'))}</button>
+    </div></div>` : ''}
   </main>`;
 }
 
@@ -794,7 +1204,7 @@ function statsHtml(): string {
           ? s.recent
               .map(
                 (r) =>
-                  `<p class="stat-row"><span>${new Date(r.at).toLocaleDateString(dateLocale())} · ${esc(r.mode === 'ai' ? t('stats.vsAi') : t('stats.twoPlayers'))} · ${elementEmoji(r.elements[0])} vs ${elementEmoji(r.elements[1])}</span><span>🏆 ${esc(r.winnerName)} · ${esc(t('stats.turns', { turns: r.turns }))}</span></p>`,
+                  `<p class="stat-row"><span>${new Date(r.at).toLocaleDateString(dateLocale())} · ${esc(r.mode === 'ai' ? t('stats.vsAi') : r.mode === 'online' ? t('home.online') : t('stats.twoPlayers'))} · ${elementEmoji(r.elements[0])} vs ${elementEmoji(r.elements[1])}</span><span>🏆 ${esc(r.winnerName)} · ${esc(t('stats.turns', { turns: r.turns }))}</span></p>`,
               )
               .join('')
           : `<p class="empty">${esc(t('stats.none'))}</p>`
@@ -1041,7 +1451,7 @@ function landActionsHtml(): string {
 
 function gameHtml(): string {
   const state = game!;
-  const viewPlayer = setup.mode === 'ai' ? 0 : state.turn;
+  const viewPlayer = viewPlayerIndex();
   const opponent = 1 - viewPlayer;
   const targets = currentTargets();
   const harvest = harvestAmount(state, state.turn);
@@ -1050,7 +1460,7 @@ function gameHtml(): string {
   return `<main class="shell game-shell">
     <div class="game-top">
       <button type="button" class="back" data-action="quit-game" aria-label="${esc(t('game.quit'))}">←</button>
-      ${playerBar(opponent, setup.mode === 'ai' ? 'AI' : t('game.opponent'))}
+      ${playerBar(opponent, setup.mode === 'ai' ? 'AI' : setup.mode === 'online' ? '🌐' : t('game.opponent'))}
     </div>
     ${opponentHandHtml(opponent)}
     ${
@@ -1059,8 +1469,17 @@ function gameHtml(): string {
         : `<p class="status toast">${esc(t('game.boardFallback'))}</p>
            <div class="board" role="grid" aria-label="${esc(t('game.boardAria'))}">${state.cells.map((cell) => cellHtml2d(cell, viewPlayer, targets)).join('')}</div>`
     }
-    ${playerBar(viewPlayer, setup.mode === 'ai' ? t('game.you') : t('game.yourTurnLabel'))}
+    ${playerBar(viewPlayer, setup.mode === '2p' ? t('game.yourTurnLabel') : t('game.you'))}
     ${aiThinking ? `<p class="status">${esc(t('game.aiThinking'))}</p>` : ''}
+    ${setup.mode === 'online' && state.winner === null ? `<p class="status online-status">${esc(
+      online.ended
+        ? formatMessage(online.ended)
+        : !online.connected
+          ? t('online.guestLeft')
+          : state.turn === online.myIndex
+            ? t('online.yourTurn')
+            : t('online.opponentTurn', { player: state.players[state.turn].name }),
+    )}</p>` : ''}
     ${toast ? `<p class="status toast" role="alert">${esc(formatMessage(toast))}</p>` : ''}
     ${detailHtml()}
     ${landActionsHtml()}
@@ -1083,8 +1502,13 @@ function gameHtml(): string {
   ${state.winner !== null ? `<div class="overlay"><div class="sheet center">
       <p class="pass-emoji">🏆</p><h2>${esc(t('game.winner', { player: state.players[state.winner].name }))}</h2>
       <p>${esc(t('game.finalScore', { player: state.players[0].name, hp: state.players[0].hp, player2: state.players[1].name, hp2: state.players[1].hp, turns: state.turnCount }))}</p>
-      <button type="button" class="primary" data-action="rematch">${esc(t('game.rematch'))}</button>
-      <button type="button" class="ghost" data-action="nav" data-screen="setup">${esc(t('game.changeSettings'))}</button>
+      ${setup.mode === 'online'
+        ? `<button type="button" class="primary" data-action="online-rematch" ${online.rematchVoted || !online.connected ? 'disabled' : ''}>${esc(t('online.rematchVote'))}</button>
+           ${online.rematchVoted ? `<p>${esc(t('online.rematchWaiting', { player: online.opponentName }))}</p>` : ''}
+           ${online.rematchFromOpponent && !online.rematchVoted ? `<p>${esc(t('online.rematchFrom', { player: online.opponentName }))}</p>` : ''}
+           ${online.ended ? `<p>${esc(formatMessage(online.ended))}</p>` : ''}`
+        : `<button type="button" class="primary" data-action="rematch">${esc(t('game.rematch'))}</button>
+           <button type="button" class="ghost" data-action="nav" data-screen="setup">${esc(t('game.changeSettings'))}</button>`}
       <button type="button" class="ghost" data-action="nav" data-screen="home">${esc(t('game.mainMenu'))}</button>
     </div></div>` : ''}`;
 }
@@ -1107,7 +1531,7 @@ function updateSceneHighlights(hoverCell?: { col: number; row: number } | null):
   if (hoverCell) highlights.push({ col: hoverCell.col, row: hoverCell.row, kind: 'selected' });
   boardScene.update(game, {
     highlights,
-    flipped: setup.mode === '2p' && game.turn === 1,
+    flipped: viewPlayerIndex() === 1,
     animations: settings.animations,
   });
 }
@@ -1123,6 +1547,7 @@ function render(): void {
     'deck-edit': deckEditHtml,
     stats: statsHtml,
     settings: settingsHtml,
+    online: onlineHtml,
   };
   app.innerHTML = screens[screen]() + (showRules ? rulesHtml() : '') + cardDetailHtml();
   if (screen === 'game' && boardScene && boardHost && game) {
@@ -1208,7 +1633,7 @@ function pickCellAtPoint(x: number, y: number): { col: number; row: number } | n
   const rect = boardRect();
   if (!rect || x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return null;
   // 2D fallback board: inverse of the percentage layout of cellHtml2d.
-  const viewPlayer = setup.mode === 'ai' ? 0 : game.turn;
+  const viewPlayer = viewPlayerIndex();
   let best: { col: number; row: number } | null = null;
   let bestD = rect.width * 0.1;
   for (let row = 0; row < ROWS; row++) {
@@ -1370,7 +1795,7 @@ function endDrag(d: DragState, dropped: boolean): void {
       dissolveGhost(ghost, d);
       selection = null;
       drag = null;
-      act(() => playCard(game!, d.uid), 'damage');
+      actIntent({ kind: 'play-card', handUid: d.uid }, 'damage');
       played = true;
     } else if (d.legal.size > 0 && boardScene && overBoard) {
       // Exact scene picking (raycasting): plays only on a legal cell.
@@ -1379,8 +1804,8 @@ function endDrag(d: DragState, dropped: boolean): void {
         dissolveGhost(ghost, d);
         selection = null;
         drag = null;
-        act(
-          () => playCard(game!, d.uid, cell),
+        actIntent(
+          { kind: 'play-card', handUid: d.uid, target: cell },
           d.def.type === 'event' ? 'damage' : 'summon',
         );
         played = true;
@@ -1394,8 +1819,8 @@ function endDrag(d: DragState, dropped: boolean): void {
         dissolveGhost(ghost, d);
         selection = null;
         drag = null;
-        act(
-          () => playCard(game!, d.uid, cell),
+        actIntent(
+          { kind: 'play-card', handUid: d.uid, target: cell },
           d.def.type === 'event' ? 'damage' : 'summon',
         );
         played = true;
@@ -1488,7 +1913,12 @@ app.addEventListener('dragstart', (event) => {
 
 app.addEventListener('input', (event) => {
   const target = event.target as HTMLInputElement;
-  if (target.id === 'name-0') setup.names[0] = target.value;
+  if (target.id === 'online-nickname') {
+    online.nickname = target.value;
+    try { localStorage.setItem(NICKNAME_KEY, target.value); } catch { /* ignore */ }
+    online.lobby?.setIdentity(myNickname(), myDeckPayload().element);
+  } else if (target.id === 'online-join-code') online.joinCode = target.value;
+  else if (target.id === 'name-0') setup.names[0] = target.value;
   else if (target.id === 'name-1') setup.names[1] = target.value;
   else if (target.id === 'collection-query') {
     collection.query = target.value;
@@ -1507,6 +1937,7 @@ app.addEventListener('change', (event) => {
   const target = event.target as HTMLSelectElement | HTMLInputElement;
   if (target instanceof HTMLSelectElement && target.dataset.deckSelect !== undefined) {
     setup.deckIds[Number(target.dataset.deckSelect)] = target.value;
+    online.lobby?.setIdentity(myNickname(), myDeckPayload().element);
     render();
   } else if (target.id === 'collection-cost') {
     collection.maxCost = Number((target as HTMLSelectElement).value);
@@ -1540,7 +1971,9 @@ app.addEventListener('click', (event) => {
       render();
       break;
     case 'nav': {
-      screen = el.dataset.screen as Screen;
+      const next = el.dataset.screen as Screen;
+      if (setup.mode === 'online' && next !== 'game' && next !== 'online') leaveOnline(false);
+      screen = next;
       if (el.dataset.mode) setup.mode = el.dataset.mode as Mode;
       toast = null;
       if (screen !== 'game') tutorialStep = -1;
@@ -1549,9 +1982,94 @@ app.addEventListener('click', (event) => {
     }
     case 'quit-game':
       cancelAiTurn();
+      if (setup.mode === 'online') leaveOnline(false);
       screen = 'home';
       game = null;
       tutorialStep = -1;
+      render();
+      break;
+    case 'online-back':
+      leaveOnline(false);
+      screen = 'home';
+      game = null;
+      render();
+      break;
+    case 'online-create':
+      toast = null;
+      startOnlineHost(makeRoomCode());
+      break;
+    case 'online-join': {
+      const code = normalizeRoomCode(online.joinCode);
+      if (!code) {
+        toast = { key: 'online.invalidCode' };
+        sfx('error');
+        render();
+      } else {
+        toast = null;
+        startOnlineGuest(code);
+      }
+      break;
+    }
+    case 'online-copy': {
+      const link = inviteLink(online.roomCode);
+      if (navigator.clipboard) void navigator.clipboard.writeText(link).catch(() => undefined);
+      toast = { key: 'online.linkCopied' };
+      render();
+      break;
+    }
+    case 'online-enter-lobby':
+      enterLobby();
+      render();
+      break;
+    case 'online-quick': {
+      if (!online.lobby) break;
+      if (online.lobbyLooking) {
+        online.lobbyLooking = false;
+        online.lobby.setStatus('idle');
+      } else {
+        online.lobbyLooking = true;
+        online.lobby.setStatus('looking');
+        online.lobby.quickMatch();
+      }
+      render();
+      break;
+    }
+    case 'online-challenge': {
+      const peerId = el.dataset.peer!;
+      const target = online.lobbyPlayers.find((p) => p.peerId === peerId);
+      if (online.lobby?.challenge(peerId)) {
+        toast = { key: 'online.challengeSent', params: { player: target?.nickname ?? '' } };
+      } else {
+        toast = { key: 'online.challengeCooldown' };
+        sfx('error');
+      }
+      render();
+      break;
+    }
+    case 'online-block':
+      online.lobby?.block(el.dataset.nickname!);
+      render();
+      break;
+    case 'online-accept': {
+      const from = online.incomingChallenge;
+      online.incomingChallenge = null;
+      if (from && online.lobby) {
+        const code = online.lobby.acceptChallenge(from.peerId);
+        startOnlineHost(code);
+      } else render();
+      break;
+    }
+    case 'online-decline': {
+      const from = online.incomingChallenge;
+      online.incomingChallenge = null;
+      if (from) online.lobby?.declineChallenge(from.peerId);
+      render();
+      break;
+    }
+    case 'online-rematch':
+      online.rematchVoted = true;
+      if (online.role === 'host') online.host?.voteRematch();
+      else online.guest?.voteRematch();
       render();
       break;
     case 'mode':
@@ -1751,16 +2269,16 @@ app.addEventListener('click', (event) => {
         const uid = selection.uid;
         spawnPlayGhost(uid);
         selection = null;
-        act(() => playCard(game!, uid), 'damage');
+        actIntent({ kind: 'play-card', handUid: uid }, 'damage');
       }
       break;
     case 'land':
       selection = null;
       confirmEnd = false;
-      act(() => chooseLandAction(game!, el.dataset.land as LandAction));
+      actIntent({ kind: 'land-action', action: el.dataset.land as LandAction });
       break;
     case 'cancel-land':
-      act(() => cancelPendingLand(game!));
+      actIntent({ kind: 'cancel-land' });
       break;
     case 'end-turn':
       doEndTurn();
@@ -1772,6 +2290,17 @@ app.addEventListener('click', (event) => {
 // the app, and when the language changes the UI re-renders without reloading.
 initI18n();
 settings = loadSettings();
+try {
+  online.nickname = localStorage.getItem(NICKNAME_KEY) ?? '';
+} catch { /* ignore */ }
+{
+  const roomParam = new URLSearchParams(window.location.search).get('room');
+  const code = roomParam ? normalizeRoomCode(roomParam) : null;
+  if (code) {
+    online.joinCode = code;
+    screen = 'online';
+  }
+}
 onLangChange(() => render());
 
 // Music: starts only after the user's first interaction (autoplay policy).

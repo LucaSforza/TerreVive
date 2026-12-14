@@ -618,30 +618,42 @@ free and complete game.
 - No heavy dependencies without reason; simple static build; performance on modest
   phones as a constraint, not as an afterthought.
 
-### 6.3 Online multiplayer: proposed architecture
+### 6.3 Online multiplayer: peer-to-peer friendly matches (implemented, issue #5)
 
-- **Authoritative server over WebSocket.** Clients send only *intents* (land action,
-  card played, move, attack, end of turn); the server validates them with the same
-  engine, applies the rules, generates the seed and distributes the state. No client
-  ever decides the outcome of a move.
-- **Hidden information on the server**: the opponent's hand and deck are never sent
-  to the wrong client (only counts). This is the first anti-cheat defence and is
-  worth more than any obfuscation.
-- **Basic anti-cheat**: full server-side validation of moves, rate limits, turn
-  timeouts with automatic resignation after prolonged inactivity, a complete match
-  log to verify reports and reproduce bugs.
-- **Matchmaking**: casual queue with an internal rating (simplified Elo/Glicko) for
-  balanced matches; private matches with a code; when no human opponents are
-  available, an explicit offer of a match against the AI (never bots passed off as
-  humans).
-- **Reconnection**: match state on the server, re-entry with a session token, turn
-  clock paused briefly during a disconnection.
-- **No free chat at first** (predefined emotes yes): it reduces moderation, abuse and
-  legal obligations; it is reconsidered only with ready reporting and moderation
-  tools.
-- **Minimal data**: optional account with email or an external provider, no
-  unnecessary personal data, account and data deletion on request, GDPR compliance
-  by design.
+Decision (December 2026): friendly matches only — no ranking, no accounts,
+no server of ours, zero running cost. The earlier authoritative-server
+proposal is superseded for this scope; it remains the reference only if a
+ranked mode is ever wanted.
+
+- **Transport**: WebRTC via Trystero. Signaling (the introduction between
+  the two browsers) uses public Nostr relays by default; MQTT/BitTorrent
+  strategies are a documented fallback with the same API. Match data then
+  travels directly browser-to-browser, encrypted by WebRTC. The site stays
+  static on GitHub Pages.
+- **Host-authoritative**: the host browser runs the pure engine. The guest
+  sends only *intents* (land action, card played, move, attack, end turn);
+  the host validates them with the engine and replies with a *redacted*
+  state: own hand in full, opponent hand/deck as counts only, RNG state
+  never sent. Decks are validated on both sides before the match starts;
+  protocol/game version mismatch refuses the match with a clear message.
+- **Finding players**: invite rooms (short code + link) and a public lobby
+  room with ephemeral presence (nickname, deck element, status), challenges
+  with accept/decline, quick match, light anti-spam (challenge cooldown,
+  local block list). No free chat.
+- **Reconnection**: the guest holds a session token (localStorage) and can
+  rejoin the same room code after a drop or reload; the host resends the
+  state. If the host leaves, the match ends — a known P2P limit.
+- **Trust model**: the host is the referee and could cheat with a modified
+  client. Accepted for friendly matches with nothing at stake; documented
+  in the README. Possible later mitigations without a server: deck
+  commit-reveal, move log with state hashes, exportable replay.
+- **NAT traversal**: public STUN plus a free public TURN relay as
+  best-effort fallback for strict NATs/firewalls (no uptime guarantee).
+  Connection failures surface a clear message instead of hanging.
+- **Code**: `src/net/` (protocol, transport, host/guest sessions, lobby);
+  the UI reuses the existing board/HUD. A `?net=local` BroadcastChannel
+  transport exists for automated QA between tabs of the same origin and is
+  never used unless explicitly requested in the URL.
 
 ### 6.4 Future modes
 

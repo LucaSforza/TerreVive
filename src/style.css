@@ -1016,3 +1016,14 @@ html.no-motion .hand-card.just-drawn { animation: none; }
   background: var(--accent);
 }
 fieldset .lang-switch { margin-top: 0.2rem; }
+
+/* ---------- online (P2P) ---------- */
+.room-code {
+  font-size: 2rem; font-weight: 800; letter-spacing: 0.35em; text-align: center;
+  margin: 0.4rem 0; color: var(--ink);
+}
+.online-join { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+.online-join input { flex: 1; text-transform: uppercase; letter-spacing: 0.2em; background: #fff8e6; color: var(--ink); border: 1px solid #c9b183; border-radius: 0.6rem; padding: 0.55rem 0.7rem; font: inherit; }
+.lobby-list { margin-top: 0.6rem; display: grid; gap: 0.5rem; }
+.online-status { font-weight: 700; }
+#online-invite-link { width: 100%; margin: 0.3rem 0; background: #fff8e6; color: var(--ink); border: 1px solid #c9b183; border-radius: 0.6rem; padding: 0.55rem 0.7rem; font: inherit; box-sizing: border-box; }
