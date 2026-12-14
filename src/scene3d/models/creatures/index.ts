@@ -5,6 +5,7 @@ import type { SceneContext } from '../../shared/context';
 import { clamp } from '../../shared/math';
 import { makeBadge } from '../../shared/sprites';
 import { createFigureKit, type BuiltFigure } from './kit';
+import { tryBuildModelFigure } from './modelFigure';
 import { buildNeutralFigure } from './neutral';
 import { buildFireFigure } from './fire';
 import { buildWaterFigure } from './water';
@@ -25,8 +26,11 @@ export function buildFigure(ctx: SceneContext, def: CardDef, creature: Creature)
   } = kit;
   fig.specialFigure = true;
   const id = def.id;
+  // Blender figure when its model is loaded; the procedural per-card
+  // builders below are the complete fallback (model missing/not loaded).
   const handled =
-    id === 'd-sciacallo' || id.startsWith('v-')
+    tryBuildModelFigure(kit) ||
+    (id === 'd-sciacallo' || id.startsWith('v-')
       ? buildNatureFigure(kit, id)
       : id.startsWith('n-')
         ? buildNeutralFigure(kit, id)
@@ -36,7 +40,7 @@ export function buildFigure(ctx: SceneContext, def: CardDef, creature: Creature)
             ? buildWaterFigure(kit, id)
             : id.startsWith('d-')
               ? buildDesertFigure(kit, id)
-              : false;
+              : false);
   if (!handled) {
     if (kind === 'structure') {
       structureBase(0xcbb894, pal.accent);
@@ -59,7 +63,7 @@ export function buildFigure(ctx: SceneContext, def: CardDef, creature: Creature)
 
   if (taunt && kind !== 'structure' && !fig.hasShield) {
     // front shield, visible for Taunt (if the figure does not already have one)
-    shieldKite(0, pal.accent, pal.glow);
+    shieldKite(0, pal.accent, pal.glow, fig.shieldFrontZ ?? undefined);
   }
 
   // Legendary: orbiting gold sparks; Last Breath: a purple soul-flame

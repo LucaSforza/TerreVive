@@ -854,6 +854,7 @@ function rulesHtml(): string {
       <h3>${esc(t('rules.keywords'))}</h3>
       <ul>${ALL_KEYWORDS.map((k) => `<li>${esc(keywordInfo(k))}</li>`).join('')}</ul>
       <p>${esc(t('rules.handFatigue'))}</p>
+      <p>${t('rules.controls')}</p>
       <button type="button" class="primary" data-action="tutorial-start">${esc(t('rules.reviewTutorial'))}</button>
       <button type="button" class="ghost" data-action="close-rules">${esc(t('rules.gotIt'))}</button>
     </div>
@@ -2402,6 +2403,52 @@ app.addEventListener('click', (event) => {
     case 'end-turn':
       doEndTurn();
       break;
+  }
+});
+
+// ---------- keyboard controls (in match only) ----------
+// E ends the turn (same land-action confirmation as the button, via
+// doEndTurn), 1-8 select the hand card in that position (same toggle as
+// tapping it), Esc closes the card detail / rules or cancels the current
+// selection. Ignored while typing in a form field and with Ctrl/Cmd/Alt,
+// so browser and editing shortcuts keep working.
+window.addEventListener('keydown', (event) => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest('input, select, textarea'))
+  ) {
+    return;
+  }
+  if (screen !== 'game' || !game) return;
+  if (event.key === 'Escape') {
+    if (cardDetailId) cardDetailId = null;
+    else if (showRules) showRules = false;
+    else if (selection) selection = null;
+    else if (confirmEnd) {
+      confirmEnd = false;
+      toast = null;
+    } else return;
+    render();
+    return;
+  }
+  // E and 1-8 act on the match: only on the human's turn, and never
+  // behind an open rules/card overlay.
+  if (!isHumanTurn() || showRules || cardDetailId) return;
+  if (event.key === 'e' || event.key === 'E') {
+    doEndTurn();
+    return;
+  }
+  if (/^[1-8]$/.test(event.key)) {
+    const card = game.players[game.turn].hand[Number(event.key) - 1];
+    if (!card) return;
+    selection =
+      selection?.kind === 'card' && selection.uid === card.uid
+        ? null
+        : { kind: 'card', uid: card.uid };
+    toast = null;
+    render();
   }
 });
 

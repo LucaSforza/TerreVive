@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { WELLS } from '../../engine';
 import type { SceneContext } from '../shared/context';
 import { clamp, lerp, easeOutBack, cellPos, cellKey } from '../shared/math';
@@ -25,6 +29,89 @@ export function createLoop(ctx: SceneContext) {
   let emberTimer = 0;
   let pruneTimer = 0;
   let envTime = 0;
+
+  /**
+   * Light bloom, High quality only. The composer is created lazily on the
+   * first High frame, disposed when quality drops, and any failure
+   * (creation or render) disables it for the rest of the scene and falls
+   * back to the plain direct render, so post-processing can never take
+   * the board down. RenderPass renders linear HDR into a HalfFloat MSAA
+   * target (tone mapping is skipped for render targets), UnrealBloomPass
+   * adds the glow, OutputPass applies the renderer's ACES tone mapping
+   * and sRGB output, matching the direct path's colours.
+   */
+  let composer: EffectComposer | null = null;
+  let bloomFailed = false;
+  let composerCssW = 0;
+  let composerCssH = 0;
+  let composerPixelRatio = 0;
+  const composerSize = new THREE.Vector2();
+
+  function disposeComposer(): void {
+    if (!composer) return;
+    for (const pass of composer.passes) pass.dispose();
+    composer.dispose();
+    composer = null;
+    composerCssW = 0;
+    composerCssH = 0;
+    composerPixelRatio = 0;
+  }
+
+  function ensureComposer(): boolean {
+    if (composer) return true;
+    try {
+      renderer.getSize(composerSize);
+      const target = new THREE.WebGLRenderTarget(
+        Math.max(1, composerSize.x),
+        Math.max(1, composerSize.y),
+        { type: THREE.HalfFloatType, samples: 4 },
+      );
+      composer = new EffectComposer(renderer, target);
+      composer.addPass(new RenderPass(scene, camera));
+      // Subtle: only the brightest emissives (well crystals, flames, sun
+      // glints) pass the threshold; strength stays low to avoid washing
+      // out the toon shading.
+      composer.addPass(
+        new UnrealBloomPass(new THREE.Vector2(composerSize.x, composerSize.y), 0.35, 0.55, 0.85),
+      );
+      composer.addPass(new OutputPass());
+      composerCssW = 0; // force the size sync below on this first frame
+      return true;
+    } catch {
+      bloomFailed = true;
+      disposeComposer();
+      return false;
+    }
+  }
+
+  function renderFrame(): void {
+    if (ctx.currentQuality === 'alta' && !bloomFailed && ensureComposer() && composer) {
+      renderer.getSize(composerSize);
+      const pixelRatio = renderer.getPixelRatio();
+      if (
+        composerSize.x !== composerCssW ||
+        composerSize.y !== composerCssH ||
+        pixelRatio !== composerPixelRatio
+      ) {
+        composerCssW = composerSize.x;
+        composerCssH = composerSize.y;
+        composerPixelRatio = pixelRatio;
+        composer.setPixelRatio(pixelRatio);
+        composer.setSize(composerSize.x, composerSize.y);
+      }
+      try {
+        composer.render();
+        return;
+      } catch {
+        bloomFailed = true;
+        disposeComposer();
+      }
+    } else if (composer) {
+      // Quality dropped below High: free the render targets.
+      disposeComposer();
+    }
+    renderer.render(scene, camera);
+  }
 
   function applyCreatureVisual(rec: CreatureRec, t: number, dt: number): void {
     const s = rec.baseScale * Math.max(0.001, rec.visualScale);
@@ -307,7 +394,7 @@ export function createLoop(ctx: SceneContext) {
     }
 
     ctx.updateAtmosphere(dt, envTime);
-    renderer.render(scene, camera);
+    renderFrame();
   }
 
   return {

@@ -299,6 +299,8 @@ const en = {
   'rules.keywords': 'Keywords',
   'rules.handFatigue':
     'Maximum hand size is 8 cards. If your deck runs out, each failed draw deals increasing damage to your god (fatigue).',
+  'rules.controls':
+    '<strong>Controls:</strong> drag the board to orbit the camera; mouse wheel or two-finger pinch to zoom (drag two fingers to orbit). Keyboard: <strong>1–8</strong> select a hand card, <strong>E</strong> ends the turn, <strong>Esc</strong> cancels the selection.',
   'rules.reviewTutorial': 'Replay the tutorial',
   'rules.gotIt': 'Got it',
 
@@ -696,6 +698,8 @@ const it: Record<MsgKey, string> = {
   'rules.keywords': 'Parole chiave',
   'rules.handFatigue':
     'Mano massima 8 carte. Se il mazzo finisce, a ogni pesca mancata il tuo dio subisce danno crescente (fatica).',
+  'rules.controls':
+    '<strong>Controlli:</strong> trascina la plancia per ruotare la camera; rotella del mouse o pizzico a due dita per lo zoom (trascina due dita per ruotare). Tastiera: <strong>1–8</strong> seleziona una carta in mano, <strong>E</strong> fine turno, <strong>Esc</strong> annulla la selezione.',
   'rules.reviewTutorial': 'Rivedi il tutorial',
   'rules.gotIt': 'Ho capito',
 

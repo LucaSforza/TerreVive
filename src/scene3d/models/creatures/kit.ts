@@ -81,6 +81,8 @@ export function createFigureKit(ctx: SceneContext, def: CardDef, creature: Creat
     idleAmp: 1,
     hasShield: false,
     tail: null as THREE.Object3D | null,
+    /** Front z for the Taunt shield (Blender figures: their bounding box). */
+    shieldFrontZ: null as number | null,
   };
 
   // helper for special 3D-modelled figures: every unit (creature or
@@ -307,11 +309,11 @@ export function createFigureKit(ctx: SceneContext, def: CardDef, creature: Creat
     ring(M(emblem, emblem, 0.25), x, 0.62, -0.39, 0.3, [0, 0, 0]);
     ball(M(emblem, emblem, 0.35), x, 0.62, -0.4, 0.1, 0.1, 0.05);
   };
-  const shieldKite = (x: number, color: number, emblem: number): void => {
+  const shieldKite = (x: number, color: number, emblem: number, frontZ = -0.36): void => {
     fig.hasShield = true;
-    ball(M(color), x, 0.58, -0.36, 0.3, 0.42, 0.09);
-    cone(M(color), x, 0.2, -0.36, 0.24, 0.34, [Math.PI, 0, 0]);
-    octa(M(emblem, emblem, 0.4), x, 0.66, -0.46, 0.1, 0.15, 0.05);
+    ball(M(color), x, 0.58, frontZ, 0.3, 0.42, 0.09);
+    cone(M(color), x, 0.2, frontZ, 0.24, 0.34, [Math.PI, 0, 0]);
+    octa(M(emblem, emblem, 0.4), x, 0.66, frontZ - 0.1, 0.1, 0.15, 0.05);
   };
   const flameOrb = (x: number, y: number, z: number, s = 0.13): void => {
     noOl(ball(M(0xff8a3c, 0xff6a1a, 1.1), x, y, z, s, s * 1.25, s));

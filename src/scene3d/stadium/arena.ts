@@ -104,18 +104,49 @@ export function buildArena(ctx: SceneContext) {
       roughness: 0.85,
       metalness: 0,
     });
+    // COLOR_1 is a zone mask baked into the Spectator model (COLOR_0 is all
+    // white): ~0.05 legs, ~0.26 torso/clothing, ~0.60 skin (head + arms).
+    // Tint only the clothing with the per-instance colour; skin and hair get
+    // their own tones, varied per instance, so spectators stop reading as
+    // pale ghost blobs from the gameplay camera.
+    const hasZoneMask = geo.hasAttribute('color_1');
     crowdMat.onBeforeCompile = (shader) => {
       shader.uniforms.uCrowdTime = crowdUniforms.uCrowdTime;
       shader.uniforms.uCheer = crowdUniforms.uCheer;
-      shader.vertexShader = `uniform float uCrowdTime;\nuniform float uCheer;\n${shader.vertexShader}`.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+      shader.vertexShader = `uniform float uCrowdTime;\nuniform float uCheer;\n${
+        hasZoneMask ? 'attribute vec4 color_1;\n' : ''
+      }${shader.vertexShader}`
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
         float crowdPhase = float(gl_InstanceID) * 1.618;
         float crowdAngle = atan(instanceMatrix[3].z, instanceMatrix[3].x);
         float wave = 0.5 + 0.5 * sin(uCrowdTime * 7.0 - crowdAngle * 3.0);
         float jump = pow(max(0.0, sin(uCrowdTime * 8.5 - crowdAngle * 3.0 + crowdPhase)), 1.5);
         transformed.y += sin(uCrowdTime * 2.1 + crowdPhase) * 0.006 + uCheer * (0.45 + 0.55 * wave) * jump * 0.22;`,
-      );
+        )
+        .replace(
+          '#include <color_vertex>',
+          hasZoneMask
+            ? `#if defined( USE_COLOR_ALPHA )
+                 vColor = vec4( 1.0 );
+               #elif defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+                 vColor = vec3( 1.0 );
+               #endif
+               #ifdef USE_INSTANCING_COLOR
+                 float crowdHash = fract( sin( float( gl_InstanceID ) * 12.9898 ) * 43758.5453 );
+                 float crowdHash2 = fract( sin( float( gl_InstanceID ) * 78.233 ) * 12543.123 );
+                 vec3 crowdCloth = instanceColor.xyz;
+                 vec3 crowdSkin = mix( vec3( 0.45, 0.30, 0.20 ), vec3( 0.92, 0.72, 0.55 ), crowdHash );
+                 vec3 crowdHair = mix( vec3( 0.08, 0.06, 0.05 ), vec3( 0.55, 0.40, 0.22 ), crowdHash2 );
+                 float crowdZone = color_1.r;
+                 vec3 crowdZoneColor = crowdCloth * 0.45;
+                 if ( crowdZone > 0.15 ) crowdZoneColor = crowdCloth;
+                 if ( crowdZone > 0.45 ) crowdZoneColor = position.y > 0.55 ? crowdHair : crowdSkin;
+                 vColor.xyz = crowdZoneColor;
+               #endif`
+            : '#include <color_vertex>',
+        );
     };
     ownedMaterials.add(crowdMat);
     // Seats along each row; gaps for the stairs and the two gates.
@@ -146,7 +177,9 @@ export function buildArena(ctx: SceneContext) {
       const j = Math.floor(rng() * (i + 1));
       [placements[i], placements[j]] = [placements[j], placements[i]];
     }
-    const palette = [0xb5523b, 0x3f6e8c, 0xd9b45a, 0x6b8f4e, 0xe8e0cf, 0x8c4f7a, 0x2f4f5f, 0xc77d3a, 0x9aa7ad];
+    // Darker, saturated clothing colours (no near-white tints: they washed
+    // the whole spectator out when multiplied over the model).
+    const palette = [0x9c3a24, 0x2e5a7c, 0xc79a2e, 0x527a38, 0x7a3f6a, 0x23404f, 0xb05f28, 0x5f7d8c, 0x8c2f3f, 0x3f6b5a];
     const crowd = ctx.makeInstanced(
       geo,
       crowdMat,
