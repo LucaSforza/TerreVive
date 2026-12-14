@@ -64,7 +64,8 @@ export function createLoop(ctx: SceneContext) {
   function tick(now: number): void {
     if (ctx.disposed) return;
     raf = requestAnimationFrame(tick);
-    const dt = clamp((now - lastTime) / 1000, 0, 0.05);
+    const realDt = Math.max(0, (now - lastTime) / 1000);
+    const dt = clamp(realDt, 0, 0.05);
     lastTime = now;
     elapsed += dt;
     const t = elapsed;
@@ -75,7 +76,7 @@ export function createLoop(ctx: SceneContext) {
     const damp = 1 - Math.exp(-dt * 5.5);
     // Opening shot: low over the sea with the sky and the stands, sweeping
     // down onto the board (skipped when animations are off).
-    if (ctx.introT < INTRO_DUR && ctx.animationsEnabled) ctx.introT += dt;
+    if (ctx.introT < INTRO_DUR && ctx.animationsEnabled) ctx.introT += Math.min(realDt, 0.5);
     else ctx.introT = INTRO_DUR;
     const intro = 1 - easeInOutSine(clamp(ctx.introT / INTRO_DUR, 0, 1));
     const introDamp = intro > 0 ? 1 : damp;
