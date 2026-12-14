@@ -31,41 +31,41 @@ function simulate(
 }
 
 describe('AI', () => {
-  it('completa una partita intera AI vs AI senza bloccarsi', () => {
-    const state = simulate('fuoco', 'acqua', 1234, 'normale', 'normale');
+  it('completes a full AI vs AI game without hanging', () => {
+    const state = simulate('fuoco', 'acqua', 1234, 'normal', 'normal');
     expect(state.winner).not.toBeNull();
     expect(state.turnCount).toBeLessThan(120);
   }, 60_000);
 
-  it('tutte le coppie di elementi terminano entro il limite di turni', () => {
+  it('every element pairing ends within the turn limit', () => {
     const elements: Element[] = ['fuoco', 'acqua', 'natura', 'deserto'];
     const durations: number[] = [];
     for (const a of elements) {
       for (const b of elements) {
         if (a === b) continue;
-        const state = simulate(a, b, 777, 'normale', 'normale');
+        const state = simulate(a, b, 777, 'normal', 'normal');
         expect(state.winner, `${a} vs ${b}`).not.toBeNull();
         durations.push(state.turnCount);
       }
     }
     const avg = durations.reduce((x, y) => x + y, 0) / durations.length;
-    // Turni totali (entrambi i giocatori): una partita sana sta circa tra 16 e 70.
+    // Total turns (both players): a healthy game lands roughly between 16 and 70.
     expect(avg).toBeGreaterThan(12);
     expect(avg).toBeLessThan(80);
   }, 120_000);
 
-  it('difficoltà facile e difficile completano il turno e la partita', () => {
-    for (const diff of ['facile', 'difficile'] as Difficulty[]) {
+  it('easy and hard difficulty complete the turn and the game', () => {
+    for (const diff of ['easy', 'hard'] as Difficulty[]) {
       const state = simulate('natura', 'deserto', 99, diff, diff);
       expect(state.winner).not.toBeNull();
     }
   }, 120_000);
 
-  it('Difficile batte Facile in simulazione, con tempi per turno contenuti', () => {
-    // Specchio per elemento, lati alternati per bilanciare il vantaggio del
-    // primo giocatore: 4 elementi x 4 seed x 2 lati = 32 partite.
+  it('Hard beats Easy in simulation, with contained time per turn', () => {
+    // Mirror per element, sides alternated to balance the first-player
+    // advantage: 4 elements x 4 seeds x 2 sides = 32 games.
     const elements: Element[] = ['fuoco', 'acqua', 'natura', 'deserto'];
-    const turnTimes = { difficulty: 'difficile' as Difficulty, times: [] as number[] };
+    const turnTimes = { difficulty: 'hard' as Difficulty, times: [] as number[] };
     let hardWins = 0;
     let games = 0;
     let totalTurns = 0;
@@ -76,8 +76,8 @@ describe('AI', () => {
             element,
             element,
             seed,
-            hardFirst ? 'difficile' : 'facile',
-            hardFirst ? 'facile' : 'difficile',
+            hardFirst ? 'hard' : 'easy',
+            hardFirst ? 'easy' : 'hard',
             undefined,
             turnTimes,
           );
@@ -90,7 +90,7 @@ describe('AI', () => {
     }
     const avgMs = turnTimes.times.reduce((x, y) => x + y, 0) / turnTimes.times.length;
     const maxMs = Math.max(...turnTimes.times);
-    // Numeri riportati per il report di sviluppo (winrate e tempi reali).
+    // Numbers reported for the development report (real winrate and timings).
     console.log(
       `[ai-bench] Difficile vs Facile: ${hardWins}/${games} vittorie ` +
         `(${Math.round((hardWins / games) * 100)}%), turni medi/partita ${(totalTurns / games).toFixed(1)}, ` +
@@ -98,13 +98,13 @@ describe('AI', () => {
         `su ${turnTimes.times.length} turni`,
     );
     expect(hardWins / games).toBeGreaterThanOrEqual(0.6);
-    // Soglie pensate per mobile: il budget interno dell'AI (280ms) ripiega
-    // sul greedy oltre quel limite; qui si verifica con margine su Node.
+    // Thresholds meant for mobile: the AI's internal budget (280ms) falls back
+    // to greedy past that limit; here it is checked with margin on Node.
     expect(avgMs).toBeLessThan(200);
     expect(maxMs).toBeLessThan(800);
   }, 300_000);
 
-  it('gestisce le carte nuove (Ultimo Respiro, Leggendaria, rimbalzo, scudo, aura) senza bloccarsi', () => {
+  it('handles the new cards (Ultimo Respiro, Leggendaria, bounce, shield, aura) without hanging', () => {
     const newIds = [
       'n-alchimista', 'n-bardo', 'n-cacciatore', 'n-regina',
       'f-salamandra', 'f-piromante', 'f-fenice-antica', 'f-vulcano-vivo', 'f-lama-brace',
@@ -112,14 +112,14 @@ describe('AI', () => {
       'v-cervo', 'v-madre-foresta', 'v-spirito-foglia', 'v-semi', 'v-tasso',
       'd-ginn', 'd-sciacallo', 'd-custode', 'd-miraggio', 'd-obelisco',
     ].filter((id) => CARD_BY_ID[id]);
-    if (newIds.length === 0) return; // motore/carte senza espansione: nulla da provare
+    if (newIds.length === 0) return; // engine/cards without the expansion: nothing to try
     const deck = Array.from({ length: 28 }, (_, i) => newIds[i % newIds.length]);
-    const state = simulate('fuoco', 'acqua', 2026, 'difficile', 'normale', [deck, [...deck]]);
+    const state = simulate('fuoco', 'acqua', 2026, 'hard', 'normal', [deck, [...deck]]);
     expect(state.winner).not.toBeNull();
     expect(state.turnCount).toBeLessThan(160);
   }, 180_000);
 
-  it('valuta i pozzi carichi più di quelli scarichi e non sbircia la mano avversaria', () => {
+  it('values charged wells above empty ones and does not peek at the opponent hand', () => {
     const state = createGame(
       [
         { name: 'A', element: 'fuoco' },
@@ -127,7 +127,7 @@ describe('AI', () => {
       ],
       42,
     );
-    // Creatura propria adiacente al pozzo in (0,2).
+    // Own creature adjacent to the well at (0,2).
     const cell = state.cells.find((c) => c.col === 1 && c.row === 2)!;
     cell.land = 'neutra';
     cell.landOwner = 0;
@@ -145,7 +145,7 @@ describe('AI', () => {
     };
     const chargedScore = evaluatePosition(state, 0);
 
-    // Stessa posizione ma pozzo scarico (campo difensivo: state.wells).
+    // Same position but an empty well (defensive field: state.wells).
     const wells = (state as unknown as { wells?: Array<{ col: number; row: number; charged: boolean }> }).wells;
     if (wells) {
       const well = wells.find((w) => w.col === 0 && w.row === 2)!;
@@ -155,14 +155,14 @@ describe('AI', () => {
       expect(evaluatePosition(state, 0)).toBeCloseTo(chargedScore);
     }
 
-    // Cambiare il contenuto della mano avversaria (stesso numero di carte)
-    // non deve cambiare la valutazione: l'AI non la conosce.
+    // Changing the opponent's hand contents (same number of cards)
+    // must not change the evaluation: the AI does not know it.
     const before = evaluatePosition(state, 0);
     state.players[1].hand = state.players[1].hand.map((h) => ({ ...h, defId: 'n-colosso' }));
     expect(evaluatePosition(state, 0)).toBeCloseTo(before);
   });
 
-  it('Difficile trova il lethal quando è disponibile', () => {
+  it('Hard finds lethal when it is available', () => {
     const state = createGame(
       [
         { name: 'A', element: 'fuoco' },
@@ -173,7 +173,7 @@ describe('AI', () => {
     state.players[1].hp = 3;
     state.landActionUsed = true;
     state.players[0].hand = [];
-    // Creatura propria adiacente al dio nemico (3,0), pronta ad attaccare.
+    // Own creature adjacent to the enemy god (3,0), ready to attack.
     const cell = state.cells.find((c) => c.col === 3 && c.row === 1)!;
     cell.land = 'neutra';
     cell.landOwner = 0;
@@ -189,7 +189,7 @@ describe('AI', () => {
       attacksLeft: 1,
       shieldUp: false,
     };
-    takeAiTurn(state, 'difficile');
+    takeAiTurn(state, 'hard');
     expect(state.winner).toBe(0);
   }, 60_000);
 });

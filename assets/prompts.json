@@ -1,5 +1,5 @@
 {
-  "descrizione": "Prompt per le illustrazioni delle carte di Terre Vive. Per completare una carta: genera l'immagine dal suo prompt (480x600), salvala come src/assets/cards/<id>.webp e cambia stato in 'fatta'. Il gioco la mostra automaticamente (src/cardart.ts), senza modifiche al codice.",
+  "descrizione": "Prompts for the Terre Vive card illustrations. To complete a card: generate the image from its prompt (480x600), save it as src/assets/cards/<id>.webp and change its status to 'fatta' (done). The game shows it automatically (src/cardart.ts), with no code changes.",
   "stile": "warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border",
   "formato": {
     "larghezza": 480,

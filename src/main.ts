@@ -20,7 +20,6 @@ import {
   getLang,
   initI18n,
   keywordInfo,
-  landName,
   onLangChange,
   setLang,
   t,
@@ -105,15 +104,15 @@ let settings: Settings = loadSettings();
 let screen: Screen = 'home';
 let showRules = false;
 let cardDetailId: string | null = null;
-/** Toast come messaggio localizzabile: si ri-localizza al cambio lingua. */
+/** Toast as a localizable message: re-localized when the language changes. */
 let toast: Message | null = null;
 
 const setup = {
   mode: 'ai' as Mode,
-  // Vuoti = nome di default localizzato al momento dell'avvio.
+  // Empty = default localized name, resolved at startup.
   names: ['', ''],
   deckIds: ['preset-fuoco', 'preset-acqua'] as [string, string],
-  difficulty: 'normale' as Difficulty,
+  difficulty: 'normal' as Difficulty,
 };
 
 let game: GameState | null = null;
@@ -124,46 +123,31 @@ let confirmEnd = false;
 let showLog = false;
 let matchRecorded = false;
 let tutorialStep = -1;
+/** Handle of the pending AI turn timeout, so a quit or a new match can cancel it. */
+let aiTimer: number | null = null;
 
 const collection = {
   query: '',
-  element: 'tutte' as CardElement | 'tutte',
-  type: 'tutti' as CardDef['type'] | 'tutti',
+  element: 'all' as CardElement | 'all',
+  type: 'all' as CardDef['type'] | 'all',
   maxCost: 9,
-  sort: 'costo' as 'costo' | 'nome' | 'attacco' | 'vita',
-  special: 'tutte' as 'tutte' | 'leggendaria' | 'espansione',
+  sort: 'cost' as 'cost' | 'name' | 'attack' | 'health',
+  special: 'all' as 'all' | 'legendary' | 'expansion',
 };
 
-/** Filtro speciale del pool nel deckbuilder (stesse opzioni della collezione). */
-let deckPoolSpecial: 'tutte' | 'leggendaria' | 'espansione' = 'tutte';
+/** Special filter for the deckbuilder pool (same options as the collection). */
+let deckPoolSpecial: 'all' | 'legendary' | 'expansion' = 'all';
 
-/** Carte dell'espansione (unità + eventi): filtro collezione/deckbuilder. */
-const EXPANSION_IDS = new Set([
-  'n-alchimista', 'n-bardo', 'n-cacciatore', 'n-regina',
-  'f-salamandra', 'f-piromante', 'f-fenice-antica', 'f-vulcano-vivo', 'f-lama-brace',
-  'a-sirena', 'a-kraken', 'a-guardiano-marea', 'a-fontana', 'a-ondata',
-  'v-cervo', 'v-madre-foresta', 'v-spirito-foglia', 'v-tasso', 'v-semi',
-  'd-ginn', 'd-sciacallo', 'd-custode', 'd-obelisco', 'd-miraggio',
-]);
-
-/** Leggendaria: flag dedicato o parola chiave, letti in modo difensivo. */
+/** Legendary: the `legendary` flag of the card definition (cards.ts). */
 function isLegendary(def: CardDef): boolean {
-  const flag = (def as { legendary?: boolean }).legendary;
-  return flag === true || (def.keywords as string[]).includes('leggendaria');
+  return def.legendary === true;
 }
 
-function matchesSpecial(def: CardDef, special: 'tutte' | 'leggendaria' | 'espansione'): boolean {
-  if (special === 'leggendaria') return isLegendary(def);
-  if (special === 'espansione') return EXPANSION_IDS.has(def.id);
+function matchesSpecial(def: CardDef, special: 'all' | 'legendary' | 'expansion'): boolean {
+  if (special === 'legendary') return isLegendary(def);
+  if (special === 'expansion') return def.expansion === true;
   return true;
 }
-
-/**
- * Etichette nuove con fallback locale finché i18n.ts non ha le chiavi:
- * settings.music, settings.musicHint, collection.expansion, collection.allCards.
- * (Leggendaria usa già collection.legendaryOnly / keyword.leggendaria.name.)
- */
-const fb = (it: string, en: string): string => (getLang() === 'it' ? it : en);
 
 let editing: SavedDeck | null = null;
 let deckCodeText = '';
@@ -171,7 +155,7 @@ let deckCodeText = '';
 function sfx(name: SfxName): void {
   playSfx(name, settings.audio);
 }
-/** Animazioni UI attive: impostazione utente + preferenza di sistema. */
+/** Active UI animations: user setting plus system preference. */
 function motionOk(): boolean {
   return settings.animations && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -184,7 +168,7 @@ function deckById(id: string): SavedDeck {
 const elementColor = (el: CardElement): string => (el === 'neutra' ? '#8a7a5c' : ELEMENT_INFO[el].color);
 const elementEmoji = (el: CardElement): string => (el === 'neutra' ? '🏳️' : ELEMENT_INFO[el].emoji);
 
-/** Selettore lingua EN/IT (home e impostazioni). */
+/** EN/IT language selector (home and settings). */
 function langSwitchHtml(): string {
   return `<div class="lang-switch" role="group" aria-label="${esc(t('common.language'))}">
     ${LANGS.map(
@@ -194,7 +178,7 @@ function langSwitchHtml(): string {
   </div>`;
 }
 
-// ---------- partita ----------
+// ---------- match ----------
 
 function isHumanTurn(): boolean {
   if (!game || game.winner !== null || aiThinking || passOverlay) return false;
@@ -220,20 +204,20 @@ function currentTargets(): Map<string, TargetKind> {
   if (selection?.kind === 'card') {
     const def = selectedCardDef();
     if (!def) return out;
-    if (def.type !== 'evento') {
+    if (def.type !== 'event') {
       for (const c of summonCells(game, game.turn)) out.set(key(c), 'summon');
-    } else if (def.effect?.kind === 'potenzia') {
+    } else if (def.effect?.kind === 'empower') {
       for (const c of game.cells)
-        if (c.occupant?.owner === game.turn && CARD_BY_ID[c.occupant.defId].type !== 'struttura')
+        if (c.occupant?.owner === game.turn && CARD_BY_ID[c.occupant.defId].type !== 'structure')
           out.set(key(c), 'event');
-    } else if (def.effect?.kind === 'rimbalzo') {
+    } else if (def.effect?.kind === 'bounce') {
       for (const c of game.cells)
-        if (c.occupant && c.occupant.owner !== game.turn && CARD_BY_ID[c.occupant.defId].type !== 'struttura')
+        if (c.occupant && c.occupant.owner !== game.turn && CARD_BY_ID[c.occupant.defId].type !== 'structure')
           out.set(key(c), 'event');
-    } else if (def.effect?.kind === 'danno' || def.effect?.kind === 'cura') {
+    } else if (def.effect?.kind === 'damage' || def.effect?.kind === 'heal') {
       for (const c of game.cells) {
         if (c.occupant) out.set(key(c), 'event');
-        else if (c.god !== null && !(def.effect.kind === 'danno' && def.effect.onlyCreature)) out.set(key(c), 'event');
+        else if (c.god !== null && !(def.effect.kind === 'damage' && def.effect.onlyCreature)) out.set(key(c), 'event');
       }
     }
   }
@@ -259,10 +243,10 @@ function boardSnapshot(): BoardSnapshot | null {
 }
 
 /**
- * Suoni juice dedotti dal diff di plancia (come le animazioni della scena):
- * evocazione leggendaria, ultimo respiro alla morte, esultanza del pubblico
- * a uccisione o colpo al dio. Il motore non emette eventi: si confrontano
- * gli occupanti prima/dopo l'azione.
+ * Sound "juice" inferred from the board diff (like the scene animations):
+ * legendary summon, last breath on death, crowd cheer on a kill or a god hit.
+ * The engine emits no events, so the occupants are compared before and after the action.
+ * (The cheer and death sounds are derived from that diff.)
  */
 function playBoardEventSounds(before: BoardSnapshot | null): void {
   if (!before || !game) return;
@@ -272,19 +256,16 @@ function playBoardEventSounds(before: BoardSnapshot | null): void {
   for (const [uid, defId] of after.occupants) {
     if (before.occupants.has(uid)) continue;
     const def = CARD_BY_ID[defId];
-    if (def && isLegendary(def)) sfx('leggendaria');
+    if (def && isLegendary(def)) sfx('legendary');
   }
   for (const [uid, defId] of before.occupants) {
     if (after.occupants.has(uid)) continue;
     cheer = true;
     const def = CARD_BY_ID[defId];
-    const hasDeath =
-      def && ((def as { onDeath?: unknown }).onDeath !== undefined ||
-        (def.keywords as string[]).includes('ultimo-respiro'));
-    if (hasDeath) sfx('ultimo-respiro');
+    if (def.onDeath !== undefined || def.keywords.includes('last-breath')) sfx('last-breath');
   }
   if (after.godHp[0] < before.godHp[0] || after.godHp[1] < before.godHp[1]) cheer = true;
-  if (cheer && game.winner === null) sfx('esulta');
+  if (cheer && game.winner === null) sfx('cheer');
 }
 
 function act(fn: () => void, sound?: SfxName): void {
@@ -299,7 +280,7 @@ function act(fn: () => void, sound?: SfxName): void {
       err instanceof LocalizedError
         ? { key: err.key, params: err.params, details: err.details }
         : { key: 'common.invalidAction' };
-    sfx('errore');
+    sfx('error');
   }
   afterAction();
   render();
@@ -318,11 +299,19 @@ function afterAction(): void {
     vsAiWon: setup.mode === 'ai' ? game.winner === 0 : undefined,
     winnerElement: winner.element,
   });
-  sfx('esulta');
-  sfx(setup.mode === 'ai' && game.winner !== 0 ? 'sconfitta' : 'vittoria');
+  sfx('cheer');
+  sfx(setup.mode === 'ai' && game.winner !== 0 ? 'defeat' : 'victory');
+}
+
+/** Cancels a scheduled AI turn (quit or new match) and clears the thinking state. */
+function cancelAiTurn(): void {
+  if (aiTimer !== null) window.clearTimeout(aiTimer);
+  aiTimer = null;
+  aiThinking = false;
 }
 
 function startGame(): void {
+  cancelAiTurn();
   const decks: [SavedDeck, SavedDeck] = [deckById(setup.deckIds[0]), deckById(setup.deckIds[1])];
   const names: [string, string] =
     setup.mode === 'ai'
@@ -343,7 +332,7 @@ function startGame(): void {
   matchRecorded = false;
   seenHandUids.clear();
   tutorialStep = settings.tutorialDone ? -1 : 0;
-  sfx('pesca');
+  sfx('draw');
   render();
 }
 
@@ -358,7 +347,7 @@ function doEndTurn(): void {
   confirmEnd = false;
   selection = null;
   const harvested = harvestAmount(game, game.turn);
-  act(() => endTurn(game!), harvested > 0 ? 'elisir' : 'click');
+  act(() => endTurn(game!), harvested > 0 ? 'elixir' : 'click');
   if (!game || game.winner !== null) return;
   if (setup.mode === '2p') {
     passOverlay = true;
@@ -366,10 +355,13 @@ function doEndTurn(): void {
   } else if (game.turn === 1) {
     aiThinking = true;
     render();
-    window.setTimeout(() => {
-      if (!game) return;
+    const scheduledFor = game;
+    aiTimer = window.setTimeout(() => {
+      aiTimer = null;
+      // Same match only: the game may have been quit or replaced meanwhile.
+      if (game !== scheduledFor) return;
       const beforeAi = boardSnapshot();
-      takeAiTurn(game, setup.difficulty);
+      takeAiTurn(scheduledFor, setup.difficulty);
       playBoardEventSounds(beforeAi);
       aiThinking = false;
       selection = null;
@@ -384,7 +376,7 @@ function onCellClick(col: number, row: number): void {
   confirmEnd = false;
   const kind = currentTargets().get(`${col},${row}`);
   if (kind === 'land') {
-    act(() => placeLand(game!, col, row), 'terra');
+    act(() => placeLand(game!, col, row), 'land');
     return;
   }
   if ((kind === 'summon' || kind === 'event') && selection?.kind === 'card') {
@@ -392,7 +384,7 @@ function onCellClick(col: number, row: number): void {
     const def = selectedCardDef();
     spawnPlayGhost(uid);
     selection = null;
-    act(() => playCard(game!, uid, { col, row }), def?.type === 'evento' ? 'danno' : 'evocazione');
+    act(() => playCard(game!, uid, { col, row }), def?.type === 'event' ? 'damage' : 'summon');
     return;
   }
   if ((kind === 'move' || kind === 'attack') && selection?.kind === 'creature') {
@@ -402,7 +394,7 @@ function onCellClick(col: number, row: number): void {
         if (kind === 'move') moveCreature(game!, from, { col, row });
         else attack(game!, from, { col, row });
       },
-      kind === 'attack' ? 'attacco' : 'click',
+      kind === 'attack' ? 'attack' : 'click',
     );
     if (game && game.winner === null) {
       const pos = kind === 'move' ? { col, row } : from;
@@ -424,35 +416,34 @@ function onCellClick(col: number, row: number): void {
   render();
 }
 
-// ---------- componenti UI ----------
+// ---------- UI components ----------
 
 /**
- * Volto carta come il concept approvato: cornice in legno intagliato con
- * foglie agli angoli, gemma costo in alto a sinistra (colore per elemento),
- * nome su nastro di pergamena, illustrazione dipinta in finestra ad arco
- * con banda dorata (tutte le 45 carte hanno la loro illustrazione, vedi
- * cardart.ts), icone elemento incise sui lati = terre richieste,
- * box testo pergamena, scudi attacco/vita con numero su targhetta sotto.
- * La stessa cornice serve mano, collezione, deckbuilder e dettaglio:
- * le misure in cqw (style.css) scalano con la larghezza della carta.
+ * Card face as in the approved concept: carved-wood frame with corner leaves, cost gem
+ * at the top left (color per element), name on a parchment ribbon, illustration in an
+ * arched window with a gold band (all 69 cards have one, see cardart.ts), element icons
+ * engraved on the sides = required lands, parchment text box, attack and health shields
+ * with the number on a plaque underneath.
+ * The same frame serves the hand, the collection, the deckbuilder and the detail view.
+ * Sizes use cqw units (style.css), so the face scales with its container.
  */
 function cardFaceHtml(def: CardDef, opts: { count?: number; dimmed?: boolean } = {}): string {
   const art = cardArtUrl(def.id);
   const artHtml = art
     ? `<img class="cf-img" src="${art}" alt="" draggable="false" />`
     : `<span class="cf-fallback" aria-hidden="true"><span class="cf-medallion">${def.emoji}</span></span>`;
-  // Icone sui lati della cornice: una per terra richiesta (neutre: una
-  // gemma decorativa per lato). Specchiate a destra come nel concept.
+  // Side icons of the frame: one per required land (neutral: one
+  // decorative gem per side). Mirrored to the right, as in the concept.
   const sideIcons = elementIconSvg(def.element).repeat(Math.max(def.req, 1));
   const reqTitle = def.req
     ? t('card.reqTitle', { req: def.req, element: def.element })
     : t('card.noReqTitle', { element: def.element });
   const bottom =
-    def.type === 'evento'
+    def.type === 'event'
       ? `<span class="cf-event-badge" title="${esc(t('card.eventPlaque'))}">${eventBadgeSvg()}<span class="cf-plaque">${esc(t('card.eventPlaque'))}</span></span>`
       : `${
-          def.type === 'struttura'
-            ? `<span class="cf-shield cf-structure" title="${esc(t('card.structureTitle'))}">${shieldSvg('struttura')}</span>`
+          def.type === 'structure'
+            ? `<span class="cf-shield cf-structure" title="${esc(t('card.structureTitle'))}">${shieldSvg('structure')}</span>`
             : `<span class="cf-shield cf-atk" title="${esc(t('card.attackTitle', { atk: def.atk }))}">${shieldSvg('atk')}<span class="cf-plaque">${def.atk}</span></span>`
         }
          <span class="cf-shield cf-hp" title="${esc(t('card.healthTitle', { hp: def.hp }))}">${shieldSvg('hp')}<span class="cf-plaque">${def.hp}</span></span>`;
@@ -472,14 +463,14 @@ function cardFaceHtml(def: CardDef, opts: { count?: number; dimmed?: boolean } =
       ${opts.count !== undefined ? `<span class="cf-count" title="${esc(t('card.copiesTitle'))}">×${opts.count}</span>` : ''}
     </span>
     <span class="cf-body">
-      <span class="cf-meta">${elementIconSvg(def.element, 'cf-meta-icon')}${esc(elementName(def.element))} · ${esc(typeName(def.type))}${legendary ? ` · 👑 ${esc(t('keyword.leggendaria.name'))}` : ''}</span>
+      <span class="cf-meta">${elementIconSvg(def.element, 'cf-meta-icon')}${esc(elementName(def.element))} · ${esc(typeName(def.type))}${legendary ? ` · 👑 ${esc(t('keyword.legendary.name'))}` : ''}</span>
       <span class="cf-text">${esc(cardText(def))}</span>
     </span>
     ${bottom}
   </span>`;
 }
 
-/** Dorso carta (mano avversario, mazzo, scarti): legno + emblema, nessun contenuto rivelato. */
+/** Card back (opponent hand, deck, discard): wood and emblem, no revealed content. */
 function cardBackHtml(extraClass = ''): string {
   return `<span class="card-back ${extraClass}" aria-hidden="true">
     ${cornerSprigSvg('tl')}${cornerSprigSvg('tr')}${cornerSprigSvg('bl')}${cornerSprigSvg('br')}
@@ -487,12 +478,12 @@ function cardBackHtml(extraClass = ''): string {
   </span>`;
 }
 
-/** Energia come gemme piene/vuote (il numero resta la fonte di verità). */
-function gemsHtml(faeria: number): string {
-  const slots = Math.min(16, Math.max(10, faeria));
+/** Energy as filled and empty gems (the number remains the source of truth). */
+function gemsHtml(energy: number): string {
+  const slots = Math.min(16, Math.max(10, energy));
   let pips = '';
-  for (let i = 0; i < slots; i++) pips += `<span class="gem ${i < faeria ? 'full' : 'empty'}"></span>`;
-  return `<span class="gems" role="img" aria-label="${esc(t('game.energyAria', { energy: faeria }))}">${pips}</span><strong class="gems-num">${faeria}</strong>`;
+  for (let i = 0; i < slots; i++) pips += `<span class="gem ${i < energy ? 'full' : 'empty'}"></span>`;
+  return `<span class="gems" role="img" aria-label="${esc(t('game.energyAria', { energy: energy }))}">${pips}</span><strong class="gems-num">${energy}</strong>`;
 }
 
 function cardDetailHtml(): string {
@@ -609,7 +600,7 @@ function setupHtml(): string {
       ${
         setup.mode === 'ai'
           ? `<fieldset><legend>${esc(t('setup.aiDifficulty'))}</legend><div class="choices">
-              ${(['facile', 'normale', 'difficile'] as Difficulty[])
+              ${(['easy', 'normal', 'hard'] as Difficulty[])
                 .map((d) => `<button type="button" data-action="difficulty" data-difficulty="${d}" class="${setup.difficulty === d ? 'selected' : ''}">${esc(t(`difficulty.${d}` as MsgKey))}</button>`)
                 .join('')}
             </div></fieldset>`
@@ -625,8 +616,8 @@ function collectionHtml(): string {
   const cards = sortCards(
     filterCards({
       query: collection.query,
-      element: collection.element === 'tutte' ? undefined : collection.element,
-      type: collection.type === 'tutti' ? undefined : collection.type,
+      element: collection.element === 'all' ? undefined : collection.element,
+      type: collection.type === 'all' ? undefined : collection.type,
       maxCost: collection.maxCost >= 9 ? undefined : collection.maxCost,
     }).filter((def) => matchesSpecial(def, collection.special)),
     collection.sort,
@@ -641,26 +632,26 @@ function collectionHtml(): string {
     <div class="filters">
       <input id="collection-query" type="search" placeholder="${esc(t('collection.searchPlaceholder'))}" value="${esc(collection.query)}" autocomplete="off" />
       <div class="chip-row">
-        ${chip('tutte', esc(t('collection.allElements')), collection.element === 'tutte', 'element')}
+        ${chip('all', esc(t('collection.allElements')), collection.element === 'all', 'element')}
         ${(Object.keys(ELEMENT_INFO) as Element[]).map((el) => chip(el, `${ELEMENT_INFO[el].emoji} ${esc(elementName(el))}`, collection.element === el, 'element')).join('')}
         ${chip('neutra', `🏳️ ${esc(t('collection.neutralPlural'))}`, collection.element === 'neutra', 'element')}
       </div>
       <div class="chip-row">
-        ${chip('tutti', esc(t('collection.allTypes')), collection.type === 'tutti', 'type')}
-        ${chip('creatura', esc(t('typePlural.creatura')), collection.type === 'creatura', 'type')}
-        ${chip('evento', esc(t('typePlural.evento')), collection.type === 'evento', 'type')}
-        ${chip('struttura', esc(t('typePlural.struttura')), collection.type === 'struttura', 'type')}
+        ${chip('all', esc(t('collection.allTypes')), collection.type === 'all', 'type')}
+        ${chip('creature', esc(t('typePlural.creature')), collection.type === 'creature', 'type')}
+        ${chip('event', esc(t('typePlural.event')), collection.type === 'event', 'type')}
+        ${chip('structure', esc(t('typePlural.structure')), collection.type === 'structure', 'type')}
       </div>
       <div class="chip-row">
-        ${chip('tutte', esc(t('collection.allCards')), collection.special === 'tutte', 'special')}
-        ${chip('leggendaria', `👑 ${esc(t('collection.legendaryOnly'))}`, collection.special === 'leggendaria', 'special')}
-        ${chip('espansione', `✨ ${esc(t('collection.expansion'))}`, collection.special === 'espansione', 'special')}
+        ${chip('all', esc(t('collection.allCards')), collection.special === 'all', 'special')}
+        ${chip('legendary', `👑 ${esc(t('collection.legendaryOnly'))}`, collection.special === 'legendary', 'special')}
+        ${chip('expansion', `✨ ${esc(t('collection.expansion'))}`, collection.special === 'expansion', 'special')}
         <label class="sort-label">${esc(t('collection.maxCost'))}
           <select id="collection-cost">${[1, 2, 3, 4, 5, 9].map((n) => `<option value="${n}" ${collection.maxCost === n ? 'selected' : ''}>${n >= 9 ? esc(t('collection.anyCost')) : n}</option>`).join('')}</select>
         </label>
         <label class="sort-label">${esc(t('collection.sort'))}
           <select id="collection-sort">
-            ${(['costo', 'nome', 'attacco', 'vita'] as const).map((s) => `<option value="${s}" ${collection.sort === s ? 'selected' : ''}>${esc(t(`sort.${s}` as MsgKey))}</option>`).join('')}
+            ${(['cost', 'name', 'attack', 'health'] as const).map((s) => `<option value="${s}" ${collection.sort === s ? 'selected' : ''}>${esc(t(`sort.${s}` as MsgKey))}</option>`).join('')}
           </select>
         </label>
       </div>
@@ -721,7 +712,7 @@ function deckEditHtml(): string {
   const stats = deckStats(d.cards);
   const pool = sortCards(
     CARDS.filter((c) => (c.element === 'neutra' || c.element === d.element) && matchesSpecial(c, deckPoolSpecial)),
-    'costo',
+    'cost',
   );
   const poolChip = (value: typeof deckPoolSpecial, label: string) =>
     `<button type="button" class="chip ${deckPoolSpecial === value ? 'selected' : ''}" data-action="filter" data-deck-special="${value}">${label}</button>`;
@@ -742,7 +733,7 @@ function deckEditHtml(): string {
       <div class="curve" aria-label="${esc(t('deckEdit.costCurve'))}">
         ${stats.curve.map((n, cost) => `<div class="curve-col"><span>${n || ''}</span><div class="curve-bar" style="height:${(n / maxCurve) * 100}%"></div><small>${cost >= 7 ? '7+' : cost}</small></div>`).join('')}
       </div>
-      <p class="deck-summary">${esc(t('deckEdit.summary', { avg: stats.avgCost.toFixed(1), creatures: stats.byType.creatura ?? 0, events: stats.byType.evento ?? 0, structures: stats.byType.struttura ?? 0 }))}</p>
+      <p class="deck-summary">${esc(t('deckEdit.summary', { avg: stats.avgCost.toFixed(1), creatures: stats.byType.creature ?? 0, events: stats.byType.event ?? 0, structures: stats.byType.structure ?? 0 }))}</p>
       ${validation.ok ? `<p class="status ok">${esc(t('deckEdit.valid'))}</p>` : `<ul class="errors">${validation.errors.map((e) => `<li>${esc(formatMessage(e))}</li>`).join('')}</ul>`}
       <div class="edit-actions">
         <button type="button" class="primary" data-action="deck-save">${esc(t('deckEdit.save'))}</button>
@@ -753,9 +744,9 @@ function deckEditHtml(): string {
     </section>
     <h2 class="section-title">${esc(t('deckEdit.available'))} <small>${esc(t('deckEdit.availableHint', { max: MAX_COPIES }))}</small></h2>
     <div class="chip-row">
-      ${poolChip('tutte', esc(t('collection.allCards')))}
-      ${poolChip('leggendaria', `👑 ${esc(t('collection.legendaryOnly'))}`)}
-      ${poolChip('espansione', `✨ ${esc(t('collection.expansion'))}`)}
+      ${poolChip('all', esc(t('collection.allCards')))}
+      ${poolChip('legendary', `👑 ${esc(t('collection.legendaryOnly'))}`)}
+      ${poolChip('expansion', `✨ ${esc(t('collection.expansion'))}`)}
     </div>
     <div class="card-grid editable">
       ${pool
@@ -841,7 +832,7 @@ function settingsHtml(): string {
   </main>`;
 }
 
-// ---------- schermata partita ----------
+// ---------- game screen ----------
 
 const OWNER_COLORS = ['#e8c872', '#b48ce8'];
 const LAND_COLORS: Record<string, string> = {
@@ -874,11 +865,11 @@ function playerBar(idx: number, label: string): string {
   const active = game!.turn === idx && game!.winner === null;
   return `<div class="player-bar ${active ? 'active' : ''}" style="--owner:${OWNER_COLORS[idx]}">
     <span class="pb-name">${info.emoji} ${esc(p.name)} <small>${label}</small></span>
-    <span class="pb-stats"><span title="${esc(t('game.godHealth'))}">❤️ ${p.hp}</span><span class="pb-energy" title="${esc(t('common.energy'))}">💎${gemsHtml(p.faeria)}</span></span>
+    <span class="pb-stats"><span title="${esc(t('game.godHealth'))}">❤️ ${p.hp}</span><span class="pb-energy" title="${esc(t('common.energy'))}">💎${gemsHtml(p.energy)}</span></span>
   </div>`;
 }
 
-/** Dorsi delle carte avversarie in alto: solo conteggio, mai i contenuti. */
+/** Opponent's card backs at the top: count only, never the contents. */
 function opponentHandHtml(opponent: number): string {
   const n = game!.players[opponent].hand.length;
   const backs = Array.from({ length: n }, (_, i) => {
@@ -912,7 +903,7 @@ function cellHtml2d(cell: Cell, viewPlayer: number, targets: Map<string, TargetK
     const ready = occ.owner === game!.turn && (occ.movesLeft > 0 || occ.attacksLeft > 0) && game!.winner === null;
     inner = `<span class="token ${ready ? 'ready' : 'spent'}" style="--owner:${OWNER_COLORS[occ.owner]}">
         <span class="cell-emoji">${def.emoji}</span>
-        ${def.type === 'struttura' ? '' : `<span class="badge atk-badge">⚔️${effectiveAtk(game!, occ)}</span>`}
+        ${def.type === 'structure' ? '' : `<span class="badge atk-badge">⚔️${effectiveAtk(game!, occ)}</span>`}
         <span class="badge hp-badge">❤️${occ.hp}</span>
         ${occ.shieldUp ? '<span class="badge shield-badge">🛡️</span>' : ''}
       </span>`;
@@ -933,20 +924,20 @@ function detailHtml(): string {
     const def = selectedCardDef();
     if (!def) return '';
     const playable = cardPlayable(game, game.turn, def);
-    const noTarget = def.type === 'evento' && !['danno', 'cura', 'potenzia', 'rimbalzo'].includes(def.effect?.kind ?? '');
+    const noTarget = def.type === 'event' && !['damage', 'heal', 'empower', 'bounce'].includes(def.effect?.kind ?? '');
     const hint = !playable
-      ? def.cost > game.players[game.turn].faeria
+      ? def.cost > game.players[game.turn].energy
         ? t('detail.needEnergy', { cost: def.cost })
         : def.req > landCount(game, game.turn, def.element as Element)
           ? t('detail.needLands', { req: def.req, element: def.element })
           : t('detail.noFreeLand')
-      : def.type !== 'evento'
+      : def.type !== 'event'
         ? t('detail.tapLand')
         : noTarget
           ? ''
           : t('detail.tapTarget');
     return `<div class="detail">
-      <div class="detail-main"><strong>${def.emoji} ${esc(cardName(def))}</strong> <span class="detail-cost">💎${def.cost}${def.req ? ` · ${elementEmoji(def.element)}×${def.req}` : ''}${def.type !== 'evento' ? ` · ⚔️${def.atk} ❤️${def.hp}` : ''}</span>
+      <div class="detail-main"><strong>${def.emoji} ${esc(cardName(def))}</strong> <span class="detail-cost">💎${def.cost}${def.req ? ` · ${elementEmoji(def.element)}×${def.req}` : ''}${def.type !== 'event' ? ` · ⚔️${def.atk} ❤️${def.hp}` : ''}</span>
       <p>${esc(cardText(def))}</p>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}</div>
       <div class="detail-actions">
         ${noTarget && playable ? `<button type="button" class="primary small" data-action="play-event">${esc(t('detail.play'))}</button>` : ''}
@@ -957,7 +948,7 @@ function detailHtml(): string {
   const cell = cellAt(game, selection.col, selection.row);
   if (cell.god !== null) {
     const p = game.players[cell.god];
-    return `<div class="detail"><div class="detail-main"><strong>${esc(t('detail.godOf', { player: p.name }))}</strong><p>${esc(t('detail.godBody', { hp: p.hp, energy: p.faeria }))}</p></div>
+    return `<div class="detail"><div class="detail-main"><strong>${esc(t('detail.godOf', { player: p.name }))}</strong><p>${esc(t('detail.godBody', { hp: p.hp, energy: p.energy }))}</p></div>
       <div class="detail-actions"><button type="button" class="ghost small" data-action="deselect">${esc(t('common.close'))}</button></div></div>`;
   }
   if (cell.well) {
@@ -979,7 +970,7 @@ function detailHtml(): string {
   return '';
 }
 
-/** Uid già visti in mano: le carte nuove "volano" dal mazzo una volta sola. */
+/** Uids already seen in hand: new cards "fly" from the deck only once. */
 const seenHandUids = new Set<number>();
 
 function pileHtml(kind: 'deck' | 'discard', count: number, label: string): string {
@@ -990,9 +981,9 @@ function pileHtml(kind: 'deck' | 'discard', count: number, label: string): strin
 }
 
 /**
- * Mano a ventaglio in basso, con mazzo e scarti ai lati. Mostra sempre la
- * mano del giocatore "di vista" (in vs AI mai quella dell'AI, in 2P quella
- * di turno, coperta dall'overlay di passaggio).
+ * Fan-shaped hand at the bottom, with the deck and discard on the sides. Always shows
+ * the hand of the "viewed" player (never the AI's in vs AI; in 2P the player whose turn
+ * it is, covered by the pass overlay).
  */
 function handHtml(viewPlayer: number): string {
   if (!game) return '';
@@ -1017,7 +1008,7 @@ function handHtml(viewPlayer: number): string {
       </button>`;
     })
     .join('');
-  // Scarti derivati: il motore non tiene una pila degli scarti.
+  // Derived discard pile: the engine does not keep a discard pile.
   const onBoard = game.cells.filter((c) => c.occupant?.owner === viewPlayer).length;
   const discard = Math.max(0, DECK_SIZE - player.deck.length - n - onBoard);
   return `<div class="hand-zone">
@@ -1032,7 +1023,7 @@ function landActionsHtml(): string {
   const player = game.players[game.turn];
   if (game.pendingLand) {
     return `<div class="land-actions pending">
-      <span>${esc(t('land.place', { remaining: game.pendingLand.remaining, land: landName(game.pendingLand.type) }))}</span>
+      <span>${esc(t('land.place', { remaining: game.pendingLand.remaining, land: game.pendingLand.type }))}</span>
       <button type="button" class="ghost small" data-action="cancel-land">${esc(game.pendingLand.placed ? t('land.giveUpRest') : t('common.cancel'))}</button>
     </div>`;
   }
@@ -1041,10 +1032,10 @@ function landActionsHtml(): string {
   const btn = (action: LandAction, label: string) =>
     `<button type="button" data-action="land" data-land="${action}" ${isHumanTurn() ? '' : 'disabled'}>${esc(label)}</button>`;
   return `<div class="land-actions" aria-label="${esc(t('land.actionAria'))}">
-    ${btn('due-neutre', t('land.twoNeutral'))}
-    ${btn('elementale', `${el.emoji} ${t('land.oneElement', { element: player.element })}`)}
-    ${btn('pesca', t('land.draw'))}
-    ${btn('faeria', t('land.plusEnergy'))}
+    ${btn('two-neutral', t('land.twoNeutral'))}
+    ${btn('element', `${el.emoji} ${t('land.oneElement', { element: player.element })}`)}
+    ${btn('draw', t('land.draw'))}
+    ${btn('energy', t('land.plusEnergy'))}
   </div>`;
 }
 
@@ -1098,11 +1089,11 @@ function gameHtml(): string {
     </div></div>` : ''}`;
 }
 
-// ---------- rendering principale ----------
+// ---------- main rendering ----------
 
 /**
- * Evidenziazioni verso la scena 3D (stessa API di sempre): celle legali per
- * la selezione corrente + eventuale cella sotto il dito durante il drag.
+ * Highlights for the 3D scene (same API as before): legal cells for the
+ * current selection, plus the cell under the finger during a drag.
  */
 function updateSceneHighlights(hoverCell?: { col: number; row: number } | null): void {
   if (!boardScene || !game) return;
@@ -1146,19 +1137,19 @@ function render(): void {
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
 }
 
-// ---------- mano: sollevamento e trascinamento ----------
+// ---------- hand: lifting and dragging ----------
 //
-// Interazione ispirata ai giochi di carte digitali: ventaglio in basso,
-// carta che si solleva al tocco/hover, trascinamento sulla plancia con
-// inclinazione a pendolo. Il tap classico (seleziona, poi tocca la cella)
-// resta invariato: il drag parte solo oltre una soglia di movimento.
+// Interaction inspired by digital card games: a fan at the bottom, the card lifts
+// on touch or hover, and dragging across the board tilts it like a pendulum. The classic
+// tap (select, then tap the cell) is unchanged: a drag starts only beyond a movement threshold.
+// Dragging is skipped while a land action is pending.
 //
-// Celle legali ed evidenziazione: si riusa la selezione esistente
-// (selection = carta -> currentTargets() -> updateSceneHighlights()).
-// Cella sotto il dito: con la scena 3D il picking esatto è
-// boardScene.pickCell (raycasting); con la plancia 2D di riserva si usa
-// l'anteprima geometrica pickCellAtPoint. Se il rilascio non gioca la
-// carta, la selezione viene ripristinata e la carta torna in mano.
+// Legal cells and highlights: the existing selection is reused
+// (selection = card -> currentTargets() -> updateSceneHighlights()).
+// Cell under the finger: with the 3D scene, exact picking is
+// boardScene.pickCell (raycasting); with the 2D fallback board the
+// pickCellAtPoint geometric preview is used. If the release does not play
+// the card, the selection is restored and the card returns to the hand.
 
 interface DragState {
   uid: number;
@@ -1170,7 +1161,7 @@ interface DragState {
   y: number;
   lastX: number;
   lastT: number;
-  velX: number; // px/ms, smorzata: guida l'inclinazione a pendolo
+  velX: number; // px/ms, damped: drives the pendulum tilt
   tilt: number;
   active: boolean;
   ghost: HTMLDivElement | null;
@@ -1207,68 +1198,16 @@ function boardRect(): DOMRect | null {
 }
 
 /**
- * Cella approssimativa sotto un punto schermo. Con la scena 3D rispecchia
- * camera e layout celle di scene3d.ts (FOV 42, polare 0.95, distanza da
- * aspect, azimut 0/PI, centri cella odd-r): se l'utente ha orbitato la
- * camera l'anteprima può scostarsi, ma il rilascio usa il picking esatto.
+ * Cell under a screen point. With the 3D scene this is the exact raycast
+ * (boardScene.pickCell). The 2D fallback board inverts its percentage layout
+ * (see cellHtml2d).
  */
 function pickCellAtPoint(x: number, y: number): { col: number; row: number } | null {
   if (!game) return null;
+  if (boardScene) return boardScene.pickCell(x, y);
   const rect = boardRect();
   if (!rect || x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return null;
-  if (boardScene && boardHost) {
-    const aspect = rect.width / rect.height;
-    const dist = clampNum(Math.max(15.5, 16.8 / aspect), 15.5, 34);
-    const polar = 0.95;
-    const az = setup.mode === '2p' && game.turn === 1 ? Math.PI : 0;
-    const target = [0, 0.15, 0.1];
-    const cam = [
-      target[0] + dist * Math.sin(polar) * Math.sin(az),
-      target[1] + dist * Math.cos(polar),
-      target[2] + dist * Math.sin(polar) * Math.cos(az),
-    ];
-    const sub = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    const cross = (a: number[], b: number[]) => [
-      a[1] * b[2] - a[2] * b[1],
-      a[2] * b[0] - a[0] * b[2],
-      a[0] * b[1] - a[1] * b[0],
-    ];
-    const norm = (a: number[]) => {
-      const l = Math.hypot(a[0], a[1], a[2]) || 1;
-      return [a[0] / l, a[1] / l, a[2] / l];
-    };
-    const fwd = norm(sub(target, cam));
-    const right = norm(cross(fwd, [0, 1, 0]));
-    const up = cross(right, fwd);
-    const ndcX = ((x - rect.left) / rect.width) * 2 - 1;
-    const ndcY = 1 - ((y - rect.top) / rect.height) * 2;
-    const tanF = Math.tan((42 * Math.PI) / 360);
-    const dir = norm([
-      fwd[0] + right[0] * ndcX * tanF * aspect + up[0] * ndcY * tanF,
-      fwd[1] + right[1] * ndcX * tanF * aspect + up[1] * ndcY * tanF,
-      fwd[2] + right[2] * ndcX * tanF * aspect + up[2] * ndcY * tanF,
-    ]);
-    if (Math.abs(dir[1]) < 1e-6) return null;
-    const t = (0.32 - cam[1]) / dir[1]; // piano delle superfici isola
-    if (t < 0) return null;
-    const px = cam[0] + dir[0] * t;
-    const pz = cam[2] + dir[2] * t;
-    let best: { col: number; row: number } | null = null;
-    let bestD = 1.1;
-    for (let row = 0; row < ROWS; row++) {
-      for (let col = 0; col < COLS; col++) {
-        const cx = Math.sqrt(3) * (col + 0.5 * (row & 1)) - Math.sqrt(3) * 3.25;
-        const cz = 1.5 * row - 1.5 * ((ROWS - 1) / 2);
-        const d = Math.hypot(px - cx, pz - cz);
-        if (d < bestD) {
-          bestD = d;
-          best = { col, row };
-        }
-      }
-    }
-    return best;
-  }
-  // Plancia 2D di riserva: inverso del layout percentuale di cellHtml2d.
+  // 2D fallback board: inverse of the percentage layout of cellHtml2d.
   const viewPlayer = setup.mode === 'ai' ? 0 : game.turn;
   let best: { col: number; row: number } | null = null;
   let bestD = rect.width * 0.1;
@@ -1304,7 +1243,7 @@ function dissolveGhost(ghost: HTMLDivElement, d: DragState): void {
   window.setTimeout(() => ghost.remove(), 460);
 }
 
-/** Carta giocata col tap: clone che si dissolve dalla posizione in mano. */
+/** Card played with a tap: a clone that dissolves from its position in the hand. */
 function spawnPlayGhost(uid: number): void {
   if (!motionOk() || drag?.active) return;
   const el = app.querySelector<HTMLElement>(`.hand-card[data-uid="${uid}"]`);
@@ -1336,8 +1275,8 @@ function startDrag(d: DragState, cardEl: HTMLElement): void {
   document.body.appendChild(ghost);
   d.ghost = ghost;
   ghost.style.transform = ghostTransform(d);
-  // Selezione esistente: evidenzia le celle legali sulla scena 3D / 2D.
-  // Niente render completo: il layout non deve saltare sotto il dito.
+  // Existing selection: highlights the legal cells on the 3D scene or 2D board.
+  // No full render: the layout must not jump under the finger.
   selection = { kind: 'card', uid: d.uid };
   toast = null;
   app.querySelector('.status.toast')?.remove();
@@ -1355,15 +1294,15 @@ function startDrag(d: DragState, cardEl: HTMLElement): void {
     }
   }
   d.noTargetEvent =
-    d.def.type === 'evento' &&
-    !['danno', 'cura', 'potenzia', 'rimbalzo'].includes(d.def.effect?.kind ?? '') &&
+    d.def.type === 'event' &&
+    !['damage', 'heal', 'empower', 'bounce'].includes(d.def.effect?.kind ?? '') &&
     !!game &&
     cardPlayable(game, game.turn, d.def);
   sfx('click');
   const tick = () => {
     if (!drag || drag !== d || !d.active) return;
     const targetTilt = motionOk() ? clampNum(d.velX * 15, -15, 15) : 0;
-    d.tilt += (targetTilt - d.tilt) * 0.16; // pendolo smorzato
+    d.tilt += (targetTilt - d.tilt) * 0.16; // damped pendulum
     d.velX *= 0.86;
     if (d.ghost) d.ghost.style.transform = ghostTransform(d);
     d.raf = requestAnimationFrame(tick);
@@ -1417,7 +1356,7 @@ function endDrag(d: DragState, dropped: boolean): void {
   clearLift();
   if (!d.active) {
     if (drag === d) drag = null;
-    return; // tap: gestito dal click esistente
+    return; // tap: handled by the existing click
   }
   cancelAnimationFrame(d.raf);
   lastDragEndAt = Date.now();
@@ -1431,10 +1370,10 @@ function endDrag(d: DragState, dropped: boolean): void {
       dissolveGhost(ghost, d);
       selection = null;
       drag = null;
-      act(() => playCard(game!, d.uid), 'danno');
+      act(() => playCard(game!, d.uid), 'damage');
       played = true;
     } else if (d.legal.size > 0 && boardScene && overBoard) {
-      // Picking esatto della scena (raycasting): gioca solo su cella legale.
+      // Exact scene picking (raycasting): plays only on a legal cell.
       const cell = boardScene.pickCell(d.x, d.y);
       if (cell && d.legal.has(`${cell.col},${cell.row}`)) {
         dissolveGhost(ghost, d);
@@ -1442,7 +1381,7 @@ function endDrag(d: DragState, dropped: boolean): void {
         drag = null;
         act(
           () => playCard(game!, d.uid, cell),
-          d.def.type === 'evento' ? 'danno' : 'evocazione',
+          d.def.type === 'event' ? 'damage' : 'summon',
         );
         played = true;
       } else {
@@ -1457,7 +1396,7 @@ function endDrag(d: DragState, dropped: boolean): void {
         drag = null;
         act(
           () => playCard(game!, d.uid, cell),
-          d.def.type === 'evento' ? 'danno' : 'evocazione',
+          d.def.type === 'event' ? 'damage' : 'summon',
         );
         played = true;
       }
@@ -1523,7 +1462,7 @@ window.addEventListener('pointercancel', (event) => {
   if (drag && event.pointerId === drag.pointerId) endDrag(drag, false);
 });
 
-// Sollevamento con mouse/tastiera (il tocco lo gestisce pointerdown).
+// Lift with mouse or keyboard (touch is handled by pointerdown).
 app.addEventListener('pointerover', (event) => {
   if (event.pointerType !== 'mouse' || drag?.active) return;
   const cardEl = (event.target as HTMLElement).closest<HTMLElement>('.hand-card');
@@ -1545,7 +1484,7 @@ app.addEventListener('dragstart', (event) => {
   if ((event.target as HTMLElement).closest('.hand-card')) event.preventDefault();
 });
 
-// ---------- eventi ----------
+// ---------- events ----------
 
 app.addEventListener('input', (event) => {
   const target = event.target as HTMLInputElement;
@@ -1589,13 +1528,13 @@ app.addEventListener('change', (event) => {
 app.addEventListener('click', (event) => {
   const el = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
   if (!el) return;
-  // Il click che segue un drag concluso non deve (de)selezionare la carta.
+  // The click that follows a finished drag must not (de)select the card.
   if (el.dataset.action === 'card' && Date.now() - lastDragEndAt < 350) return;
   const action = el.dataset.action;
   if (action !== 'cell') sfx('click');
   switch (action) {
     case 'lang':
-      // setLang salva la scelta e notifica: onLangChange ri-renderizza.
+      // setLang saves the choice and notifies: onLangChange re-renders.
       setLang(el.dataset.lang as Lang);
       settings = loadSettings();
       render();
@@ -1609,6 +1548,7 @@ app.addEventListener('click', (event) => {
       break;
     }
     case 'quit-game':
+      cancelAiTurn();
       screen = 'home';
       game = null;
       tutorialStep = -1;
@@ -1715,7 +1655,7 @@ app.addEventListener('click', (event) => {
         const validation = validateDeck(editing);
         if (!validation.ok) {
           toast = { key: 'decks.invalidToast', params: { error: validation.errors[0] } };
-          sfx('errore');
+          sfx('error');
         } else {
           editing.name = editing.name.trim() || t('decks.unnamed');
           editing.updatedAt = Date.now();
@@ -1748,7 +1688,7 @@ app.addEventListener('click', (event) => {
           err instanceof LocalizedError
             ? { key: err.key, params: err.params, details: err.details }
             : { key: 'decks.invalidCode' };
-        sfx('errore');
+        sfx('error');
       }
       render();
       break;
@@ -1811,7 +1751,7 @@ app.addEventListener('click', (event) => {
         const uid = selection.uid;
         spawnPlayGhost(uid);
         selection = null;
-        act(() => playCard(game!, uid), 'danno');
+        act(() => playCard(game!, uid), 'damage');
       }
       break;
     case 'land':
@@ -1828,13 +1768,13 @@ app.addEventListener('click', (event) => {
   }
 });
 
-// Lingua: default inglese, scelta salvata ricordata alla riapertura;
-// al cambio lingua la UI si ri-renderizza senza ricaricare.
+// Language: English by default; the saved choice is remembered when reopening
+// the app, and when the language changes the UI re-renders without reloading.
 initI18n();
 settings = loadSettings();
 onLangChange(() => render());
 
-// Musica: parte solo dopo la prima interazione dell'utente (policy autoplay).
+// Music: starts only after the user's first interaction (autoplay policy).
 const startMusicOnGesture = (): void => syncMusic(settings.audio);
 window.addEventListener('pointerdown', startMusicOnGesture, { once: true });
 window.addEventListener('keydown', startMusicOnGesture, { once: true });

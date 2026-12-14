@@ -12,7 +12,7 @@ goal is a real game to relaunch **free for everyone**: no packs, no
 rarities, no pay-to-win — the full collection is available from the
 start.
 
-📖 Vision, art direction, complete rules, and roadmap (in Italian):
+📖 Vision, art direction, complete rules, and roadmap:
 **[docs/DESIGN.md](docs/DESIGN.md)**
 
 ## How to play, in short
@@ -42,7 +42,7 @@ start.
   deals increasing damage to your own god, so games always end:
   typically **10–20 minutes**.
 
-Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-regole-del-gioco-versione-attuale).
+Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-current-version).
 
 ## Features
 
@@ -78,7 +78,8 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-regole-del-gioc
 
 TypeScript + Vite, mobile-first. The game engine (`src/engine.ts`) is
 pure, deterministic from a seed, and separate from the UI; cards live
-in `src/cards.ts`, the heuristic AI in `src/ai.ts`.
+in `src/cards.ts`, the heuristic AI in `src/ai.ts`, and the Three.js
+scene in `src/scene3d.ts`.
 
 ```bash
 npm install
@@ -88,27 +89,41 @@ npm run build    # production build in dist/
 npm run preview  # local preview of the build
 ```
 
-The GitHub Actions workflow tests, builds, and publishes to GitHub
-Pages on every push to `main` (set Pages → Source: GitHub Actions).
+The GitHub Actions workflows in `.github/workflows/` test, build, and
+publish to GitHub Pages on every push to `main` (set Pages → Source:
+GitHub Actions).
 
 ## Repository structure
 
 ```
 terre-vive/
+├── .github/
+│   └── workflows/           # CI (test, build) and GitHub Pages deployment
+├── assets/
+│   ├── concept/             # approved visual references (not game assets)
+│   └── prompts.json         # image prompts and generation status
 ├── docs/
 │   └── DESIGN.md            # vision, art direction, rules, roadmap
 ├── public/
 │   ├── manifest.webmanifest # PWA: name, colors, icons
-│   ├── sw.js                # service worker (versioned same-origin cache)
+│   ├── sw.js                # service worker (cache version stamped at build time)
 │   ├── icons/               # SVG icons (regular and maskable)
 │   └── favicon.svg
 ├── src/
 │   ├── engine.ts            # pure game engine (rules)
 │   ├── cards.ts             # definitions of the 69 cards and base decks
 │   ├── ai.ts                # heuristic AI (3 difficulties)
-│   ├── main.ts              # UI and 3D scene
-│   └── style.css
-├── tests/                   # engine tests and AI vs AI simulations
+│   ├── main.ts              # UI: screens, hand, board interaction
+│   ├── scene3d.ts           # Three.js 3D board, stadium, figurines
+│   ├── cardart.ts           # card frame SVG (leaves, shields, icons, card back)
+│   ├── decks.ts             # deck rules, deck codes, collection filters and sorting
+│   ├── storage.ts           # localStorage: decks, settings, statistics
+│   ├── i18n.ts              # English and Italian dictionaries
+│   ├── audio.ts             # sound effects and generated ambient music
+│   ├── style.css
+│   └── assets/cards/        # painted card illustrations (<id>.webp)
+├── tests/                   # engine, AI, decks, i18n, card-art tests
+├── vite.config.ts           # build config and service-worker version stamp
 └── index.html
 ```
 

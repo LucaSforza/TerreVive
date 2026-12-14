@@ -1,785 +1,727 @@
-# Terre Vive — Documento di design
+# Terre Vive — Design document
 
-> Gioco di carte e terre esagonali, originale, in italiano, locale-first.
-> Questo documento descrive visione, direzione artistica, regole attuali
-> (verificate su `src/engine.ts` e `src/cards.ts`) e la roadmap verso un
-> eventuale rilascio gratuito per tutti.
+> An original card and hex-tile game, local-first.
+> This document describes the vision, the art direction, the current rules
+> (verified against `src/engine.ts` and `src/cards.ts`) and the roadmap
+> towards an eventual free release for everyone.
 
-## 1. Visione
+## 1. Vision
 
-**Terre Vive** è un duello tattico in cui la plancia non esiste all'inizio:
-la costruiscono i giocatori, esagono dopo esagono, sopra un mare al tramonto.
-Ogni turno è una scelta tra espandersi, rafforzare il proprio elemento,
-pescare o accumulare energia; ogni creatura evocata deve poi attraversare
-fisicamente le terre per raggiungere il dio avversario. La strategia sta
-tanto nel *dove* si costruisce quanto nel *cosa* si gioca.
+**Terre Vive** is a tactical duel in which the board does not exist at the
+start: the players build it, hex by hex, over a sea at sunset. Each turn is
+a choice between expanding, strengthening your element, drawing or
+accumulating energy; every creature you summon then has to physically cross
+the lands to reach the enemy god. Strategy lies as much in *where* you build
+as in *what* you play.
 
-L'ambizione è farne un vero gioco, curato e durevole, da poter un giorno
-rilanciare **gratis per tutti** — senza pacchetti, senza rarità, senza
-pay-to-win — occupando lo spazio lasciato libero da giochi simili ormai
-in declino, ma con identità, carte, testi e grafica interamente originali.
+The ambition is to make it a real game, polished and lasting, that can one
+day be relaunched **free for everyone** — no packs, no rarities, no
+pay-to-win — filling the space left by similar games now in decline, but with
+an entirely original identity, cards, texts and artwork.
 
-### Pilastri
+### Pillars
 
-1. **Minimalista ma completo.** Poche regole, nessuna eccezione nascosta:
-   7 parole chiave, 4 elementi, 1 azione terra per turno. La profondità
-   nasce dalle combinazioni (geometria delle terre, posizionamento,
-   tempismo), non dall'accumulo di sistemi. Se una meccanica non crea una
-   decisione interessante, non entra.
-2. **Leggibilità prima di tutto.** In ogni momento deve essere chiaro chi
-   sta vincendo, cosa può fare una creatura, perché una carta non è
-   giocabile. Colori, forme e icone portano informazione, non decorazione.
-3. **Partite da 10–20 minuti.** Plancia compatta (7×9), mazzi da 28 carte,
-   fatica crescente a mazzo finito: le partite si chiudono sempre e in
-   tempi prevedibili, adatte a una pausa e a una rivincita immediata.
-4. **Locale-first.** Il gioco funziona interamente sul dispositivo:
-   contro l'AI o in due sullo stesso schermo, senza account, senza server,
-   senza connessione, senza tracciamento. L'online è un'aggiunta futura,
-   mai un requisito per giocare.
-5. **Gratis e giusto, in futuro.** Tutte le carte disponibili a tutti da
-   subito; eventuali entrate solo da cosmetici o donazioni, mai da potenza
-   di gioco. Chi perde deve poter dire «ho giocato male», non «non ho
-   speso abbastanza».
-6. **Originalità non negoziabile.** Nomi, carte, testi, mondo e grafica
-   sono nostri. L'ispirazione è di genere (carte + plancia esagonale
-   viva), non di contenuto: nessun asset, nome o carta altrui, nessuna
-   copia visiva.
+1. **Minimalist but complete.** Few rules, no hidden exceptions:
+   7 keywords, 4 elements, 1 land action per turn. Depth comes from
+   combinations (land geometry, positioning, timing), not from piling up
+   systems. If a mechanic does not create an interesting decision, it does
+   not go in.
+2. **Readability first.** At every moment it must be clear who is winning,
+   what a creature can do, and why a card cannot be played. Colours, shapes
+   and icons carry information, not decoration.
+3. **Games of 10–20 minutes.** Compact board (7×9), 28-card decks, rising
+   fatigue when the deck runs out: games always end, in predictable time,
+   suitable for a break and an immediate rematch.
+4. **Local-first.** The game works entirely on the device: against the AI or
+   two players on the same screen, with no account, no server, no
+   connection and no tracking. Online play is a future addition, never a
+   requirement to play.
+5. **Free and fair, in the future.** All cards available to everyone from
+   the start; any revenue only from cosmetics or donations, never from game
+   power. A player who loses must be able to say "I played badly", not "I
+   did not spend enough".
+6. **Non-negotiable originality.** Names, cards, texts, world and artwork are
+   ours. The inspiration is the genre (cards + a living hex board), not the
+   content: no asset, name or card from others, no visual copy.
 
-## 2. Direzione artistica
+## 2. Art direction
 
-### 2.1 Il mondo
+### 2.1 The world
 
-Un arcipelago di **isolette-giardino che galleggiano appena sopra un mare
-calmo al tramonto**. Le terre non sono caselle astratte: sono zolle erbose
-con un bordo di terra e radici, sospese sull'acqua, che emergono dal mare
-con un piccolo sobbalzo e un'increspatura quando vengono create. Ai due
-estremi siedono i dèi: **statue-lanterna** di pietra calda, con un cuore
-luminoso che si spegne man mano che subiscono danni. I quattro pozzi sono
-**sorgenti di luce** che affiorano dall'acqua ai lati della plancia.
+An archipelago of **garden islets floating just above a calm sea at
+sunset**. The lands are not abstract squares: they are grassy clods with an
+earth edge and roots, suspended over the water, which rise out of the sea
+with a small bump and a ripple when they are created. At the two ends sit the
+gods: **lantern-statues** of warm stone, with a luminous heart that dims as
+they take damage. The four wells are **sources of light** that rise from the
+water at the sides of the board.
 
-Il tono è quello di un libro di fiabe illustrato: caldo, pittorico,
-un po' malinconico al tramonto, mai cupo né militaristico. Le creature
-sono animali e spiriti del giardino — falchi, tartarughe, driadi, golem
-di arenaria — stilizzate e tondeggianti, riconoscibili dalla silhouette
-prima che dai dettagli.
+The tone is that of an illustrated storybook: warm, painterly, a little
+melancholy at sunset, never dark or militaristic. The creatures are animals
+and spirits of the garden — falcons, turtles, dryads, sandstone golems — stylised
+and rounded, recognisable by their silhouette before their details.
 
 ### 2.2 Palette
 
-Pochi colori, ruoli fissi. Ogni colore in scena deve appartenere a questa
-tabella; se serve un colore nuovo, si aggiunge qui con un ruolo, non si
-improvvisa in un componente.
+A few colours, fixed roles. Every colour on stage must belong to this table;
+if a new colour is needed, it is added here with a role, not improvised in a
+component.
 
-| Ruolo | Nome | Hex | Uso |
+| Role | Name | Hex | Use |
 |---|---|---|---|
-| Sfondo / mare profondo | Verde-acqua abissale | `#0D2F33` | Sfondo scena, theme PWA, bordi scuri |
-| Mare | Verde-acqua | `#17616B` | Acqua in luce, superfici secondarie scure |
-| Schiuma / luce fredda | Menta pallida | `#BFE3D8` | Increspature, riflessi, testo su scuro |
-| Pannelli | Pergamena | `#F3E5C3` | Pannelli UI, carte, finestre |
-| Pannelli (ombra) | Pergamena scura | `#E3CD9C` | Bordi interni, separatori, stati disattivi |
-| Testo | Inchiostro | `#2B2118` | Testo su pergamena, contorni |
-| Testo secondario | Inchiostro tenue | `#6B5D49` | Note, didascalie |
-| Tramonto | Ambra | `#E8A04C` | Sole, luce calda, accenti neutri caldi |
+| Background / deep sea | Abyssal teal | `#0D2F33` | Scene background, PWA theme, dark edges |
+| Sea | Teal | `#17616B` | Water in light, dark secondary surfaces |
+| Foam / cold light | Pale mint | `#BFE3D8` | Ripples, reflections, text on dark |
+| Panels | Parchment | `#F3E5C3` | UI panels, cards, windows |
+| Panels (shadow) | Dark parchment | `#E3CD9C` | Inner edges, separators, disabled states |
+| Text | Ink | `#2B2118` | Text on parchment, outlines |
+| Secondary text | Faded ink | `#6B5D49` | Notes, captions |
+| Sunset | Amber | `#E8A04C` | Sun, warm light, warm neutral accents |
 
-Elementi (il colore primario è quello già usato in `src/cards.ts`;
-chiaro/scuro servono a terre, carte ed effetti senza inventare tinte):
+Elements (the primary colour is the one already used in `src/cards.ts`;
+light/dark are for lands, cards and effects without inventing new tints):
 
-| Elemento | Primario | Chiaro | Scuro | Carattere |
+| Element | Primary | Light | Dark | Character |
 |---|---|---|---|---|
-| Fuoco | `#C94F2E` | `#F2A65A` | `#8F2F1D` | Brace e terracotta |
-| Acqua | `#2E6FC9` | `#7FB3E0` | `#1E4A86` | Blu profondo, non turchese |
-| Natura | `#2E8B4F` | `#8FC97A` | `#1E5C38` | Verde foglia |
-| Deserto | `#C9A13B` | `#EAD28A` | `#8A6A24` | Ocra e sabbia |
-| Neutra | `#9A8B74` | `#CBBFA3` | `#6B5D49` | Pietra calda |
+| Fire | `#C94F2E` | `#F2A65A` | `#8F2F1D` | Embers and terracotta |
+| Water | `#2E6FC9` | `#7FB3E0` | `#1E4A86` | Deep blue, not turquoise |
+| Nature | `#2E8B4F` | `#8FC97A` | `#1E5C38` | Leaf green |
+| Desert | `#C9A13B` | `#EAD28A` | `#8A6A24` | Ochre and sand |
+| Neutral | `#9A8B74` | `#CBBFA3` | `#6B5D49` | Warm stone |
 
-Giocatori (proprietà di terre e creature, indipendente dall'elemento):
+Players (ownership of lands and creatures, independent of the element):
 
-| Giocatore | Colore | Hex | Segno (per daltonismo) |
+| Player | Colour | Hex | Sign (for colour blindness) |
 |---|---|---|---|
-| Giocatore 1 | Oro | `#D9A441` | Base circolare, bordo pieno |
-| Giocatore 2 | Viola | `#7C5CBF` | Base a rombo, bordo tratteggiato |
+| Player 1 | Gold | `#D9A441` | Round base, solid border |
+| Player 2 | Purple | `#7C5CBF` | Diamond base, dashed border |
 
-Stati e feedback: successo `#3E7C4F`, pericolo/danno `#B03A2E`,
-cura `#4E9B6A`, selezione `#E8A04C` (ambra, mai un colore elemento o
-giocatore, così «selezionato» non si confonde con «di chi è»).
+States and feedback: success `#3E7C4F`, danger/damage `#B03A2E`,
+heal `#4E9B6A`, selection `#E8A04C` (amber, never an element or player
+colour, so "selected" is not confused with "whose it is").
 
-Regole d'uso:
+Usage rules:
 
-- Il colore dell'elemento identifica **tipo** (terra, carta, requisito);
-  il colore del giocatore identifica **proprietà** (anello alla base,
-  bordo della terra). I due sistemi non si mescolano mai.
-- Testo sempre inchiostro su pergamena o menta pallida su verde-acqua
-  profondo: contrasto minimo WCAG AA (4.5:1) per il testo normale.
-- Niente gradienti decorativi: al massimo una sfumatura verticale
-  cielo→mare nello sfondo, fissa e uguale ovunque.
+- The element colour identifies **type** (land, card, requirement); the
+  player colour identifies **ownership** (ring at the base, land edge). The
+  two systems never mix.
+- Text is always ink on parchment or pale mint on deep teal: minimum WCAG AA
+  contrast (4.5:1) for normal text.
+- No decorative gradients: at most one vertical sky-to-sea gradient in the
+  background, fixed and identical everywhere.
 
-### 2.3 Forme e silhouette
+### 2.3 Shapes and silhouettes
 
-- **Esagoni con angoli smussati** e bordo spesso color inchiostro tenue:
-  la griglia si legge come un mosaico di isole, non come un foglio Excel.
-- **Creature costruite con 2–3 forme grandi**: un corpo, una testa o un
-  elemento distintivo (corna, guscio, ali, cresta), un accento del colore
-  elemento. Se la silhouette in nero non si distingue dalle altre, il
-  modello si rifà — niente dettagli minuti che spariscono su telefono.
-- **Proporzioni tondeggianti e compatte** (teste grandi, arti corti):
-  tono fiabesco, leggibilità a piccola scala, animazioni semplici.
-- Le strutture sono **piccoli edifici-giardino** (torretta, faro, oasi,
-  forgia): base esagonale, un volume, un tetto o una chioma.
-- I dèi sono più grandi di tutto il resto e immobili: devono ancorare
-  visivamente i due estremi della plancia.
+- **Hexagons with rounded corners** and a thick border in faded ink: the grid
+  reads as a mosaic of islands, not as a spreadsheet.
+- **Creatures built from 2–3 large shapes**: a body, a head or a distinctive
+  element (horns, shell, wings, crest), an accent in the element colour. If
+  the silhouette in black is not distinguishable from the others, the model is
+  redone — no tiny details that vanish on a phone.
+- **Rounded, compact proportions** (large heads, short limbs): fairy-tale
+  tone, legibility at small scale, simple animations.
+- Structures are **small garden buildings** (turret, lighthouse, oasis,
+  forge): hexagonal base, one volume, a roof or a canopy.
+- The gods are larger than everything else and motionless: they must visually
+  anchor the two ends of the board.
 
-### 2.4 Materiali e luce (Three.js)
+### 2.4 Materials and light (Three.js)
 
-- **Toon shading piatto**: `MeshToonMaterial` (o Lambert con luce
-  controllata) con gradient map a 2–3 gradini. Niente PBR, niente
-  riflessi speculari, niente texture fotografiche.
-- **Una luce calda direzionale** (sole basso del tramonto) + luce
-  ambientale/hemisphere verde-acqua per le ombre, che restano colorate
-  e mai nere.
-- **Ombre morbide e finte**: blob shadow sotto creature e isole;
-  ombre reali solo se il costo su telefoni modesti resta basso.
-- **Contorni selettivi**: bordo inchiostro sulle terre e sulle creature
-  (inverted hull sottile o linee di spigolo), mai su tutto: il contorno
-  serve a separare i pezzi dal mare, non a decorare.
-- **Nebbia leggera** color tramonto verso i bordi, per chiudere la
-  scena senza muri visibili.
-- Prestazioni: geometrie low-poly generate da primitive, materiali
-  condivisi, niente caricamento di modelli esterni pesanti; obiettivo
-  60 fps su telefoni di fascia media, con degradazione elegante
-  (riduzione pixel ratio) prima di sacrificare la leggibilità.
+- **Flat toon shading**: `MeshToonMaterial` (or Lambert with controlled light)
+  with a 2–3 step gradient map. No PBR, no specular reflections, no
+  photographic textures.
+- **One warm directional light** (the low sunset sun) + a teal hemisphere
+  ambient light for the shadows, which stay coloured and never black.
+- **Soft, fake shadows**: blob shadows under creatures and islets; real shadows
+  only if the cost on modest phones stays low.
+- **Selective outlines**: an ink border on lands and creatures (thin inverted
+  hull or edge lines), never on everything: the outline separates the pieces
+  from the sea, it does not decorate.
+- **Light fog** in sunset colours towards the edges, to close the scene without
+  visible walls.
+- Performance: low-poly geometries generated from primitives, shared
+  materials, no loading of heavy external models; target 60 fps on mid-range
+  phones, with graceful degradation (reducing the pixel ratio) before giving
+  up legibility.
 
-### 2.5 Tipografia
+### 2.5 Typography
 
-- **Titoli e nomi di carta**: un serif caldo da libro di fiabe
-  (stack di sistema: `Georgia, "Iowan Old Style", serif`), maiuscoletto
-  solo per etichette brevi.
-- **Testo UI e regole**: sans di sistema (`system-ui`), minimo 14px,
-  interlinea generosa; i numeri (costo, attacco, vita) in cifre
-  tabulari quando disponibili.
-- Nessun font caricato da CDN: coerenza offline/PWA e privacy. Se in
-  futuro si adotta un font dedicato (candidati: Fraunces per i titoli,
-  Atkinson Hyperlegible per il testo), va **self-hostato** e con licenza
-  libera verificata (OFL) prima dell'uso.
-- Una sola gerarchia: titolo, sottotitolo, corpo, nota. Se un pannello
-  sembra richiedere un quarto livello, va semplificato il contenuto.
+- **Titles and card names**: a warm storybook serif (system stack:
+  `Georgia, "Iowan Old Style", serif`), small caps only for short labels.
+- **UI and rules text**: system sans (`system-ui`), minimum 14px, generous line
+  height; numbers (cost, attack, health) in tabular figures where available.
+- No font loaded from a CDN: offline/PWA consistency and privacy. If a dedicated
+  font is adopted in the future (candidates: Fraunces for titles, Atkinson
+  Hyperlegible for text), it must be **self-hosted** and its free licence
+  verified (OFL) before use.
+- A single hierarchy: title, subtitle, body, note. If a panel seems to need a
+  fourth level, the content must be simplified.
 
-### 2.6 Interfaccia
+### 2.6 Interface
 
-- **Pannelli pergamena** con bordo inchiostro da 2px, angoli arrotondati
-  (14–18px) e ombra dura offset (niente blur diffuso, niente
-  glassmorphism): sembrano cartoncini appoggiati sulla scena.
-- **Icone geometriche semplici**, tratto ~2px, stessa griglia ottica:
-  fiamma, goccia, foglia, sole/duna per gli elementi; cuore, spada,
-  goccia d'energia per le statistiche. Un'icona, un significato, ovunque.
-- **La plancia è la protagonista**: UI contenuta ai bordi, mano in basso,
-  informazioni dei dèi agli estremi, registro mosse richiudibile.
-  Niente finestre che coprono il centro durante il turno.
-- **Stati sempre espliciti**: carta giocabile (sollevata, bordo ambra),
-  non giocabile (attenuata, con il motivo a richiesta: costo o terre
-  mancanti), creatura che può agire (indicatore discreto), bersagli
-  validi (anello ambra pulsante lento, mai lampeggio aggressivo).
-- Bersagli tattili ≥ 44px; azioni distruttive o irreversibili (fine
-  turno con mosse ancora disponibili, resa) chiedono conferma.
+- **Parchment panels** with a 2px ink border, rounded corners (14–18px) and a
+  hard offset shadow (no diffuse blur, no glassmorphism): they look like card
+  stock resting on the scene.
+- **Simple geometric icons**, ~2px stroke, same optical grid: flame, drop, leaf,
+  sun/dune for the elements; heart, sword, energy drop for the statistics. One
+  icon, one meaning, everywhere.
+- **The board is the protagonist**: UI contained at the edges, hand at the
+  bottom, god information at the ends, a collapsible move log. No windows that
+  cover the centre during a turn.
+- **States always explicit**: playable card (raised, amber border), not playable
+  (dimmed, with the reason on request: missing cost or lands), creature that can
+  act (discreet indicator), valid targets (slowly pulsing amber ring, never
+  aggressive flashing).
+- Touch targets ≥ 44px; destructive or irreversible actions (ending the turn
+  with moves still available, resigning) ask for confirmation.
 
-### 2.7 Animazioni con scopo
+### 2.7 Purposeful animations
 
-Ogni animazione risponde a «cosa è successo?» e dura il minimo necessario:
+Every animation answers "what just happened?" and lasts the minimum necessary:
 
-- terra creata: l'isoletta emerge dal mare (~350ms) con increspatura;
-- evocazione: piccolo salto di assestamento, anello del giocatore;
-- movimento: arco breve tra esagoni, mai teletrasporto;
-- attacco: affondo verso il bersaglio e ritorno; numero di danno che
-  sale e svanisce; contrattacco simultaneo, visibilmente tale;
-- morte: la creatura si dissolve in foglie/polvere, la terra resta;
-- fine turno: i pozzi raccolti brillano uno a uno verso il contatore.
+- land created: the islet rises out of the sea (~350ms) with a ripple;
+- summon: small settling bounce, the player's ring;
+- movement: short arc between hexes, never a teleport;
+- attack: lunge towards the target and back; damage number that rises and
+  fades; simultaneous counterattack, visibly so;
+- death: the creature dissolves into leaves/dust, the land remains;
+- end of turn: harvested wells glow one by one towards the counter.
 
-Rispetto di `prefers-reduced-motion` e impostazione interna per ridurre
-o disattivare le animazioni: il gioco deve restare chiaro anche a
-animazioni spente (stati finali sempre leggibili).
+Respect for `prefers-reduced-motion` and an in-app setting to reduce or disable
+animations: the game must stay clear even with animations off (final states
+always legible).
 
-### 2.8 Principi anti-«AI slop»
+### 2.8 Anti-"AI slop" principles
 
-Il nemico è l'aspetto generico: tutto lucido, tutto viola-blu, tutto
-con glow. Contromisure concrete:
+The enemy is the generic look: everything glossy, everything purple-blue,
+everything with glow. Concrete countermeasures:
 
-1. **Coerenza sopra varietà**: palette chiusa (tabella sopra), una
-   famiglia di forme, un sistema di icone. Ogni aggiunta deve sembrare
-   disegnata dalla stessa mano.
-2. **Pochi colori per elemento**: massimo 3 tinte per creatura/terra
-   (base, accento elemento, inchiostro). Se servono più colori, il
-   design è troppo complicato.
-3. **Niente glow, gradienti casuali, lens flare, particelle ovunque.**
-   La luce è una sola (tramonto) e gli effetti speciali sono riservati
-   a eventi di gioco reali (danno, cura, raccolta pozzi).
-4. **Gerarchia visiva**: una cosa importante per schermata. La plancia
-   vince sulla UI, la carta selezionata vince sulla mano, il danno
-   vince sulle decorazioni.
-5. **Spazio negativo**: il mare vuoto intorno alle isole è parte del
-   design; non va riempito di ornamenti per «paura del vuoto».
-6. **Niente emoji come grafica definitiva** e niente illustrazioni
-   generate incollate senza direzione: le creature sono modelli/form
-   coerenti costruiti per il gioco. (Le emoji attuali nel codice sono
-   segnaposto di sviluppo.)
-7. **Test della miniatura**: schermata ridotta a 1/4 deve restare
-   leggibile — chi è dove, di chi è cosa, chi sta vincendo.
-8. **Ogni asset si giustifica**: se un elemento visivo non aiuta a
-   giocare o a raccontare il mondo, si taglia.
+1. **Coherence over variety**: closed palette (table above), one family of
+   shapes, one icon system. Every addition must look drawn by the same hand.
+2. **Few colours per element**: at most 3 tints per creature/land (base, element
+   accent, ink). If more colours are needed, the design is too complicated.
+3. **No glow, random gradients, lens flare, particles everywhere.** The light is
+   a single one (sunset) and special effects are reserved for real game events
+   (damage, heal, well harvest).
+4. **Visual hierarchy**: one important thing per screen. The board beats the UI,
+   the selected card beats the hand, damage beats decorations.
+5. **Negative space**: the empty sea around the islands is part of the design;
+   it must not be filled with ornaments out of "fear of emptiness".
+6. **No emoji as final graphics** and no generated illustrations pasted in
+   without direction: creatures are coherent models/forms built for the game.
+   (The emoji currently in the code are development placeholders.)
+7. **Thumbnail test**: a screen reduced to 1/4 must remain legible — who is
+   where, whose is what, who is winning.
+8. **Every asset justifies itself**: if a visual element does not help play or
+   tell the world's story, it is cut.
 
-### 2.9 Differenze deliberate da Faeria
+### 2.9 Deliberate differences from Faeria
 
-Terre Vive è ispirato al genere, non è un clone. Differenze volute:
+Terre Vive is inspired by the genre, it is not a clone. Intended differences:
 
-- **Mondo e tono**: isolette-giardino fluttuanti su mare al tramonto,
-  dèi-statua-lanterna, creature da giardino fiabesco — palette e
-  silhouette proprie, nessuna somiglianza visiva ricercata.
-- **Nomi e testi interamente originali**: carte, elementi giocabili e
-  mondo sono inventati qui. Anche il nome attuale dell'energia nel
-  codice («faeria») è un segnaposto di sviluppo: **prima di qualsiasi
-  rilascio pubblico va rinominata** (candidati: *linfa*, *essenza*,
-  *rugiada*) per evitare confusione con marchi altrui.
-- **Un solo elemento per mazzo** (+ neutre) invece di combinazioni
-  multicolore: scelta di semplicità e identità dei mazzi.
-- **Partite più compatte**: plancia 7×9, mazzi da 28, mano massima 8,
-  fatica esplicita — ritmo pensato per 10–20 minuti su telefono.
-- **Nessuna economia**: niente pacchetti, rarità, valuta premium o
-  progressione che sblocca potenza; collezione completa da subito.
-- **Locale-first**: AI e pass-and-play completi senza server né account;
-  l'online, se arriverà, sarà un'aggiunta e non il centro del gioco.
+- **World and tone**: floating garden islets on a sea at sunset,
+  lantern-statue gods, creatures from a fairy-tale garden — its own palette
+  and silhouettes, no sought-after visual resemblance.
+- **Entirely original names and texts**: cards, playable elements and the world
+  are invented here. Even the energy name in the code (`energy`) is a
+  development placeholder: **before any public release it must be given a
+  final name** (candidates: *sap*, *essence*, *dew*) to avoid confusion with
+  other brands.
+- **One element per deck** (+ neutrals) instead of multicolour combinations:
+  a choice of simplicity and deck identity.
+- **More compact games**: 7×9 board, 28-card decks, maximum hand 8, explicit
+  fatigue — a pace designed for 10–20 minutes on a phone.
+- **No economy**: no packs, rarities, premium currency or progression that
+  unlocks power; full collection from the start.
+- **Local-first**: AI and pass-and-play complete without a server or account;
+  online play, if it comes, will be an addition and not the centre of the game.
 
-## 3. Regole del gioco (versione attuale)
+## 3. Game rules (current version)
 
-Descrizione fedele del motore (`src/engine.ts`) e delle carte
-(`src/cards.ts`). In caso di divergenza, il codice e i test fanno fede.
+A faithful description of the engine (`src/engine.ts`) and the cards
+(`src/cards.ts`). In case of divergence, the code and the tests prevail.
 
-### 3.1 Componenti e obiettivo
+### 3.1 Components and goal
 
-- Plancia esagonale **7 colonne × 9 righe** (63 celle), inizialmente
-  vuota: le terre le creano i giocatori durante la partita.
-- Ai due estremi, al centro, i **dèi** dei due giocatori con **20 punti
-  vita** ciascuno. Le celle dei dèi non possono ospitare terre né
+- Hexagonal board of **7 columns × 9 rows** (63 cells), initially empty: the
+  players create the lands during the match.
+- At the two ends, in the centre, the **gods** of the two players with **20 life
+  points** each. The god cells cannot host lands or creatures.
+- **4 elixir wells** at the sides of the board (two per half-field), each with an
+  elixir charge (charged/empty, §3.7). The well cells also always stay free of
+  lands and creatures.
+- Each player has a **28-card deck**, a hand (maximum **8 cards**) and a reserve
+  of **energy** (in the code, `energy`; a provisional name to be reviewed before
+  public release: see §2.9). Energy accumulates from one turn to the next, with
+  no cap.
+- **The player who reduces the enemy god to 0 life or less wins.** If both gods
+  fall at the same moment, the player with more remaining life wins; in an exact
+  tie the active player wins (an edge case, made deterministic so that no game
+  ends without a winner).
+
+### 3.2 Match start
+
+- Each player chooses an **element** (Fire, Water, Nature, Desert) and a valid
+  deck for that element (see §4).
+- The decks are shuffled. The first player draws 3 cards, the second 4; then the
+  first player begins their turn by drawing the start-of-turn card (so they start
+  with 4 cards in hand; the second player will have 5 at the start of their first
+  turn: compensation for moving second). There is no mulligan.
+- Both start with 0 energy; the first player immediately receives the +3 of the
+  start of turn.
+
+### 3.3 Turn structure
+
+At the **start of the turn**, automatically and in this order:
+
+1. **recharge of the wells**: all empty wells become charged with elixir (§3.7),
+   before any action;
+2. **+3 energy**;
+3. start-of-turn effects of your structures on the field, in board order (e.g.
+   +1 energy, heal, empower, area damage or damage to the enemy god); after each
+   structure, deaths and any Last Breath effects (§3.9) are resolved;
+4. your creatures regain movement and attack;
+5. **draw 1 card** (if the hand is full, the drawn card is discarded; if the deck
+   is empty, fatigue triggers, §3.8).
+
+During the turn, **in any order** and interleaving actions:
+
+- use **one** land action (§3.4);
+- play cards from the hand, paying their cost and requirements (§3.5);
+- move and attack with creatures (§3.6).
+
+At the **end of the turn**: energy is harvested from the wells (§3.7) and the
+turn passes to the opponent. An unused land action is lost: it does not
+accumulate.
+
+### 3.4 Land action
+
+Once per turn, choosing one of four options:
+
+| Choice | Effect |
+|---|---|
+| **2 neutral lands** | Place 2 neutral lands |
+| **1 elemental land** | Place 1 land of your own element |
+| **Draw** | Draw 1 card |
+| **Energy** | +1 energy |
+
+Placement rules:
+
+- A land goes on an empty cell (no wells, no gods, no existing lands) **adjacent
+  to one of your lands or to your god**: the territory grows like a single
+  connected archipelago.
+- With "2 neutral lands" the second can be adjacent to the first one just placed:
+  this is how you extend quickly towards the centre.
+- Lands are **permanent** and remain with whoever created them, even if an enemy
+  creature walks over them: ownership never changes.
+- Before placing the first land you can cancel the choice and recover the action;
+  once a land is placed, the action is spent.
+- The choice is the strategic heart of the game: two neutrals give space and
+  speed, one elemental unlocks the strong cards, draw and energy give up territory
+  for immediate resources.
+
+### 3.5 Cards: costs, requirements, types
+
+Every card has a **cost** in energy and, if elemental, a **requirement**: the
+number of lands of that element you must own to play it. The requirement
+**is not consumed**: it is a development threshold for your territory. Neutral
+cards have requirement 0. Cost and requirement are independent: a card can be
+cheap but require many lands, or the reverse.
+
+Three card types:
+
+- **Creatures**: summoned onto one of your **own free lands** (neutral or
+  elemental, it does not matter). They have attack and health; they stay on the
+  field until their health drops to 0.
+- **Structures**: summoned like creatures and occupy the land, but they are
+  immobile and do not attack; they give continuous or start-of-turn effects
+  (extra energy, heals, attack aura…). They can be attacked and destroyed like
+  creatures.
+- **Events**: played from the hand for an immediate effect (damage, heal, draw,
+  empower, area damage…), then discarded. They do not require free lands, but
+  they respect cost and requirement.
+
+Other rules:
+
+- A cell hosts **at most one** creature or structure.
+- Heals never exceed the maximum (20 for gods, maximum health for creatures);
+  empowering also increases the maximum health.
+- Some creatures have **on-summon** effects (draw, energy, heal or damage to the
+  god, area damage, damage to the enemy creature with the most attack — ties
+  resolved in board order —, empowering the others, summoning allied creatures on
+  adjacent free own lands), resolved right after the summon.
+- Some creatures have **Last Breath** (§3.9): an effect on death, however it
+  happens.
+- Events can also **return an enemy creature to its owner's hand** (bounce: it
+  loses its buffs, damage and granted shields; if the owner's hand is full, it
+  stays on the field and the event is still spent) or **grant Shield** to one of
+  your creatures (it does not stack if Shield is already active).
+- **Auras** empower your creatures while the source is on the field: +attack
+  (Blazing Forge) or +health to the *other* creatures (Bard of the Lands, §3.9).
+- Creatures that have just been summoned **cannot move or attack** that turn,
+  unless they have the Haste keyword.
+
+### 3.6 Movement and combat
+
+- Each creature can **move once** per turn, by **1 hex**, onto a free cell with
+  land (anyone's) — never onto wells or gods. With Flying it can also move onto
+  cells without land (but not onto wells/gods); with Swift it moves twice.
+- Each creature can **attack once** per turn. Movement and attack are independent
+  and in any order: you can attack and then withdraw, or advance and then strike.
+- Normal attack: an **adjacent** target (creature, structure or enemy god). With
+  Ranged: a target within **3 hexes**, without needing line of sight — including
+  the enemy god.
+- Damage is **simultaneous and mutual**: the defender deals its attack to the
+  attacker, but **only if adjacent**. A Ranged attack from afar takes no
+  counterattack; structures (attack 0) do not counterattack; the god never
+  counterattacks.
+- Creatures with health ≤ 0 are destroyed immediately after the action that hit
+  them; the land beneath them remains. Simultaneous deaths are resolved
+  deterministically: removed together in board order (row by row), auras
+  recalculated, then Last Breath effects in the same order; effects that kill other
+  units trigger a further round.
+- **Taunt**: if a creature is adjacent to an enemy with Taunt, it can attack
+  **only** that one (this also applies to Ranged and to attacks on the god: the
+  guard must be beaten or bypassed by moving away).
+
+### 3.7 Wells and elixir
+
+- Each well has an **elixir charge**: it is either **charged** or **empty** (state
+  in the game state, shown by the scene; at the start of the match all wells are
+  charged).
+- At the end of your turn, **+1 energy for each charged well adjacent to at least
+  one of your creatures** (structures do not count), up to a maximum of +4. A
+  harvested well becomes **empty**; several creatures on the same well give no
+  extra bonus (maximum 1 energy per well per turn).
+- If no creature is adjacent, **the charge stays**: an empty well is only the one
+  that has been harvested.
+- **Recharge**: at the start of each turn, before any action, all empty wells
+  become charged again. The same well can therefore be harvested by both players
+  on their respective turns: position and timing matter, not ownership.
+- Harvests and recharges are events in the match log (which well, who harvests) so
+  that the scene can animate them.
+- The side wells reward those who expand and defend the wings instead of running
+  only to the centre: they are the economic engine of long games.
+
+### 3.8 Hand, draw and fatigue
+
+- **Maximum hand 8**: cards drawn beyond the limit are discarded (and shown in the
+  log).
+- **Fatigue**: when the deck is empty, every draw owed deals increasing damage to
+  your own god — 1 the first time, 2 the second, 3 the third, and so on. This also
+  applies to draws from cards and effects. Fatigue guarantees that every game ends
+  and punishes those who turtle indefinitely.
+
+### 3.9 Keywords (glossary)
+
+| Keyword | Meaning |
+|---|---|
+| **Haste** | Can move and attack in the turn it is summoned. |
+| **Flying** | Can move onto cells without land (not onto wells/gods). |
+| **Taunt** | Adjacent enemies can attack only this creature. |
+| **Ranged** | Attacks up to 3 hexes away; takes a counterattack only if adjacent. |
+| **Swift** | Can move 2 times per turn. |
+| **Shield** | Cancels the first damage taken (from any entity and source), then is spent. |
+| **Structure** | Immobile, does not attack; continuous or start-of-turn effects. |
+| **Last Breath** | Effect when the creature dies, however it happens (combat, area, start of turn). Simultaneous deaths: board order. |
+| **Legendary** | At most **1 copy** in the deck (other cards: at most 3). |
+
+Notes on the expansion mechanics:
+
+- **Health aura** (Bard of the Lands): your other creatures have +0/+1 while the
+  Bard is on the field, even if summoned later; several Bards stack and empower
+  each other. When the aura is removed, maximum and current health drop, but the
+  current health **never drops below 1**: losing the aura does not kill a wounded
   creature.
-- **4 pozzi** di elisir ai lati della plancia (due per metà campo),
-  ognuno con una carica di elisir (carico/scarico, §3.7). Anche le
-  celle dei pozzi restano sempre libere da terre e creature.
-- Ogni giocatore ha un **mazzo di 28 carte**, una mano (massimo
-  **8 carte**) e una riserva di **energia** (nel codice «faeria», nome
-  provvisorio da sostituire prima del rilascio pubblico: vedi §2.9).
-  L'energia si accumula da un turno all'altro, senza tetto.
-- **Vince chi riduce a 0 o meno la vita del dio avversario.** Se entrambi
-  i dèi cadono nello stesso momento, vince chi ha più vita residua; in
-  caso di parità esatta vince il giocatore di turno (caso limite, reso
-  deterministico per non avere partite senza vincitore).
+- **Ancient Phoenix** (Last Breath): summons a Young Phoenix on its own cell if
+  that is a free own land, otherwise on the first free adjacent own land,
+  otherwise nothing.
+- **Mother of the Forest**: on summon, summons up to 2 Bear Cubs on free adjacent
+  own lands (as many as there are).
 
-### 3.2 Inizio partita
+### 3.10 Elements and identity
 
-- Ogni giocatore sceglie un **elemento** (Fuoco, Acqua, Natura, Deserto)
-  e un mazzo valido per quell'elemento (vedi §4).
-- I mazzi vengono mescolati. Il primo giocatore pesca 3 carte, il
-  secondo 4; poi il primo giocatore inizia il suo turno pescando la
-  carta di inizio turno (quindi parte con 4 carte in mano, il secondo
-  ne avrà 5 all'inizio del proprio primo turno: compensazione per chi
-  muove per secondo). Non c'è mulligan.
-- Entrambi partono con 0 energia; il primo giocatore riceve subito i
-  +3 di inizio turno.
-
-### 3.3 Struttura del turno
-
-A **inizio turno**, automaticamente e in quest'ordine:
-
-1. **ricarica dei pozzi**: tutti i pozzi scarichi tornano carichi di
-   elisir (§3.7), prima di qualsiasi azione;
-2. **+3 energia**;
-3. effetti di inizio turno delle proprie strutture in campo, in
-   ordine di plancia (es. +1 energia, cura, potenziamento, danni ad
-   area o al dio nemico); dopo ogni struttura si risolvono le morti
-   ed eventuali Ultimi Respiri (§3.9);
-4. le proprie creature riacquistano movimento e attacco;
-5. **pesca 1 carta** (se la mano è piena, la carta pescata viene
-   scartata; se il mazzo è finito scatta la fatica, §3.8).
-
-Durante il turno, **in qualsiasi ordine** e interlecciando le azioni:
-
-- usare **una** azione terra (§3.4);
-- giocare carte dalla mano pagandone costo e requisiti (§3.5);
-- muovere e attaccare con le creature (§3.6).
-
-A **fine turno**: si raccoglie energia dai pozzi (§3.7) e il turno passa
-all'avversario. L'azione terra non usata si perde: non si accumula.
-
-### 3.4 Azione terra
-
-Una volta per turno, a scelta tra quattro opzioni:
-
-| Scelta | Effetto |
-|---|---|
-| **2 terre neutre** | Piazza 2 terre neutre |
-| **1 terra elementale** | Piazza 1 terra del proprio elemento |
-| **Pesca** | Pesca 1 carta |
-| **Energia** | +1 energia |
-
-Regole di piazzamento:
-
-- Una terra va su una cella vuota (niente pozzi, niente dèi, niente
-  terre esistenti) **adiacente a una propria terra o al proprio dio**:
-  il territorio cresce come un unico arcipelago collegato.
-- Con «2 terre neutre» la seconda può essere adiacente alla prima appena
-  piazzata: è così che ci si allunga rapidamente verso il centro.
-- Le terre sono **permanenti** e restano di chi le ha create, anche se
-  una creatura nemica ci cammina sopra: la proprietà non cambia mai.
-- Prima di piazzare la prima terra si può annullare la scelta e
-  riottenere l'azione; una volta piazzata una terra, l'azione è spesa.
-- La scelta è il cuore strategico del gioco: due neutre danno spazio e
-  velocità, una elementale sblocca le carte forti, pesca ed energia
-  rinunciano al territorio per risorse immediate.
-
-### 3.5 Carte: costi, requisiti, tipi
-
-Ogni carta ha **costo** in energia e, se elementale, un **requisito**:
-il numero di terre di quell'elemento che devi possedere per giocarla.
-Il requisito **non si consuma**: è una soglia di sviluppo del territorio.
-Le carte neutre hanno requisito 0. Costo e requisito sono indipendenti:
-una carta può essere economica ma richiedere molte terre, o viceversa.
-
-Tre tipi di carta:
-
-- **Creature**: si evocano su una **propria terra libera** (neutra o
-  elementale, non importa). Hanno attacco e vita; restano in campo
-  finché la vita non scende a 0.
-- **Strutture**: si evocano come le creature e occupano la terra, ma
-  sono immobili e non attaccano; danno effetti continui o di inizio
-  turno (energia extra, cure, aura di attacco…). Possono essere
-  attaccate e distrutte come le creature.
-- **Eventi**: si giocano dalla mano per un effetto immediato (danno,
-  cura, pesca, potenziamento, danni ad area…), poi si scartano. Non
-  richiedono terre libere, ma rispettano costo e requisito.
-
-Altre regole:
-
-- Una cella ospita **al massimo una** creatura o struttura.
-- Le cure non superano mai il massimo (20 per i dèi, vita massima per
-  le creature); i potenziamenti aumentano anche la vita massima.
-- Alcune creature hanno effetti **all'evocazione** (pesca, energia,
-  cura o danno al dio, danno ad area, danno alla creatura nemica con
-  più attacco — pareggio risolto in ordine di plancia —,
-  potenziamento alle altre, evocazione di creature alleate su terre
-  proprie libere adiacenti), risolti subito dopo l'evocazione.
-- Alcune creature hanno **Ultimo Respiro** (§3.9): un effetto alla
-  morte, comunque avvenga.
-- Gli eventi possono anche **rimandare una creatura nemica in mano**
-  al proprietario (rimbalzo: perde potenziamenti, danni e scudi
-  concessi; se la mano del proprietario è piena, resta in campo e
-  l'evento è comunque speso) o **concedere Scudo** a una propria
-  creatura (non si accumula se lo Scudo è già attivo).
-- Le **aure** potenziano le creature proprie finché la sorgente è in
-  campo: +attacco (Forgia Ardente) o +vita alle *altre* creature
-  (Bardo delle Terre, §3.9).
-- Le creature appena evocate **non possono muovere né attaccare** in
-  quel turno, salvo parola chiave Scatto.
-
-### 3.6 Movimento e combattimento
-
-- Ogni creatura può **muovere 1 volta** per turno, di **1 esagono**,
-  su una cella libera dotata di terra (di chiunque) — mai su pozzi o
-  dèi. Con Volo può muovere anche su celle senza terra (ma non su
-  pozzi/dèi); con Carica muove 2 volte.
-- Ogni creatura può **attaccare 1 volta** per turno. Movimento e
-  attacco sono indipendenti e in qualsiasi ordine: si può attaccare e
-  poi ritirarsi, o avanzare e poi colpire.
-- Attacco normale: bersaglio **adiacente** (creatura, struttura o dio
-  nemico). Con Distanza: bersaglio entro **3 esagoni**, senza bisogno
-  di linea di vista — incluso il dio nemico.
-- Il danno è **simultaneo e reciproco**: il difensore infligge il
-  proprio attacco all'attaccante, ma **solo se adiacente**. Un attacco
-  a Distanza da lontano non subisce contrattacco; le strutture (attacco
-  0) non contrattaccano; il dio non contrattacca mai.
-- Le creature con vita ≤ 0 vengono distrutte immediatamente dopo
-  l'azione che le ha colpite; la terra sotto di loro resta. Le morti
-  simultanee si risolvono in modo deterministico: rimozione insieme
-  in ordine di plancia (riga per riga), riallineamento delle aure,
-  poi gli Ultimi Respiri nello stesso ordine; gli effetti che
-  uccidono altre unità innescano un giro successivo.
-- **Provocazione**: se una creatura è adiacente a una nemica con
-  Provocazione, può attaccare **solo** quella (vale anche per Distanza
-  e per gli attacchi al dio: la guardia va superata o aggirata
-  allontanandosi).
-
-### 3.7 Pozzi ed elisir
-
-- Ogni pozzo ha una **carica di elisir**: è **carico** o **scarico**
-  (stato nello stato di gioco, mostrato dalla scena; all'inizio della
-  partita tutti i pozzi sono carichi).
-- A fine del proprio turno, **+1 energia per ogni pozzo carico
-  adiacente ad almeno una propria creatura** (le strutture non
-  contano), fino a un massimo di +4. Il pozzo raccolto diventa
-  **scarico**; più creature sullo stesso pozzo non danno bonus extra
-  (massimo 1 energia per pozzo per turno).
-- Se nessuna creatura è adiacente, **la carica resta**: il pozzo
-  scarico è solo quello raccolto.
-- **Ricarica**: a inizio di ogni turno, prima di qualsiasi azione,
-  tutti i pozzi scarichi tornano carichi. Lo stesso pozzo può quindi
-  essere raccolto da entrambi i giocatori nei rispettivi turni:
-  contano posizione e tempismo, non la proprietà.
-- Raccolta e ricarica sono eventi nel registro di partita (quale
-  pozzo, chi raccoglie) così la scena può animarle.
-- I pozzi laterali premiano chi si allarga e difende le ali invece di
-  correre solo al centro: sono il motore economico delle partite lunghe.
-
-### 3.8 Mano, pesca e fatica
-
-- **Mano massima 8**: le carte pescate oltre il limite vengono
-  scartate (e mostrate nel registro).
-- **Fatica**: quando il mazzo è finito, ogni pesca dovuta infligge al
-  proprio dio danno crescente — 1 la prima volta, 2 la seconda, 3 la
-  terza e così via. Vale anche per le pesche da carte ed effetti.
-  La fatica garantisce che ogni partita finisca e punisce chi si
-  chiude in difesa a tempo indeterminato.
-
-### 3.9 Parole chiave (glossario)
-
-| Parola chiave | Significato |
-|---|---|
-| **Scatto** | Può muovere e attaccare nel turno in cui viene evocata. |
-| **Volo** | Può muovere anche su celle senza terra (non su pozzi/dèi). |
-| **Provocazione** | I nemici adiacenti possono attaccare solo questa creatura. |
-| **Distanza** | Attacca fino a 3 esagoni; subisce contrattacco solo se adiacente. |
-| **Carica** | Può muovere 2 volte per turno. |
-| **Scudo** | Annulla il primo danno subito (di qualsiasi entità e fonte), poi si esaurisce. |
-| **Struttura** | Immobile, non attacca; effetti continui o di inizio turno. |
-| **Ultimo Respiro** | Effetto alla morte della creatura, comunque avvenga (combattimento, area, inizio turno). Morti simultanee: ordine di plancia. |
-| **Leggendaria** | Al massimo **1 copia** nel mazzo (le altre carte: massimo 3). |
-
-Note sulle meccaniche dell'espansione:
-
-- **Aura +vita** (Bardo delle Terre): le altre creature proprie hanno
-  +0/+1 finché il Bardo è in campo, anche se evocate dopo; più Bardi
-  si sommano e si potenziano a vicenda. Quando l'aura si rimuove,
-  vita massima e corrente scendono ma la corrente **non scende mai
-  sotto 1**: perdere l'aura non uccide una creatura ferita.
-- **Fenice Antica** (Ultimo Respiro): evoca una Fenice Giovane sulla
-  sua casella se è una terra propria libera, altrimenti sulla prima
-  terra propria libera adiacente, altrimenti nulla.
-- **Madre della Foresta**: all'evocazione evoca fino a 2 Cuccioli
-  d'Orso su terre proprie libere adiacenti (quante ce ne sono).
-
-### 3.10 Elementi e identità
-
-| Elemento | Stile | Punti di forza tipici |
+| Element | Style | Typical strengths |
 |---|---|---|
-| **Fuoco** | Aggressivo | Danni diretti, creature veloci, danni ad area |
-| **Acqua** | Controllo | Volo, cure, pesca extra, creature resistenti |
-| **Natura** | Crescita | Creature grosse, Provocazione, potenziamenti |
-| **Deserto** | Valore | Scudi, Distanza, pesca e rimozioni ad area |
-| **Neutre** | Supporto | Base comune a tutti i mazzi: corpi solidi, utilità |
+| **Fire** | Aggressive | Direct damage, fast creatures, area damage |
+| **Water** | Control | Flying, heals, extra draws, sturdy creatures |
+| **Nature** | Growth | Large creatures, Taunt, empowering |
+| **Desert** | Value | Shields, Ranged, draw and area removal |
+| **Neutral** | Support | Common base for all decks: solid bodies, utility |
 
-La collezione attuale conta **69 carte originali** (45 di base + 24
-dell'espansione): 17 neutre e 13 per elemento (in totale 45 creature,
-8 strutture, 16 eventi), incluse **5 leggendarie** (Regina delle
-Isole, Fenice Antica, Kraken, Madre della Foresta, Ginn della
-Lampada) e 8 creature con Ultimo Respiro. I requisiti elementali
-vanno da 1 a 3 terre: le carte forti chiedono sviluppo territoriale,
-non attese infinite.
+The current collection has **69 original cards** (45 base + 24 from the
+expansion): 17 neutral and 13 per element (in total 45 creatures, 8 structures,
+16 events), including **5 legendaries** (Queen of the Isles, Ancient Phoenix,
+Kraken, Mother of the Forest, Lamp Djinn) and 8 creatures with Last Breath. Elemental
+requirements range from 1 to 3 lands: the strong cards ask for territorial
+development, not for endless waiting.
 
-## 4. Costruzione mazzi e collezione
+## 4. Deck building and collection
 
-### 4.1 Regole di costruzione
+### 4.1 Building rules
 
-- Mazzo di **esattamente 28 carte**.
-- **Massimo 3 copie** per carta; **massimo 1 copia** per le carte
-  **leggendarie**.
-- Carte **neutre + un solo elemento**; l'elemento del mazzo è anche
-  quello della terra elementale dell'azione terra.
-- Nessun requisito minimo di carte elementali: un mazzo quasi tutto
-  neutro è legale (ma rinuncia all'identità dell'elemento).
-- Il deckbuilder valida in tempo reale (conteggio, copie, elemento) e
-  segnala i problemi prima del salvataggio; un mazzo non valido non
-  può essere usato in partita.
-- Più mazzi salvabili per elemento, con nome, duplicazione ed
-  eliminazione; i 4 mazzi pre-costruiti (uno per elemento: 18 carte
-  elementali + 10 neutre, con carte dell'espansione e la leggendaria
-  in 1 copia) restano sempre disponibili come punto di partenza e
-  per l'AI.
+- Deck of **exactly 28 cards**.
+- **Maximum 3 copies** per card; **maximum 1 copy** for **legendary** cards.
+- **Neutral cards + a single element**; the deck's element is also the element of
+  the elemental land of the land action.
+- No minimum number of elemental cards: a deck that is almost entirely neutral is
+  legal (but gives up the element's identity).
+- The deck builder validates in real time (count, copies, element) and flags
+  problems before saving; an invalid deck cannot be used in a match.
+- Multiple decks can be saved per element, with name, duplication and deletion;
+  the 4 prebuilt decks (one per element: 18 elemental cards + 10 neutrals, with
+  expansion cards and the legendary in 1 copy) remain always available as a
+  starting point and for the AI.
 
-### 4.2 Collezione
+### 4.2 Collection
 
-- **Tutte le 69 carte sbloccate da subito per tutti.** Niente pacchetti,
-  rarità, valute o progressione: la collezione è un catalogo, non una
-  vetrina di negozio. È una scelta di design e di modello (§6.6).
-- Consultabile con ricerca e filtri per elemento, tipo, costo e parola
-  chiave; ogni carta mostra costo, requisito, attacco/vita, testo e
-  spiegazione delle parole chiave.
-- Dal deckbuilder si vede quante copie di ogni carta sono già nel mazzo
-  e la curva dei costi/tipi del mazzo in costruzione.
+- **All 69 cards unlocked from the start, for everyone.** No packs, rarities,
+  currencies or progression: the collection is a catalogue, not a shop window.
+  This is a design and model choice (§6.6).
+- Browsable with search and filters by element, type, cost and keyword; each card
+  shows cost, requirement, attack/health, text and an explanation of its keywords.
+- From the deck builder you can see how many copies of each card are already in
+  the deck and the curve of costs/types of the deck being built.
 
-## 5. Funzionalità di questa versione
+## 5. Features of this version
 
-Marcate **«in questa versione»**: presenti in questa espansione.
+Marked **"in this version"**: present in this release.
 
-| Funzionalità | Stato | Note |
+| Feature | Status | Notes |
 |---|---|---|
-| Plancia 3D cartoon (Three.js) | ✅ in questa versione | Modelli 3D veri: arena dentro uno stadio ellittico (spalti, pubblico, striscioni, archi, torce), isolette, erba, alberi, vulcano, pozzi, dèi-statua, figurina dedicata per ognuna delle 53 unità (kit chibi coerente, outline, idle); sole, nuvole lontane, acqua animata (§5.1) |
-| Carte illustrate + cornice in codice | ✅ in questa versione | 69/69 illustrazioni dipinte, cornice legno/pergamena in CSS/SVG (§5.1) |
-| Mano fisica (ventaglio + drag) | ✅ prototipo | Sollevamento, trascinamento sulla plancia, ritorno elastico (§5.1) |
-| Lingue EN/IT | ✅ in questa versione | Default inglese, selettore EN/IT, scelta salvata in locale (§5.1) |
-| Partita contro AI (3 difficoltà) | ✅ in questa versione | AI euristica locale, nessun server |
-| 2 giocatori pass-and-play | ✅ in questa versione | Schermata di passaggio che nasconde la mano |
-| Deckbuilder | ✅ in questa versione | Regole §4.1, mazzi multipli salvati in locale |
-| Collezione completa | ✅ in questa versione | 69 carte, filtri e ricerca (§4.2) |
-| Tutorial | ✅ in questa versione | Guida interattiva a terre, evocazione, pozzi e attacco al dio |
-| Statistiche locali | ✅ in questa versione | Partite, vittorie, elementi usati; solo sul dispositivo |
-| Impostazioni | ✅ in questa versione | Audio, animazioni/riduzione movimento, qualità grafica |
-| Audio | ✅ in questa versione | Effetti e musica generati/leggeri, disattivabili, nessun autoplay invadente |
-| PWA installabile e offline | ✅ in questa versione | Manifest + service worker + icone in `public/`; cache same-origin versionata |
-| Multiplayer online | ⏳ roadmap | Vedi §6.3 |
-| Draft, campagna/puzzle, ranked, replay | ⏳ roadmap | Vedi §6.4 |
+| 3D cartoon board (Three.js) | ✅ in this version | Real 3D models: an arena inside an elliptical stadium (stands, crowd, banners, arches, torches), islets, grass, trees, volcano, wells, statue-gods, a dedicated figurine for each of the 53 units (coherent chibi kit, outline, idle); sun, distant clouds, animated water (§5.1) |
+| Illustrated cards + frame in code | ✅ in this version | 69/69 painted illustrations, wood/parchment frame in CSS/SVG (§5.1) |
+| Physical hand (fan + drag) | ✅ prototype | Lifting, dragging onto the board, elastic return (§5.1) |
+| Languages EN/IT | ✅ in this version | English default, EN/IT selector, choice saved locally (§5.1) |
+| Match against AI (3 difficulties) | ✅ in this version | Local heuristic AI, no server |
+| 2 players pass-and-play | ✅ in this version | Handover screen that hides the hand |
+| Deck builder | ✅ in this version | Rules §4.1, multiple decks saved locally |
+| Full collection | ✅ in this version | 69 cards, filters and search (§4.2) |
+| Tutorial | ✅ in this version | Interactive guide to lands, summoning, wells and attacking the god |
+| Local statistics | ✅ in this version | Matches, wins, elements used; device only |
+| Settings | ✅ in this version | Audio, animations/reduced motion, graphics quality |
+| Audio | ✅ in this version | Generated/light effects and music, can be disabled, no intrusive autoplay |
+| Installable and offline PWA | ✅ in this version | Manifest + service worker + icons in `public/`; versioned same-origin cache |
+| Online multiplayer | ⏳ roadmap | See §6.3 |
+| Draft, campaign/puzzle, ranked, replay | ⏳ roadmap | See §6.4 |
 
-Principi trasversali di questa versione: nessun account, nessuna
-analytics, nessun dato lascia il dispositivo; salvataggi (mazzi,
-statistiche, impostazioni) in locale; il motore di gioco è puro e
-separato dalla UI, testato con simulazioni AI contro AI.
+Cross-cutting principles of this version: no account, no analytics, no data
+leaves the device; saves (decks, statistics, settings) are local; the game engine
+is pure and separate from the UI, tested with AI-vs-AI simulations.
 
-### 5.1 Prototipo di stile approvato (dicembre 2026)
+### 5.1 Approved style prototype (December 2026)
 
-Direzione visiva approvata dal proprietario del progetto dopo aver visto
-illustrazioni campione e concept art. I concept sono **riferimenti
-visivi**, non asset di gioco:
+Visual direction approved by the project owner after seeing sample illustrations
+and concept art. The concepts are **visual references**, not game assets:
 
-- Arena completa: `assets/concept/media-generation-arena-concept-0-162068fc-73f1-4d6f-bc63-d5f7341d3c79.jpg`
-  (isolette esagonali su mare turchese, praterie erbose con fiori,
-  foresta con pini e funghi, vulcano con lava, lago con ninfee,
-  deserto con cactus, pozzi cristallo azzurri, dèi-statua monumentali,
-  sole, nuvole, uccelli, luce dorata).
-- Singole celle: `assets/concept/media-generation-tiles-concept-0-0815762f-5b82-47d6-83d6-461c7a15c2af.jpg`
-  (prateria con sentiero e albero, foresta con funghi luminosi,
-  vulcano, lago con ninfee, deserto con oasi, pozzo cristallo;
-  sottoscocca rocciosa a punta).
-- Carta singola: `assets/concept/media-generation-card-concept-0-eb42c8ae-9a3b-4a8a-8433-bdfbece2b425.jpg`
-  (cornice legno intagliato e pergamena, gemma costo, nastro nome,
-  finestra illustrazione ad arco, box testo, scudi attacco/vita,
-  icone requisito elemento sui lati).
+- Full arena: `assets/concept/media-generation-arena-concept-0-162068fc-73f1-4d6f-bc63-d5f7341d3c79.jpg`
+  (hexagonal islets on a turquoise sea, grassy meadows with flowers, a forest with
+  pines and mushrooms, a volcano with lava, a lake with water lilies, a desert with
+  cacti, blue crystal wells, monumental statue-gods, sun, clouds, birds, golden
+  light).
+- Single cells: `assets/concept/media-generation-tiles-concept-0-0815762f-5b82-47d6-83d6-461c7a15c2af.jpg`
+  (meadow with a path and a tree, forest with glowing mushrooms, volcano, lake with
+  water lilies, desert with an oasis, crystal well; a pointed rocky underside).
+- Single card: `assets/concept/media-generation-card-concept-0-eb42c8ae-9a3b-4a8a-8433-bdfbece2b425.jpg`
+  (carved wood and parchment frame, cost gem, name ribbon, arched illustration
+  window, text box, attack/health shields, element requirement icons on the sides).
 
-Regole derivate, vincolanti per il resto dello sviluppo:
+Derived rules, binding for the rest of development:
 
-1. **Arena = modelli 3D veri.** Isole, alberi, erba, vulcano, pozzi,
-   dèi e creature sono geometrie Three.js modellate e animate.
-   Niente immagini piatte che "danno l'idea" dell'arena.
-2. **Illustrazioni solo nelle carte.** Le immagini dipinte vivono nella
-   finestra ad arco della carta. Non contengono testo: nome, costo,
-   testo, attacco/vita e cornice sono renderizzati in codice
-   (HTML/CSS/SVG) sopra l'immagine, con testi da dizionario di
-   traduzione. Aggiungere una lingua non richiede di rigenerare
-   immagini. Il concept carta con testo incorporato è solo riferimento.
-3. **Mano fisica.** Carte a ventaglio, sollevamento al tocco,
-   trascinamento sulla plancia con inclinazione a pendolo, rilascio
-   su cella legale per giocare, ritorno elastico in mano altrimenti;
-   il tap classico resta come alternativa accessibile.
-4. **Lingue.** Inglese di default alla prima apertura, selettore
-   EN/IT visibile, scelta persistente in locale. Dizionari a chiavi
-   (`src/i18n.ts`): UI, carte, glossario, validazioni e log di
-   partita (il motore emette chiavi con parametri, non stringhe).
+1. **Arena = real 3D models.** Islands, trees, grass, volcano, wells, gods and
+   creatures are modelled and animated Three.js geometries. No flat images that
+   "suggest" the arena.
+2. **Illustrations only on the cards.** The painted images live in the arched
+   window of the card. They contain no text: name, cost, text, attack/health and
+   frame are rendered in code (HTML/CSS/SVG) over the image, with texts from the
+   translation dictionary. Adding a language does not require regenerating images.
+   The card concept with embedded text is a reference only.
+3. **Physical hand.** Cards in a fan, lifting on touch, dragging onto the board
+   with a pendulum tilt, release on a legal cell to play, elastic return to the
+   hand otherwise; the classic tap remains as an accessible alternative.
+4. **Languages.** English by default on first launch, visible EN/IT selector,
+   persistent choice saved locally. Keyed dictionaries (`src/i18n.ts`): UI, cards,
+   glossary, validations and match log (the engine emits keys with parameters, not
+   strings).
 
-Stato: tutte le 69 carte hanno la loro illustrazione dipinta
-(`src/assets/cards/<id>.webp`, fogli sorgente in `assets/art-sheets/`,
-prompt e stato in `assets/prompts.json`); nessun fallback emoji
-residuo in mano, collezione, deckbuilder e dettaglio. Ognuna delle
-53 unità (creature e strutture; gli eventi non hanno figurina) ha
-inoltre la sua figurina 3D dedicata e riconoscibile, coerente con
-l'illustrazione (es. Recluta con spada di legno e zaino, Guardiano
-con scudo tondo e lanterna, Falco con tubo messaggi, Bruto con
-fiore dietro l'orecchio, Saggia con bastone e occhiali, Torre di
-Guardia, Imp di Brace, Lanciere di Magma, Forgia Ardente, Ondina,
-Serpente di Corrente, Faro delle Nebbie, Cucciolo d'Orso, Driade,
-Cinghiale Selvaggio, Bosco Sacro, Scorpione delle Sabbie, Nomade
-Arciere, Golem di Arenaria, Oasi Nascosta): niente silhouette
-generiche residue per le unità.
+Status: all 69 cards have their painted illustration (`src/assets/cards/<id>.webp`,
+source sheets in `assets/art-sheets/`, prompts and status in `assets/prompts.json`);
+no residual emoji fallback in hand, collection, deck builder and detail views. Each
+of the 53 units (creatures and structures; events have no figurine) also has its
+own recognisable 3D figurine, coherent with its illustration (e.g. Wandering Recruit
+with a wooden sword and backpack, Bridge Guardian with a round shield and lantern,
+Messenger Falcon with a message tube, Hill Brute with a flower behind its ear, Wandering
+Sage with a staff and glasses, Watchtower, Ember Imp, Magma Lancer, Blazing Forge,
+Undine, Current Serpent, Mist Lighthouse, Bear Cub, Dryad, Wild Boar, Hidden Oasis,
+Sand Scorpion, Nomad Archer, Sandstone Golem): no residual generic
+silhouettes for units.
 
-Aggiornamento dopo il primo feedback sul telefono (dicembre 2026):
+Update after the first phone feedback (December 2026):
 
-- **Arena dentro uno stadio**: spalti ellittici a gradoni in pietra
-  calda intorno alla plancia, pubblico stilizzato instanced con
-  onda leggera, striscioni e bandiere dei 4 elementi, archi
-  d'ingresso dietro i due dèi, torce/braciere con fiamme animate,
-  colonnato leggero sul bordo superiore. Lo stadio è orientato alla
-  camera (lato vicino basso, fondo alto) e ruota di 180° quando il
-  giocatore 2 ribalta la vista, così non occlude mai plancia, pozzi
-  o dèi; mare e cielo restano visibili sopra gli spalti. Qualità
-  Bassa/Media/Alta rispettata (pubblico e dettagli ridotti in bassa).
-- **Puntini bianchi corretti**: scintillii dell'acqua e polline
-  ridotti drasticamente in dimensione, densità e opacità (scintille
-  dorate discrete, polline quasi invisibile, assente in qualità
-  bassa): non devono più sembrare neve.
-- **Nuvole e inquadratura**: nuvole lontane, alte e piccole, con
-  deriva lenta sul posto (mai sopra i dèi); camera mobile più
-  lontana e leggermente più dall'alto, così pozzi e dèi stanno
-  interi nell'inquadratura anche su schermi stretti.
+- **Arena inside a stadium**: elliptical tiered stands in warm stone around the
+  board, stylised instanced crowd with a gentle wave, banners and flags of the 4
+  elements, entrance arches behind the two gods, torches/braziers with animated
+  flames, a light colonnade on the upper edge. The stadium is oriented to the
+  camera (near side low, back high) and rotates 180° when player 2 flips the view,
+  so it never occludes the board, wells or gods; sea and sky stay visible above the
+  stands. Low/Medium/High quality respected (crowd and details reduced on low).
+- **White dots corrected**: water glints and pollen drastically reduced in size,
+  density and opacity (discreet golden sparks, almost invisible pollen, absent on
+  low quality): they must no longer look like snow.
+- **Clouds and framing**: distant clouds, high and small, with slow drift in place
+  (never above the gods); a mobile camera further away and slightly higher, so
+  wells and gods fit whole in the frame even on narrow screens.
 
-Da valutare sul telefono: resa dello stadio e del pubblico,
-leggibilità delle 53 figurine, fluidità del drag e performance con
-plancia piena, resa della cornice in mano e in collezione.
+To be evaluated on the phone: rendering of the stadium and crowd, legibility of the
+53 figurines, drag fluidity and performance with a full board, rendering of the
+frame in hand and in the collection.
 
 
-## 6. Roadmap verso il rilascio gratuito
+## 6. Roadmap to the free release
 
-### 6.1 Fasi
+### 6.1 Phases
 
-**Fase 0 — Alpha locale (ora).** Gioco completo in locale: AI,
-pass-and-play, deckbuilder, collezione, tutorial, PWA. Obiettivo:
-partite divertenti e leggibili, regole stabili, motore testato.
-*Uscita dalla fase*: partite AI vs AI simulate senza blocchi, playtest
-con persone reali senza spiegazioni a voce, durata mediana 10–20 min.
+**Phase 0 — Local alpha (now).** Complete game locally: AI, pass-and-play, deck
+builder, collection, tutorial, PWA. Goal: fun and legible matches, stable rules,
+a tested engine.
+*Exit criteria*: AI-vs-AI simulated matches without blocks, playtests with real
+people without verbal explanations, median duration 10–20 min.
 
-**Fase 1 — Beta web/PWA.** Pubblicazione statica (hosting statico,
-HTTPS), installabile, offline. Playtest chiuso allargato, raccolta
-feedback, prime localizzazioni, rifinitura accessibilità. Ancora
-nessun server di gioco, nessun account.
-*Uscita dalla fase*: stabilità su telefoni reali di fascia media,
-bilanciamento elementare senza squilibri evidenti (§6.5), nome e
-terminologia ripuliti per il pubblico (§6.7).
+**Phase 1 — Web/PWA beta.** Static publication (static hosting, HTTPS),
+installable, offline. Wider closed playtest, feedback collection, first
+localisations, accessibility refinement. Still no game server, no account.
+*Exit criteria*: stability on mid-range real phones, elemental balance without
+obvious imbalances (§6.5), name and terminology cleaned up for the public (§6.7).
 
-**Fase 2 — Online.** Multiplayer in tempo reale (§6.3), matchmaking
-casual, partite con amici tramite codice. Account opzionale: si gioca
-da ospiti, l'account serve solo a ritrovare mazzi e statistiche su più
-dispositivi.
-*Uscita dalla fase*: riconnessione affidabile, partite online che si
-chiudono senza interventi manuali, costi prevedibili (§6.6).
+**Phase 2 — Online.** Real-time multiplayer (§6.3), casual matchmaking, matches
+with friends via a code. Optional account: you play as a guest; the account is
+only needed to recover decks and statistics across devices.
+*Exit criteria*: reliable reconnection, online matches that finish without manual
+intervention, predictable costs (§6.6).
 
-**Fase 3 — Contenuti e competizione.** Draft, campagna/puzzle, ranked
-con stagioni, replay condivisibili, nuove carte a blocchi tematici
-(sempre gratuite e per tutti), eventi comunitari.
-*Uscita dalla fase*: il gioco si sostiene con la comunità, non con la
-spesa dei giocatori.
+**Phase 3 — Content and competition.** Draft, campaign/puzzle, ranked with seasons,
+shareable replays, new cards in thematic blocks (always free and for everyone),
+community events.
+*Exit criteria*: the game is sustained by the community, not by player spending.
 
-Ogni fase è rilasciabile da sola: se ci si ferma alla Fase 1, resta
-comunque un gioco gratuito e completo.
+Each phase can be released on its own: if one stops at Phase 1, it is still a
+free and complete game.
 
-### 6.2 Principi tecnici che restano
+### 6.2 Technical principles that remain
 
-- Il **motore puro TypeScript** (`src/engine.ts`) è la fonte di verità
-  delle regole: deterministico dato un seed, senza dipendenze dalla UI.
-  Lo stesso codice gira in locale, nei test, nelle simulazioni di
-  bilanciamento e — in futuro — sul server online.
-- **Locale-first**: ogni funzionalità nuova deve funzionare offline o
-  degradare con grazia; l'online non deve mai rompere il gioco locale.
-- Niente dipendenze pesanti senza motivo; build statica semplice;
-  prestazioni su telefoni modesti come vincolo, non come ripensamento.
+- The **pure TypeScript engine** (`src/engine.ts`) is the source of truth for the
+  rules: deterministic given a seed, with no dependencies on the UI. The same code
+  runs locally, in the tests, in the balance simulations and — in the future — on
+  the online server.
+- **Local-first**: every new feature must work offline or degrade gracefully;
+  online play must never break the local game.
+- No heavy dependencies without reason; simple static build; performance on modest
+  phones as a constraint, not as an afterthought.
 
-### 6.3 Multiplayer online: architettura proposta
+### 6.3 Online multiplayer: proposed architecture
 
-- **Server autoritativo via WebSocket.** I client inviano solo
-  *intenzioni* (azione terra, carta giocata, mossa, attacco, fine
-  turno); il server le valida con lo stesso motore, applica le regole,
-  genera il seed e distribuisce lo stato. Nessun client decide mai
-  l'esito di una mossa.
-- **Informazioni nascoste sul server**: mano e mazzo avversari non
-  vengono mai inviati al client sbagliato (solo conteggi). È la prima
-  difesa anti-cheat e vale più di qualsiasi offuscamento.
-- **Anti-cheat di base**: validazione completa delle mosse lato server,
-  limiti di frequenza, timeout di turno con resa automatica dopo
-  inattività prolungata, registro completo della partita per
-  verificare segnalazioni e riprodurre bug.
-- **Matchmaking**: coda casual con valutazione interna (Elo/Glicko
-  semplificato) per partite equilibrate; partite private con codice;
-  in assenza di avversari umani, offerta esplicita di partita contro AI
-  (mai bot spacciati per umani).
-- **Riconnessione**: stato di partita sul server, rientro con token di
-  sessione, orologio di turno in pausa breve durante la disconnessione.
-- **Niente chat libera all'inizio** (emote predefiniti sì): riduce
-  moderazione, abusi e obblighi legali; si rivaluta solo con strumenti
-  di segnalazione e moderazione pronti.
-- **Dati minimi**: account opzionale con email o provider esterno,
-  niente dati personali non necessari, cancellazione account e dati su
-  richiesta, conformità GDPR fin dalla progettazione.
+- **Authoritative server over WebSocket.** Clients send only *intents* (land action,
+  card played, move, attack, end of turn); the server validates them with the same
+  engine, applies the rules, generates the seed and distributes the state. No client
+  ever decides the outcome of a move.
+- **Hidden information on the server**: the opponent's hand and deck are never sent
+  to the wrong client (only counts). This is the first anti-cheat defence and is
+  worth more than any obfuscation.
+- **Basic anti-cheat**: full server-side validation of moves, rate limits, turn
+  timeouts with automatic resignation after prolonged inactivity, a complete match
+  log to verify reports and reproduce bugs.
+- **Matchmaking**: casual queue with an internal rating (simplified Elo/Glicko) for
+  balanced matches; private matches with a code; when no human opponents are
+  available, an explicit offer of a match against the AI (never bots passed off as
+  humans).
+- **Reconnection**: match state on the server, re-entry with a session token, turn
+  clock paused briefly during a disconnection.
+- **No free chat at first** (predefined emotes yes): it reduces moderation, abuse and
+  legal obligations; it is reconsidered only with ready reporting and moderation
+  tools.
+- **Minimal data**: optional account with email or an external provider, no
+  unnecessary personal data, account and data deletion on request, GDPR compliance
+  by design.
 
-### 6.4 Modalità future
+### 6.4 Future modes
 
-- **Draft**: scelta alternata di carte da pool casuali (o pacchetti
-  virtuali gratuiti) per costruire un mazzo sul momento; ottimo per
-  variare senza nuove carte.
-- **Campagna / puzzle**: scenari con plancia e mano preimpostate
-  («vinci in 2 turni»), tutorial avanzato e contenuto per giocatore
-  singolo; riutilizzano motore e AI esistenti.
-- **Ranked / ladder**: stagioni con valutazione visibile, ricompense
-  solo cosmetiche; la casual resta sempre disponibile e senza posta.
-- **Replay**: registrazione seed + sequenza di azioni (leggera,
-  deterministica); riproduzione passo-passo e condivisione tramite
-  link/codice. Utile anche per bilanciamento e segnalazioni.
-- **Nuove carte**: espansioni tematiche piccole e frequenti, tutte
-  gratuite; ogni carta nuova deve superare test automatici e
-  simulazioni AI vs AI prima del rilascio.
+- **Draft**: alternating card picks from random pools (or free virtual packs) to
+  build a deck on the spot; great for variety without new cards.
+- **Campaign / puzzles**: scenarios with preset board and hand ("win in 2 turns"),
+  advanced tutorial and single-player content; they reuse the existing engine and AI.
+- **Ranked / ladder**: seasons with a visible rating, cosmetic-only rewards; casual
+  always remains available and free of stakes.
+- **Replays**: recording of the seed + action sequence (lightweight, deterministic);
+  step-by-step playback and sharing via link/code. Useful also for balance and
+  reports.
+- **New cards**: small, frequent thematic expansions, all free; every new card must
+  pass automated tests and AI-vs-AI simulations before release.
 
-### 6.5 Bilanciamento e telemetria
+### 6.5 Balance and telemetry
 
-- **Simulazioni automatiche**: migliaia di partite AI vs AI a ogni
-  modifica di carte/regole, con soglie di allarme (percentuali di
-  vittoria per elemento e per primo giocatore, durata in turni,
-  frequenza di fatica).
-- **Telemetria solo opt-in e aggregata**: con consenso esplicito,
-  contatori anonimi (elemento scelto, esito, durata, carte giocate),
-  nessun identificatore personale, nessun tracciamento pubblicitario.
-  In locale le statistiche restano sul dispositivo.
-- **Criteri di intervento**: si corregge prima con numeri piccoli
-  (costo ±1, requisito ±1) che con redesign; ogni modifica è annotata
-  con motivazione e risultato atteso, e riverificata dopo i dati.
-- Attenzione specifica a: vantaggio del primo giocatore, valore reale
-  dei pozzi laterali, curva dei requisiti elementali, carte mai
-  giocate o giocate in ogni mazzo.
+- **Automatic simulations**: thousands of AI-vs-AI matches on every change to
+  cards/rules, with alarm thresholds (win percentages per element and per first
+  player, duration in turns, frequency of fatigue).
+- **Opt-in and aggregated telemetry only**: with explicit consent, anonymous
+  counters (element chosen, outcome, duration, cards played), no personal
+  identifier, no advertising tracking. Locally, statistics stay on the device.
+- **Intervention criteria**: fix first with small numbers (cost ±1, requirement ±1)
+  rather than redesign; every change is recorded with its rationale and expected
+  result, and re-checked against data.
+- Specific attention to: first-player advantage, the real value of the side wells,
+  the curve of elemental requirements, cards never played or played in every deck.
 
-### 6.6 Costi, infrastruttura e modello gratuito
+### 6.6 Costs, infrastructure and the free model
 
-- **Fasi 0–1**: costi quasi nulli — hosting statico gratuito o quasi,
-  dominio proprio (ordine di grandezza: decine di euro l'anno; cifre da
-  riverificare al momento dell'acquisto).
-- **Fase 2**: un piccolo server WebSocket (container/VPS economico,
-  pochi euro al mese all'inizio) più database leggero; i costi crescono
-  con i giocatori simultanei, non con le carte o i contenuti. Monitoraggio
-  e backup automatici prima dell'apertura pubblica.
-- **Modello**: gioco gratuito per tutti, collezione completa da subito.
-  Eventuali entrate solo da **cosmetici** (dorsi carta, terre
-  alternative, emote) o **donazioni**; mai carte, potenza, energia o
-  vantaggi in partita. Se le entrate non coprono i costi, si riduce
-  l'infrastruttura, non si introduce pay-to-win.
-- Trasparenza: pagina pubblica con costi e principi, se mai si
-  chiedessero donazioni.
+- **Phases 0–1**: near-zero costs — free or nearly free static hosting, own domain
+  (order of magnitude: tens of euros per year; figures to be re-checked at the time
+  of purchase).
+- **Phase 2**: a small WebSocket server (container/cheap VPS, a few euros per month
+  at first) plus a lightweight database; costs grow with simultaneous players, not
+  with cards or content. Monitoring and automatic backups before public opening.
+- **Model**: free game for everyone, full collection from the start. Any revenue only
+  from **cosmetics** (card backs, alternative lands, emotes) or **donations**; never
+  cards, power, energy or advantages in a match. If revenue does not cover costs,
+  the infrastructure is scaled down; pay-to-win is not introduced.
+- Transparency: a public page with costs and principles, should donations ever be
+  requested.
 
-### 6.7 Licenza e originalità
+### 6.7 Licence and originality
 
-- **Codice**: **GNU AGPL v3 o successiva** (decisione del proprietario,
-  14 dicembre 2026), testo completo in `LICENSE`, campo `license` in
-  `package.json`: le versioni modificate, anche offerte come servizio
-  online, devono rilasciare il sorgente con la stessa licenza.
-- **Asset** (grafica, audio, testi): licenza separata e dichiarata
-  (es. CC BY-SA per condivisione con attribuzione, o tutti i diritti
-  riservati se si vuole controllo sul marchio); font solo con licenza
-  libera verificata e self-hostati.
-- **Marchio e nomi**: verificare che «Terre Vive» sia utilizzabile
-  (ricerca marchi IT/EU) e rinominare l'energia («faeria» è solo un
-  segnaposto interno) prima di qualsiasi comunicazione pubblica.
-  Nessun nome, asset, testo o carta di altri giochi, in nessuna forma.
-- **Contributi**: regole chiare (licenza in entrata, attribuzione,
-  revisione) prima di aprire il repository a contributi esterni.
+- **Code**: **GNU AGPL v3 or later** (owner's decision, 14 December 2026), full text
+  in `LICENSE`, `license` field in `package.json`: modified versions, even when
+  offered as an online service, must release the source under the same licence.
+- **Assets** (graphics, audio, texts): separate and declared licence (e.g. CC BY-SA
+  for sharing with attribution, or all rights reserved if control over the brand is
+  wanted); fonts only with a verified free licence and self-hosted.
+- **Brand and names**: verify that "Terre Vive" can be used (IT/EU trademark search)
+  and review the energy name (`energy` is only an internal placeholder) before any
+  public communication. No name, asset, text or card from other games, in any form.
+- **Contributions**: clear rules (inbound licence, attribution, review) before
+  opening the repository to external contributions.
 
-### 6.8 Localizzazione e accessibilità
+### 6.8 Localisation and accessibility
 
-- **Localizzazione**: testi in chiavi i18n fin da ora, italiano come
-  lingua sorgente, inglese come prima traduzione; attenzione a testi
-  carta brevi e glossario coerente delle parole chiave in ogni lingua.
-- **Accessibilità** (obiettivo, non optional):
-  - proprietà e elemento distinguibili anche senza colore (forme,
-    bordi, icone con etichetta);
-  - contrasto AA, testo scalabile, bersagli ≥ 44px;
-  - riduzione movimento e animazioni disattivabili;
-  - giocabilità da tastiera e compatibilità con screen reader per
-    menu, mano e registro mosse (la scena 3D non deve essere l'unico
-    canale di informazione);
-  - nessuna informazione trasmessa solo dal suono o solo dal colore;
-  - timer di turno (online) generosi e mai punitivi per chi usa
-    tecnologie assistive.
+- **Localisation**: texts in i18n keys from now on, Italian as the source language,
+  English as the first translation; attention to short card texts and a consistent
+  glossary of keywords in every language.
+- **Accessibility** (a goal, not optional):
+  - ownership and element distinguishable without colour (shapes, borders, icons with
+    labels);
+  - AA contrast, scalable text, targets ≥ 44px;
+  - reduced motion and animations that can be disabled;
+  - keyboard playability and screen-reader compatibility for the menus, hand and move
+    log (the 3D scene must not be the only channel of information);
+  - no information conveyed by sound alone or by colour alone;
+  - generous turn timers (online) that are never punitive for people using assistive
+    technology.
 
-## 7. Decisioni aperte
+## 7. Open decisions
 
-Da decidere esplicitamente, non per inerzia:
+To be decided explicitly, not by inertia:
 
-1. Nome definitivo dell'energia (candidati: linfa, essenza, rugiada).
-2. Licenza di codice e asset; eventuale apertura del repository.
-3. Se e quando introdurre l'online (Fase 2) e con quale fornitore.
-4. Font dedicato self-hostato vs stack di sistema.
-5. Eventuali cosmetici/donazioni: solo dopo un pubblico reale, mai
-   prima del gioco.
+1. Final name of the energy (candidates: sap, essence, dew).
+2. Licence of code and assets; possible opening of the repository.
+3. If and when to introduce online play (Phase 2) and with which provider.
+4. Dedicated self-hosted font vs system stack.
+5. Possible cosmetics/donations: only after a real audience, never before the game.

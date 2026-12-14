@@ -1,7 +1,6 @@
-// Persistenza locale di Terre Vive: mazzi personalizzati, impostazioni e
-// statistiche delle partite. Usa localStorage quando disponibile, altrimenti
-// (test Node, browser con storage bloccato) un fallback in memoria: le API
-// non lanciano mai per problemi di storage.
+// Local persistence of Terre Vive: custom decks, settings and match statistics.
+// Uses localStorage when available, otherwise (Node tests, browser with blocked
+// storage) an in-memory fallback: the APIs never throw because of storage problems.
 import type { Element } from './cards';
 import type { Lang } from './i18n';
 import type { SavedDeck } from './decks';
@@ -17,7 +16,7 @@ function localStore(): Storage | null {
   try {
     return typeof localStorage !== 'undefined' ? localStorage : null;
   } catch {
-    return null; // accesso negato (es. cookie/storage bloccati)
+    return null; // access denied (e.g. cookies or storage blocked)
   }
 }
 
@@ -28,7 +27,7 @@ function readRaw(key: string): string | null {
       const value = store.getItem(key);
       if (value !== null) return value;
     } catch {
-      /* si ripiega sulla memoria */
+      /* fall back to memory */
     }
   }
   return memory.get(key) ?? null;
@@ -42,7 +41,7 @@ function writeRaw(key: string, value: string): void {
       memory.delete(key);
       return;
     } catch {
-      /* quota piena o storage bloccato: si ripiega sulla memoria */
+      /* quota full or storage blocked: fall back to memory */
     }
   }
   memory.set(key, value);
@@ -54,7 +53,7 @@ function removeRaw(key: string): void {
     try {
       store.removeItem(key);
     } catch {
-      /* ignora */
+      /* ignore */
     }
   }
   memory.delete(key);
@@ -66,11 +65,11 @@ function readJson<T>(key: string): T | null {
   try {
     return JSON.parse(raw) as T;
   } catch {
-    return null; // dato corrotto: si riparte dai valori di default
+    return null; // corrupted data: start from the default values
   }
 }
 
-/** Azzera tutta la persistenza di Terre Vive. Pensato per i test. */
+/** Clears all Terre Vive persistence. Meant for tests. */
 export function __resetStorageForTests(): void {
   memory.clear();
   const store = localStore();
@@ -78,16 +77,16 @@ export function __resetStorageForTests(): void {
     try {
       for (const key of [DECKS_KEY, SETTINGS_KEY, STATS_KEY]) store.removeItem(key);
     } catch {
-      /* ignora */
+      /* ignore */
     }
   }
 }
 
-// ---------- mazzi personalizzati ----------
-// I preset (id "preset-*") non vengono mai salvati: solo i personalizzati.
-// Qui non si valida la legalità del mazzo (28 carte ecc.): un deckbuilder può
-// salvare anche bozze incomplete; la validazione è compito di validateDeck
-// al momento di giocare o importare.
+// ---------- custom decks ----------
+// Presets (ids "preset-*") are never saved: only custom decks are.
+// Legality is not validated here (28 cards etc.): a deckbuilder may save even
+// incomplete drafts; validation is the job of validateDeck, applied when
+// playing or importing.
 
 const isPreset = (deck: SavedDeck): boolean => deck.id.startsWith('preset-');
 
@@ -115,7 +114,7 @@ function sanitizeDeck(value: unknown): SavedDeck | null {
   };
 }
 
-/** Mazzi personalizzati salvati, dal più recente al meno recente. */
+/** Saved custom decks, from most recent to least recent. */
 export function loadDecks(): SavedDeck[] {
   const stored = readJson<unknown[]>(DECKS_KEY);
   if (!Array.isArray(stored)) return [];
@@ -125,7 +124,7 @@ export function loadDecks(): SavedDeck[] {
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-/** Salva l'intero elenco (i preset vengono scartati). Restituisce l'elenco salvato. */
+/** Saves the whole list (presets are discarded). Returns the saved list. */
 export function saveDecks(decks: SavedDeck[]): SavedDeck[] {
   const custom = decks.filter((deck) => !isPreset(deck));
   writeRaw(DECKS_KEY, JSON.stringify(custom));
@@ -133,9 +132,9 @@ export function saveDecks(decks: SavedDeck[]): SavedDeck[] {
 }
 
 /**
- * Inserisce o aggiorna un mazzo personalizzato (per id).
- * Un preset viene ignorato: per modificarlo va prima copiato con un id nuovo.
- * Restituisce l'elenco aggiornato.
+ * Inserts or updates a custom deck (by id).
+ * A preset is ignored: to edit it, it must first be copied with a new id.
+ * Returns the updated list.
  */
 export function upsertDeck(deck: SavedDeck): SavedDeck[] {
   if (isPreset(deck)) return loadDecks();
@@ -147,15 +146,15 @@ export function upsertDeck(deck: SavedDeck): SavedDeck[] {
   return saveDecks(decks);
 }
 
-/** Elimina un mazzo personalizzato. Restituisce l'elenco aggiornato. */
+/** Deletes a custom deck. Returns the updated list. */
 export function deleteDeck(id: string): SavedDeck[] {
   return saveDecks(loadDecks().filter((deck) => deck.id !== id));
 }
 
-// ---------- impostazioni ----------
+// ---------- settings ----------
 
 export interface Settings {
-  /** Lingua dell'interfaccia: inglese di default alla prima apertura. */
+  /** UI language: English by default on first launch. */
   language: Lang;
   quality: 'bassa' | 'media' | 'alta';
   animations: boolean;
@@ -186,29 +185,28 @@ export function loadSettings(): Settings {
   };
 }
 
-/** Aggiorna solo i campi passati e restituisce le impostazioni complete. */
+/** Updates only the given fields and returns the complete settings. */
 export function saveSettings(partial: Partial<Settings>): Settings {
   const next: Settings = { ...loadSettings(), ...partial };
   writeRaw(SETTINGS_KEY, JSON.stringify(next));
   return next;
 }
 
-// ---------- statistiche partite ----------
+// ---------- match statistics ----------
 
 export interface MatchRecord {
   at: number;
   mode: 'ai' | '2p';
   winnerName: string;
-  /** In vs AI: [elemento del giocatore umano, elemento dell'AI]. In 2p: [giocatore 1, giocatore 2]. */
+  /** In vs AI: [human player's element, AI's element]. In 2p: [player 1, player 2]. */
   elements: [Element, Element];
   turns: number;
-  /** Solo vs AI: true se ha vinto il giocatore umano. */
+  /** vs AI only: true if the human player won. */
   vsAiWon?: boolean;
   /**
-   * Elemento del vincitore. In 2p serve per accreditare la vittoria in
-   * byElement (dal solo winnerName non si può risalire all'elemento);
-   * se assente in 2p, la partita conta come giocata per entrambi ma
-   * nessuna vittoria viene accreditata.
+   * Winner's element. In 2p it is needed to credit the win in byElement
+   * (the winnerName alone cannot give the element). If it is missing in 2p,
+   * the match counts as played for both sides, but no win is credited.
    */
   winnerElement?: Element;
 }
@@ -218,7 +216,7 @@ export interface StatsSummary {
   aiWins: number;
   aiLosses: number;
   byElement: Record<string, { played: number; won: number }>;
-  /** Ultime partite, dalla più recente, al massimo 20. */
+  /** Recent matches, most recent first, at most 20. */
   recent: MatchRecord[];
 }
 
@@ -252,16 +250,16 @@ export function loadStats(): StatsSummary {
 }
 
 /**
- * Registra una partita finita e restituisce le statistiche aggiornate.
+ * Records a finished match and returns the updated statistics.
  *
- * Scelta su byElement: conta le "presenze" per elemento.
- * - vs AI: conta solo il lato umano (elements[0]); la vittoria è accreditata
- *   se vsAiWon è true (in alternativa, se manca, si confronta winnerElement
- *   con elements[0]). aiWins/aiLosses si aggiornano solo se l'esito è noto.
- * - 2 giocatori: contano entrambi i lati (in un mirror match lo stesso
- *   elemento prende played +2 e won +1); la vittoria va a winnerElement.
- * Gli aggregati sono salvati a parte: recent è limitato a 20, i totali no.
- * Un record malformato viene ignorato senza lanciare errori.
+ * Choice on byElement: counts "appearances" per element.
+ * - vs AI: counts only the human side (elements[0]); the win is credited
+ *   if vsAiWon is true (alternatively, if it is missing, winnerElement is
+ *   compared with elements[0]). aiWins/aiLosses are updated only if the result is known.
+ * - 2 players: both sides count (in a mirror match the same element gets
+ *   played +2 and won +1); the win goes to winnerElement.
+ * Aggregates are saved separately: recent is capped at 20, totals are not.
+ * A malformed record is ignored without throwing errors.
  */
 export function recordMatch(rec: MatchRecord): StatsSummary {
   const stats = loadStats();

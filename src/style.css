@@ -1,5 +1,5 @@
-/* Terre Vive — direzione visiva: libro di fiabe caldo, pergamena e verde-acqua profondo.
-   Pochi colori, silhouettes chiare, niente glow casuali. Vedi docs/DESIGN.md. */
+/* Terre Vive: visual direction of a warm storybook, parchment and deep teal.
+   Few colours, clear silhouettes, no random glow. See docs/DESIGN.md. */
 :root {
   color-scheme: dark;
   --sea: #0e2a30;
@@ -76,7 +76,7 @@ h1, h2, .logo { font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', se
 .primary-menu { background: linear-gradient(180deg, #f0bc55 0%, var(--accent) 100%); border-color: #b97f22; color: var(--accent-ink); }
 .privacy { text-align: center; color: var(--muted); font-size: 0.88rem; line-height: 1.45; }
 
-/* ---------- pannelli e controlli ---------- */
+/* ---------- panels and controls ---------- */
 .panel {
   background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
   color: var(--ink);
@@ -154,25 +154,24 @@ button:disabled { opacity: 0.4; cursor: default; }
 .empty { color: var(--muted); line-height: 1.5; }
 .errors { color: var(--danger); line-height: 1.5; margin: 0.6rem 0 0; padding-left: 1.2rem; }
 
-/* ---------- carte ---------- */
-/* Cornice dal concept approvato, tutta in codice: legno intagliato con
-   venature e foglie SVG agli angoli, gemma costo (colore per elemento),
-   nastro nome in pergamena, finestra illustrazione ad arco con banda
-   dorata incisa, icone elemento sui lati (= terre richieste), box testo
-   pergamena, scudi attacco/vita con numero su targhetta sotto.
-   L'illustrazione generata è pulita (niente testo incorporato): nome,
-   costo, regole e statistiche sono HTML sopra l'immagine, così restano
-   traducibili. Misure in cqw: scalano con la larghezza della carta
-   (mano a ventaglio, collezione, deckbuilder, dettaglio). */
+/* ---------- cards ---------- */
+/* Frame from the approved concept, fully in code: carved wood with grain and
+   SVG leaves at the corners, cost gem (colour per element), name ribbon on
+   parchment, arched illustration window with an engraved gold band, element
+   icons on the sides (= required lands), parchment text box, attack and health
+   shields with the number on a plaque underneath. The generated illustration is
+   clean (no embedded text): name, cost, rules and stats are HTML over the image,
+   so they stay translatable. Measures are in cqw: they scale with the card
+   width (hand fan, collection, deckbuilder, detail). */
 .card-face {
   container-type: inline-size;
   position: relative;
   display: flex; flex-direction: column;
   height: 100%;
-  /* % = frazione della larghezza: la cornice legno resta proporzionata */
+  /* % = fraction of the width: the wood frame stays proportionate */
   padding: 4.2% 6.2% 4.8%;
   color: var(--ink);
-  /* legno: venature verticali, nodi, luce calda dall'alto */
+  /* wood: vertical grain, knots, warm light from above */
   background:
     radial-gradient(ellipse 16% 7% at 10% 34%, rgb(43 26 10 / 0.35), transparent 70%),
     radial-gradient(ellipse 14% 6% at 92% 62%, rgb(43 26 10 / 0.3), transparent 70%),
@@ -182,7 +181,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     linear-gradient(162deg, var(--wood-hi, #a9743f) 0%, var(--wood, #7c4f27) 46%, var(--wood-deep, #5d3a1e) 82%, var(--wood, #7c4f27) 100%);
   border: 2px solid #3d2712;
   border-radius: 6.5% / 4.6%;
-  /* riusata dagli override mano/drag, che aggiungono anello e ombra esterna */
+  /* reused by the hand/drag overrides, which add a ring and an outer shadow */
   --frame-inset:
     inset 0 0 0 2px rgb(255 214 150 / 0.35),
     inset 0 0 0 4px rgb(61 39 18 / 0.5),
@@ -193,7 +192,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   user-select: none;
   -webkit-user-select: none;
 }
-/* Varianti per elemento: gemma costo, accenti, tinta del legno. */
+/* Per-element variants: cost gem, accents, wood tint. */
 .el-fuoco   { --gem-hi: #ffb35c; --gem: #d63c1e; --gem-deep: #7e1a0c; --gem-ink: #fff3d4; --el-accent: #ffab6b; --wood-hi: #b06a35; --wood: #81481f; --wood-deep: #5f3013; }
 .el-acqua   { --gem-hi: #bfeef7; --gem: #2e9fc9; --gem-deep: #155a86; --gem-ink: #f2fbff; --el-accent: #9fd8ef; --wood-hi: #9c6f42; --wood: #73502c; --wood-deep: #4f3519; }
 .el-natura  { --gem-hi: #d8f2a0; --gem: #3f9e4d; --gem-deep: #1d5c2e; --gem-ink: #f4ffe0; --el-accent: #b5dd8a; --wood-hi: #9a743e; --wood: #6f5227; --wood-deep: #4c3717; }
@@ -201,11 +200,11 @@ button:disabled { opacity: 0.4; cursor: default; }
 .el-neutra  { --gem-hi: #fff3d4; --gem: #c9b183; --gem-deep: #7d6c4e; --gem-ink: #4a3208; --el-accent: #e8d5a8; --wood-hi: #a9743f; --wood: #7c4f27; --wood-deep: #5d3a1e; }
 .card-face.dimmed { opacity: 0.55; filter: saturate(0.6); }
 
-/* Cornice dorata speciale per le carte Leggendarie (classe .legendary da
-   main.ts quando def.legendary / keyword 'leggendaria'): legno sostituito da
-   oro cesellato, nastro e arco più luminosi, alone caldo e riflesso che
-   scorre lentamente. Vale in mano, collezione, deckbuilder e dettaglio
-   perché tutto passa da .card-face. */
+/* Special gold frame for Legendary cards (the .legendary class is set by
+   main.ts when def.legendary is true): chased gold instead of wood, brighter
+   ribbon and arch, a warm halo and a slowly sweeping sheen. It applies in the
+   hand, collection, deckbuilder and detail views, because everything goes
+   through .card-face. */
 .card-face.legendary {
   border-color: #6e4a08;
   background:
@@ -222,7 +221,7 @@ button:disabled { opacity: 0.4; cursor: default; }
     inset 0 0 26px rgb(146 98 16 / 0.55);
   box-shadow: var(--frame-inset), 0 0 18px rgb(232 196 118 / 0.55);
 }
-/* Riflesso dorato che attraversa la carta (spento con animazioni off). */
+/* Golden sheen crossing the card (off when animations are disabled). */
 .card-face.legendary::after {
   content: '';
   position: absolute; inset: 0; z-index: 6;
@@ -270,7 +269,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .card-face.legendary .cf-cost { border-color: #6e4a08; box-shadow: 0 0 0 0.55cqw #f6dc94, 0 0 0 1.05cqw #6e4a08, 0 0 12px rgb(246 220 148 / 0.8), inset 0 -2.4cqw 3.6cqw rgb(0 0 0 / 0.35); }
 .card-face.legendary .cf-body { border-color: #a9761c; }
 
-/* Foglie dorate agli angoli (SVG da cardart.ts, specchiate via transform). */
+/* Golden leaves at the corners (SVG from cardart.ts, mirrored via transform). */
 .cf-corner {
   position: absolute; z-index: 1;
   width: 24cqw; height: 24cqw;
@@ -286,7 +285,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .sprig-stem, .sprig-curl { stroke: #c9a13b; stroke-width: 2.4; stroke-linecap: round; }
 .sprig-berry { fill: #e0a83c; stroke: #8a5c14; stroke-width: 0.8; }
 
-/* Testata: gemma costo + nastro nome pergamena con code. */
+/* Header: cost gem + parchment name ribbon with tails. */
 .cf-head {
   position: relative; z-index: 3;
   display: flex; align-items: center; gap: 2cqw;
@@ -294,7 +293,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .cf-cost {
   position: relative; flex: none;
   width: 18.5cqw; height: 18.5cqw;
-  margin: -1.2cqw 0 -1.2cqw -2.4cqw; /* sporge sull'angolo come nel concept */
+  margin: -1.2cqw 0 -1.2cqw -2.4cqw; /* sticks out over the corner, as in the concept */
   display: grid; place-items: center;
   border-radius: 50%;
   background:
@@ -329,7 +328,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
     inset 0 0 0 3.5px rgb(138 106 53 / 0.55),
     0 2px 5px rgb(43 26 10 / 0.4);
 }
-/* Code del nastro che spuntano sotto ai lati. */
+/* Ribbon tails poking out under the sides. */
 .cf-ribbon::before, .cf-ribbon::after {
   content: '';
   position: absolute; z-index: -1;
@@ -344,13 +343,13 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
   font-weight: 800; line-height: 1.08;
   color: #33240f;
-  /* Scala col numero di lettere (--name-chars da main.ts): mai tagliato,
-     i nomi lunghi vanno a capo su due righe invece di rimpicciolire troppo. */
+  /* Scaled by the number of letters (--name-chars set by main.ts): never cut off;
+     long names wrap onto two lines instead of shrinking too much. */
   font-size: min(1.7rem, clamp(7cqw, calc(130cqw / var(--name-chars, 12)), 8.9cqw));
   overflow-wrap: break-word;
 }
 
-/* Finestra illustrazione ad arco con banda dorata incisa. */
+/* Arched illustration window with an engraved gold band. */
 .cf-arch {
   position: relative; z-index: 2;
   flex: 1 1 auto; min-height: 46cqw;
@@ -374,7 +373,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   border: 0.55cqw solid #e8c476;
   background: color-mix(in srgb, var(--el) 40%, #f3e5c3);
 }
-/* Vignettatura interna: l'immagine sembra incassata nella cornice. */
+/* Inner vignette: the image looks set into the frame. */
 .cf-art::after {
   content: '';
   position: absolute; inset: 0; z-index: 2;
@@ -386,12 +385,12 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   width: 100%; height: 100%;
   object-fit: cover;
   object-position: 50% 30%;
-  transform: scale(1.07); /* ritaglia i bordi bianchi delle illustrazioni */
+  transform: scale(1.07); /* crops the white borders of the illustrations */
   display: block;
   pointer-events: none;
 }
-/* Fallback temporaneo (carte senza art): fondo pittorico procedurale
-   per elemento + emoji grande in medaglione pergamena, stessa cornice. */
+/* Temporary fallback (cards without art): a procedural painted background per
+   element + a big emoji in a parchment medallion, same frame. */
 .cf-fallback { position: absolute; inset: 0; display: grid; place-items: center; }
 .cf-fallback::before {
   content: '';
@@ -441,7 +440,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
     0 4px 10px rgb(43 26 10 / 0.4),
     inset 0 0 0 3px rgb(255 248 230 / 0.8);
 }
-/* Chiave di volta: icona elemento in cima all'arco. */
+/* Keystone: element icon at the top of the arch. */
 .cf-keystone {
   position: absolute; z-index: 4;
   top: -1.6cqw; left: 50%; transform: translateX(-50%);
@@ -454,7 +453,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   color: #54380f;
 }
 .cf-keystone-icon { width: 5.2cqw; height: 5.2cqw; fill: currentColor; }
-/* Icone elemento incise sul legno ai lati: una per terra richiesta. */
+/* Element icons engraved on the wood at the sides: one per required land. */
 .cf-req {
   position: absolute; z-index: 4; top: 50%;
   transform: translateY(-50%);
@@ -469,7 +468,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   filter: drop-shadow(0 1px 1px rgb(43 26 10 / 0.75)) drop-shadow(0 -0.5px 0 rgb(255 230 170 / 0.5));
 }
 .cf-el-icon .icon-line { stroke: rgb(43 26 10 / 0.55); stroke-width: 1.6; stroke-linecap: round; }
-/* Copie nel mazzo (deckbuilder): targhetta legno sull'arco. */
+/* Copies in the deck (deckbuilder): wooden plaque on the arch. */
 .cf-count {
   position: absolute; z-index: 5;
   top: 4.5cqw; right: 3.5cqw;
@@ -481,13 +480,13 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   box-shadow: 0 2px 5px rgb(43 26 10 / 0.5);
 }
 
-/* Box testo pergamena. */
+/* Parchment text box. */
 .cf-body {
   position: relative; z-index: 2; flex: none;
   display: flex; flex-direction: column; align-items: center; gap: 1.4cqw;
   min-height: 28.5cqw;
   margin-top: 2.2cqw;
-  padding: 2.2cqw 10.5cqw 6.6cqw; /* spazio per gli scudi agli angoli */
+  padding: 2.2cqw 10.5cqw 6.6cqw; /* room for the shields in the corners */
   text-align: center;
   background:
     radial-gradient(80% 90% at 50% 0%, rgb(255 252 240 / 0.85), transparent 60%),
@@ -517,7 +516,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   color: #33240f;
 }
 
-/* Scudi attacco/vita/struttura con targhetta numero sotto (concept). */
+/* Attack, health and structure shields with a number plaque underneath (concept). */
 .cf-shield {
   position: absolute; z-index: 5;
   bottom: 1.6cqw;
@@ -526,7 +525,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   filter: drop-shadow(0 2px 3px rgb(43 26 10 / 0.5));
 }
 .cf-atk, .cf-structure { left: 2.2cqw; }
-/* senza targhetta numero: allineato allo scudo vita */
+/* no number plaque: aligned with the health shield */
 .cf-structure { bottom: 6.7cqw; }
 .cf-hp { right: 2.2cqw; }
 .cf-shield-svg { width: 15.5cqw; height: auto; display: block; }
@@ -553,7 +552,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   color: #7e1a0c;
 }
 .cf-atk .cf-plaque { color: #6e4a1c; }
-/* Badge evento: medaglione dorato centrale con targhetta. */
+/* Event badge: central gold medallion with a plaque. */
 .cf-event-badge {
   position: absolute; z-index: 5;
   bottom: 1.6cqw; left: 50%; transform: translateX(-50%);
@@ -571,8 +570,8 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 }
 .cf-event-badge .cf-plaque { font-size: 6.2cqw; color: #6e4a1c; }
 
-/* Carta piccola (mano a ventaglio, trascinamento): via il meta,
-   testo e nome relativamente più grandi, ornamenti alleggeriti. */
+/* Small card (hand fan, dragging): no meta line, text and name relatively
+   larger, lighter ornaments. */
 @container (max-width: 8.5rem) {
   .cf-meta { display: none; }
   .cf-body { min-height: 0; padding: 2.4cqw 9.5cqw 7.6cqw; }
@@ -582,14 +581,14 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   .cf-req.left { left: -5.8cqw; }
   .cf-req.right { right: -5.8cqw; }
 }
-/* Carta grande (dettaglio): ornamenti più presenti. */
+/* Large card (detail): more prominent ornaments. */
 @container (min-width: 15rem) {
   .cf-corner { width: 27cqw; height: 27cqw; }
   .cf-body { padding-bottom: 8cqw; }
 }
 
-/* Dorso carta: stessa cornice legno, campo verde-acqua ad arco,
-   emblema esagono/albero/gemma (SVG da cardart.ts). */
+/* Card back: same wood frame, arched teal field, hexagon/tree/gem emblem
+   (SVG from cardart.ts). */
 .card-back {
   container-type: inline-size;
   position: relative;
@@ -640,8 +639,8 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   gap: 0.7rem;
   margin-top: 0.9rem;
 }
-/* Niente height:100% qui: con aspect-ratio sulla carta, l'altezza
-   percentuale stirerebbe la cornice (bug visto in QA visiva). */
+/* No height:100% here: with aspect-ratio on the card, a percentage height
+   would stretch the frame (a bug seen in visual QA). */
 .grid-card { padding: 0; border: 0; background: transparent; text-align: left; width: 100%; }
 .grid-card .card-face { aspect-ratio: 5 / 7.2; height: auto; width: 100%; }
 .grid-card-wrap { display: flex; flex-direction: column; gap: 0.4rem; }
@@ -668,7 +667,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .glossary-panel p { line-height: 1.5; margin: 0.4rem 0; }
 .glossary p { line-height: 1.5; margin: 0.4rem 0; color: var(--ink-soft); }
 
-/* ---------- mazzi ---------- */
+/* ---------- decks ---------- */
 .deck-row {
   display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap;
   background: linear-gradient(180deg, var(--panel), var(--panel-2));
@@ -694,7 +693,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .edit-actions .primary, .edit-actions .ghost { margin-top: 0; }
 #deck-code-out { margin-top: 0.7rem; }
 
-/* ---------- statistiche / impostazioni ---------- */
+/* ---------- statistics / settings ---------- */
 .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; text-align: center; }
 .stat-grid div { background: #fff7e0; border: 2px solid var(--line); border-radius: 1rem; padding: 0.8rem 0.3rem; display: grid; gap: 0.15rem; }
 .stat-grid strong { font-size: 1.5rem; }
@@ -708,7 +707,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .toggle-row small { color: var(--ink-soft); line-height: 1.4; }
 .toggle-row input { width: 1.6rem; height: 1.6rem; accent-color: #b97f22; flex: none; }
 
-/* ---------- partita ---------- */
+/* ---------- match ---------- */
 .game-top { display: flex; gap: 0.6rem; align-items: stretch; }
 .game-top .player-bar { flex: 1; }
 .player-bar {
@@ -802,7 +801,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 }
 .land-actions.done { color: var(--muted); justify-content: center; }
 
-/* Dorsi avversario in alto, leggermente a ventaglio. */
+/* Opponent card backs at the top, slightly fanned. */
 .opp-hand {
   position: relative;
   display: flex; justify-content: center; align-items: flex-start;
@@ -829,7 +828,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 }
 .opp-empty { color: var(--muted); font-size: 0.9rem; align-self: center; }
 
-/* Gemme energia nelle barre giocatore. */
+/* Energy gems in the player bars. */
 .pb-energy { display: inline-flex; align-items: center; gap: 0.35rem; }
 .gems { display: inline-flex; gap: 2px; align-items: center; }
 .gem {
@@ -843,7 +842,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .gems-num { font-variant-numeric: tabular-nums; }
 @media (max-width: 30rem) { .gem { width: 0.5rem; height: 0.5rem; } }
 
-/* Mano a ventaglio con mazzo e scarti ai lati. */
+/* Hand fan with the deck and discard on the sides. */
 .hand-zone {
   display: flex; align-items: flex-end; gap: 0.3rem;
   margin-top: 0.4rem;
@@ -882,7 +881,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   transform-origin: 50% 92%;
   transform: translate(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * var(--sp) + var(--spread, 0rem)), var(--dy, 0rem)) rotate(var(--rot, 0deg));
   transition: transform 0.3s cubic-bezier(0.34, 1.45, 0.64, 1), opacity 0.2s ease;
-  touch-action: none; /* il drag segue il dito senza scrollare la pagina */
+  touch-action: none; /* the drag follows the finger without scrolling the page */
   -webkit-touch-callout: none;
 }
 .hand-card .card-face { box-shadow: var(--frame-inset), 0 0.55rem 1.1rem rgb(0 0 0 / 0.45); }
@@ -895,7 +894,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
   transform: translate(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * var(--sp)), calc(var(--dy, 0rem) - 1.7rem)) rotate(0deg) scale(1.16);
 }
 .hand-card.selected .card-face { box-shadow: 0 0 0 3px #fff, var(--frame-inset), 0 0.9rem 1.5rem rgb(0 0 0 / 0.5); }
-/* Sollevamento hover/tocco/focus: si raddrizza e si ingrandisce per leggerla. */
+/* Lift on hover, touch or focus: straightens and enlarges so it can be read. */
 .hand-card.lifted, .hand-card:focus-visible {
   z-index: 40;
   transform: translate(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * var(--sp)), calc(var(--dy, 0rem) - 3.1rem)) rotate(0deg) scale(1.48);
@@ -914,7 +913,7 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 }
 .empty-hand { color: var(--muted); text-align: center; padding-top: 3.5rem; }
 
-/* Carta trascinata / giocata: clone sopra tutto, segue il dito. */
+/* Dragged or played card: a clone above everything, following the finger. */
 .drag-ghost {
   position: fixed; left: 0; top: 0;
   aspect-ratio: 5 / 7.2;
@@ -991,7 +990,7 @@ html.no-motion .drag-ghost.returning,
 html.no-motion .drag-ghost.dissolving { transition: none; }
 html.no-motion .hand-card.just-drawn { animation: none; }
 
-/* ---------- selettore lingua EN/IT ---------- */
+/* ---------- EN/IT language selector ---------- */
 .lang-switch {
   display: inline-flex;
   gap: 0.25rem;

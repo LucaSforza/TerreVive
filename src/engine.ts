@@ -1,6 +1,6 @@
-// Motore di gioco puro di Terre Vive: nessuna dipendenza dalla UI, tutto testabile.
-// Log ed errori sono messaggi {key, params} (vedi i18n.ts): il motore non
-// conosce la lingua, la UI li rende in inglese o italiano.
+// Pure game engine of Terre Vive: no UI dependency, everything is testable.
+// Log entries and errors are {key, params} messages (see i18n.ts): the engine
+// does not know the language; the UI renders them in English or Italian.
 import { CARD_BY_ID, buildDeck, type CardDef, type Element, type Keyword } from './cards';
 import { LocalizedError, type Message, type MsgKey } from './i18n';
 
@@ -11,8 +11,8 @@ export const ROWS = 9;
 export const GOD_HP = 20;
 export const HAND_LIMIT = 8;
 export const GOD_POS: ReadonlyArray<{ col: number; row: number }> = [
-  { col: 3, row: 8 }, // giocatore 0 in basso
-  { col: 3, row: 0 }, // giocatore 1 in alto
+  { col: 3, row: 8 }, // player 0 at the bottom
+  { col: 3, row: 0 }, // player 1 at the top
 ];
 export const WELLS: ReadonlyArray<{ col: number; row: number }> = [
   { col: 0, row: 2 },
@@ -22,7 +22,7 @@ export const WELLS: ReadonlyArray<{ col: number; row: number }> = [
 ];
 
 export type LandType = Element | 'neutra';
-export type LandAction = 'due-neutre' | 'elementale' | 'pesca' | 'faeria';
+export type LandAction = 'two-neutral' | 'element' | 'draw' | 'energy';
 
 export interface HandCard {
   uid: number;
@@ -41,17 +41,17 @@ export interface Creature {
   attacksLeft: number;
   shieldUp: boolean;
   /**
-   * Bonus vita da aura (auraHp) già applicato a hp/maxHp da refreshAuras().
-   * Opzionale per compatibilità con creature costruite a mano nei test.
+   * Aura life bonus (auraHp) already applied to hp/maxHp by refreshAuras().
+   * Optional, for backward compatibility with creatures built by hand in tests.
    */
   auraHpApplied?: number;
 }
 
-/** Pozzo di elisir: posizione e carica (serializzabile nello stato). */
+/** Elixir well: position and charge (serializable in the state). */
 export interface WellState {
   col: number;
   row: number;
-  /** true = carico: a fine turno una creatura adiacente raccoglie +1 energia. */
+  /** true = charged: at end of turn an adjacent creature harvests +1 energy. */
   charged: boolean;
 }
 
@@ -69,7 +69,7 @@ export interface PlayerState {
   name: string;
   element: Element;
   hp: number;
-  faeria: number;
+  energy: number;
   deck: string[];
   hand: HandCard[];
   fatigue: number;
@@ -83,14 +83,14 @@ export interface GameState {
   landActionUsed: boolean;
   pendingLand: { type: LandType; remaining: number; placed: number } | null;
   winner: number | null;
-  /** Carica di elisir dei 4 pozzi, nello stesso ordine di WELLS. */
+  /** Elixir charge of the 4 wells, in the same order as WELLS. */
   wells: WellState[];
   log: LogEntry[];
   rngState: number;
   nextUid: number;
 }
 
-// ---------- utilità griglia esagonale (offset odd-r) ----------
+// ---------- hex grid utilities (odd-r offset) ----------
 
 export const inBoard = (col: number, row: number): boolean => col >= 0 && col < COLS && row >= 0 && row < ROWS;
 
@@ -119,7 +119,7 @@ export function hexDistance(a: { col: number; row: number }, b: { col: number; r
 export const cellAt = (state: GameState, col: number, row: number): Cell => state.cells[row * COLS + col];
 
 export function rand(state: GameState): number {
-  // mulberry32 con stato nel GameState: partite riproducibili da seed.
+  // mulberry32 with state kept in GameState: games are reproducible from a seed.
   state.rngState = (state.rngState + 0x6d2b79f5) | 0;
   let t = state.rngState;
   t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -141,12 +141,16 @@ function log(state: GameState, key: MsgKey, params?: Record<string, string | num
   if (state.log.length > 300) state.log.splice(0, state.log.length - 300);
 }
 
-// ---------- creazione partita ----------
+// ---------- game creation ----------
 
 export interface PlayerSetup {
   name: string;
   element: Element;
   deck?: string[];
+}
+
+function newPlayer(setup: PlayerSetup): PlayerState {
+  return { name: setup.name, element: setup.element, hp: GOD_HP, energy: 0, deck: [], hand: [], fatigue: 0 };
 }
 
 export function createGame(setups: [PlayerSetup, PlayerSetup], seed = Date.now() % 2147483647): GameState {
@@ -168,15 +172,7 @@ export function createGame(setups: [PlayerSetup, PlayerSetup], seed = Date.now()
   }
   const state: GameState = {
     cells,
-    players: setups.map((s) => ({
-      name: s.name,
-      element: s.element,
-      hp: GOD_HP,
-      faeria: 0,
-      deck: [],
-      hand: [],
-      fatigue: 0,
-    })) as unknown as [PlayerState, PlayerState],
+    players: [newPlayer(setups[0]), newPlayer(setups[1])],
     turn: 0,
     turnCount: 1,
     landActionUsed: false,
@@ -219,43 +215,43 @@ function beginTurn(state: GameState): void {
   const player = state.players[state.turn];
   state.landActionUsed = false;
   state.pendingLand = null;
-  // Elisir: a inizio turno tutti i pozzi scarichi si ricaricano, prima di
-  // qualsiasi azione. La raccolta avviene a fine turno (vedi endTurn).
+  // Elixir: at the start of the turn all empty wells recharge, before any
+  // action. Harvesting happens at the end of the turn (see endTurn).
   const recharged = state.wells.filter((w) => !w.charged);
   for (const well of recharged) well.charged = true;
   if (recharged.length > 0) log(state, 'log.wellsRecharged', { amount: recharged.length });
-  player.faeria += 3;
-  // Effetti di inizio turno delle strutture, in ordine di plancia. Dopo
-  // ogni struttura si risolvono le morti (Ultimo Respiro incluso): una
-  // struttura distrutta da un effetto precedente non si attiva.
+  player.energy += 3;
+  // Start-of-turn effects of structures, in board order. After each
+  // structure, deaths are resolved (Last Breath included): a structure
+  // destroyed by an earlier effect does not activate.
   for (const cell of state.cells) {
     if (state.winner !== null) break;
     const occ = cell.occupant;
     if (!occ || occ.owner !== state.turn || occ.hp <= 0) continue;
     const def = CARD_BY_ID[occ.defId];
-    if (def.type !== 'struttura' || !def.onTurnStart) continue;
+    if (def.type !== 'structure' || !def.onTurnStart) continue;
     const effects = Array.isArray(def.onTurnStart) ? def.onTurnStart : [def.onTurnStart];
     for (const eff of effects) {
-      if (eff.kind === 'faeria') {
-        player.faeria += eff.amount;
+      if (eff.kind === 'energy') {
+        player.energy += eff.amount;
         log(state, 'log.structureEnergy', { card: def.id, amount: eff.amount });
-      } else if (eff.kind === 'cura-dio') {
+      } else if (eff.kind === 'heal-god') {
         player.hp = Math.min(GOD_HP, player.hp + eff.amount);
         log(state, 'log.structureHealGod', { card: def.id, amount: eff.amount });
-      } else if (eff.kind === 'cura-creature') {
+      } else if (eff.kind === 'heal-creatures') {
         for (const c of creaturesOf(state, state.turn)) c.hp = Math.min(c.maxHp, c.hp + eff.amount);
         log(state, 'log.structureHealCreatures', { card: def.id, amount: eff.amount });
-      } else if (eff.kind === 'potenzia-creature') {
+      } else if (eff.kind === 'empower-creatures') {
         for (const c of creaturesOf(state, state.turn)) {
           c.atk += eff.atk;
           c.maxHp += eff.hp;
           c.hp += eff.hp;
         }
         log(state, 'log.structureBuffCreatures', { card: def.id });
-      } else if (eff.kind === 'danno-area-nemici') {
+      } else if (eff.kind === 'damage-area-enemies') {
         log(state, 'log.structureDamageEnemies', { card: def.id, amount: eff.amount });
         for (const enemy of occupantsOf(state, 1 - state.turn)) damageCreature(state, enemy, eff.amount);
-      } else if (eff.kind === 'danno-dio') {
+      } else if (eff.kind === 'damage-god') {
         log(state, 'log.structureDamageGod', { card: def.id, amount: eff.amount });
         damageGod(state, 1 - state.turn, eff.amount);
       }
@@ -265,20 +261,20 @@ function beginTurn(state: GameState): void {
   if (state.winner !== null) return;
   for (const creature of creaturesOf(state, state.turn)) {
     const def = CARD_BY_ID[creature.defId];
-    creature.movesLeft = def.type === 'struttura' ? 0 : creature.keywords.includes('carica') ? 2 : 1;
-    creature.attacksLeft = def.type === 'struttura' ? 0 : 1;
+    creature.movesLeft = def.type === 'structure' ? 0 : creature.keywords.includes('charge') ? 2 : 1;
+    creature.attacksLeft = def.type === 'structure' ? 0 : 1;
   }
   drawCard(state, state.turn);
-  log(state, 'log.turnOf', { player: player.name, energy: player.faeria });
+  log(state, 'log.turnOf', { player: player.name, energy: player.energy });
   checkWinner(state);
 }
 
-// ---------- interrogazioni ----------
+// ---------- queries ----------
 
 export function creaturesOf(state: GameState, owner: number): Creature[] {
   return state.cells
     .map((c) => c.occupant)
-    .filter((o): o is Creature => o !== null && o.owner === owner && CARD_BY_ID[o.defId].type === 'creatura');
+    .filter((o): o is Creature => o !== null && o.owner === owner && CARD_BY_ID[o.defId].type === 'creature');
 }
 
 export function occupantsOf(state: GameState, owner: number): Creature[] {
@@ -292,7 +288,7 @@ export function landCount(state: GameState, owner: number, type?: LandType): num
 }
 
 export function effectiveAtk(state: GameState, creature: Creature): number {
-  if (CARD_BY_ID[creature.defId].type !== 'creatura') return 0;
+  if (CARD_BY_ID[creature.defId].type !== 'creature') return 0;
   let aura = 0;
   for (const cell of state.cells) {
     const occ = cell.occupant;
@@ -302,12 +298,12 @@ export function effectiveAtk(state: GameState, creature: Creature): number {
 }
 
 /**
- * Bonus vita da aura che spetta a una creatura: somma di auraHp delle altre
- * unità proprie vive in campo (la sorgente non potenzia se stessa; le
- * strutture non ricevono il bonus).
+ * Aura life bonus owed to a creature: sum of the auraHp of the other living
+ * own units on the board (a source does not buff itself; structures do not
+ * receive the bonus).
  */
 export function auraHpBonus(state: GameState, creature: Creature): number {
-  if (CARD_BY_ID[creature.defId].type !== 'creatura') return 0;
+  if (CARD_BY_ID[creature.defId].type !== 'creature') return 0;
   let bonus = 0;
   for (const cell of state.cells) {
     const occ = cell.occupant;
@@ -319,19 +315,19 @@ export function auraHpBonus(state: GameState, creature: Creature): number {
 }
 
 /**
- * Riallinea hp/maxHp di ogni creatura viva al bonus aura corrente.
- * Da chiamare quando una sorgente di aura entra/esce dal campo o una
- * creatura viene evocata. Applicazione: +vita anche alla vita corrente.
- * Rimozione: vita massima e corrente scendono, ma la corrente non scende
- * mai sotto 1: perdere l'aura non uccide una creatura ferita. Le creature
- * già a hp <= 0 (in attesa di cleanup) non vengono toccate: l'aura non
+ * Realigns hp/maxHp of every living creature with the current aura bonus.
+ * Call it when an aura source enters or leaves the board, or a creature is
+ * summoned. Applying it: +life also to the current life.
+ * Removing it: max and current life drop, but the current life never drops
+ * below 1: losing the aura does not kill a wounded creature. Creatures already
+ * at hp <= 0 (awaiting cleanup) are untouched: the aura revives nobody.
  * resuscita nessuno.
  */
 export function refreshAuras(state: GameState): void {
   for (const cell of state.cells) {
     const creature = cell.occupant;
     if (!creature || creature.hp <= 0) continue;
-    if (CARD_BY_ID[creature.defId].type !== 'creatura') continue;
+    if (CARD_BY_ID[creature.defId].type !== 'creature') continue;
     const desired = auraHpBonus(state, creature);
     const applied = creature.auraHpApplied ?? 0;
     const delta = desired - applied;
@@ -362,11 +358,11 @@ export function summonCells(state: GameState, owner: number): Cell[] {
 
 export function cardPlayable(state: GameState, playerIdx: number, def: CardDef): boolean {
   const player = state.players[playerIdx];
-  if (def.cost > player.faeria) return false;
+  if (def.cost > player.energy) return false;
   if (def.req > 0 && landCount(state, playerIdx, def.element as LandType) < def.req) return false;
-  if (def.type !== 'evento' && summonCells(state, playerIdx).length === 0) return false;
-  if (def.effect?.kind === 'rimbalzo' && creaturesOf(state, 1 - playerIdx).length === 0) return false;
-  if (def.effect?.kind === 'potenzia' && creaturesOf(state, playerIdx).length === 0) return false;
+  if (def.type !== 'event' && summonCells(state, playerIdx).length === 0) return false;
+  if (def.effect?.kind === 'bounce' && creaturesOf(state, 1 - playerIdx).length === 0) return false;
+  if (def.effect?.kind === 'empower' && creaturesOf(state, playerIdx).length === 0) return false;
   return true;
 }
 
@@ -374,8 +370,8 @@ export function moveTargets(state: GameState, col: number, row: number): Cell[] 
   const cell = cellAt(state, col, row);
   const creature = cell.occupant;
   if (!creature || creature.owner !== state.turn || creature.movesLeft <= 0) return [];
-  if (CARD_BY_ID[creature.defId].type === 'struttura') return [];
-  const flying = creature.keywords.includes('volo');
+  if (CARD_BY_ID[creature.defId].type === 'structure') return [];
+  const flying = creature.keywords.includes('flying');
   return neighbors(col, row)
     .map((n) => cellAt(state, n.col, n.row))
     .filter((c) => c.occupant === null && !c.well && c.god === null && (c.land !== null || flying));
@@ -386,13 +382,13 @@ export function attackTargets(state: GameState, col: number, row: number): Cell[
   const creature = cell.occupant;
   if (!creature || creature.owner !== state.turn || creature.attacksLeft <= 0) return [];
   if (effectiveAtk(state, creature) <= 0) return [];
-  const range = creature.keywords.includes('distanza') ? 3 : 1;
-  // Provocazione: se adiacente a una creatura nemica con provocazione, può attaccare solo lei.
+  const range = creature.keywords.includes('ranged') ? 3 : 1;
+  // Taunt: if adjacent to an enemy creature with taunt, it can only attack that one.
   const adjacentTaunts = neighbors(col, row)
     .map((n) => cellAt(state, n.col, n.row))
     .filter(
       (c) =>
-        c.occupant !== null && c.occupant.owner !== creature.owner && c.occupant.keywords.includes('provocazione'),
+        c.occupant !== null && c.occupant.owner !== creature.owner && c.occupant.keywords.includes('taunt'),
     );
   if (adjacentTaunts.length > 0) return adjacentTaunts;
   return state.cells.filter((c) => {
@@ -402,7 +398,7 @@ export function attackTargets(state: GameState, col: number, row: number): Cell[
   });
 }
 
-/** True se il pozzo in (col,row) è carico di elisir. */
+/** True if the well at (col,row) is charged with elixir. */
 export function wellCharged(state: GameState, col: number, row: number): boolean {
   return state.wells.find((w) => w.col === col && w.row === row)?.charged ?? false;
 }
@@ -410,20 +406,20 @@ export function wellCharged(state: GameState, col: number, row: number): boolean
 function wellAdjacentCreature(state: GameState, well: WellState, owner: number): boolean {
   return neighbors(well.col, well.row).some((n) => {
     const occ = cellAt(state, n.col, n.row).occupant;
-    return occ !== null && occ.hp > 0 && occ.owner === owner && CARD_BY_ID[occ.defId].type === 'creatura';
+    return occ !== null && occ.hp > 0 && occ.owner === owner && CARD_BY_ID[occ.defId].type === 'creature';
   });
 }
 
 /**
- * Energia che il giocatore raccoglierebbe dai pozzi terminando il turno
- * ora: +1 per ogni pozzo CARICO con almeno una sua creatura adiacente
- * (massimo 1 per pozzo, anche con più creature adiacenti).
+ * Energy the player would harvest from the wells by ending the turn now:
+ * +1 for each CHARGED well with at least one of its own creatures adjacent
+ * (max 1 per well, even with several adjacent creatures).
  */
 export function harvestAmount(state: GameState, owner: number): number {
   return state.wells.filter((w) => w.charged && wellAdjacentCreature(state, w, owner)).length;
 }
 
-// ---------- danni e morte ----------
+// ---------- damage and death ----------
 
 function damageGod(state: GameState, playerIdx: number, amount: number): void {
   if (amount <= 0) return;
@@ -444,15 +440,15 @@ function damageCreature(state: GameState, creature: Creature, amount: number): v
 const resolvingDeaths = new WeakSet<GameState>();
 
 /**
- * Risolve le morti in coda, in modo deterministico e iterativo:
- * 1. raccoglie tutte le unità a hp <= 0 in ordine di plancia (riga per
- *    riga, da sinistra a destra) e le rimuove insieme;
- * 2. riallinea le aure vita (le sorgenti morte non potenziano più);
- * 3. attiva gli Ultimi Respiri nell'ordine di plancia raccolto;
- * 4. ripete: gli effetti possono uccidere altre unità (danni ad area,
- *    evocazione della Fenice Giovane...), che muoiono nel giro successivo.
- * Le chiamate rientranti (effetti che evocano/danneggiano durante la
- * risoluzione) non fanno nulla: ci pensa il giro esterno.
+ * Resolves queued deaths, deterministically and iteratively:
+ * 1. collects all units with hp <= 0 in board order (row by row,
+ *    left to right) and removes them together;
+ * 2. realigns the aura life bonuses (dead sources no longer buff);
+ * 3. triggers the Last Breaths in the collected board order;
+ * 4. repeats: effects can kill other units (area damage, the Phoenix
+ *    summon...), which die in the next round.
+ * Re-entrant calls (effects that summon or damage during resolution) do
+ * nothing: the outer round takes care of them.
  */
 function cleanup(state: GameState): void {
   if (resolvingDeaths.has(state)) return;
@@ -479,7 +475,7 @@ function cleanup(state: GameState): void {
   checkWinner(state);
 }
 
-/** Ultimo Respiro di una creatura appena rimossa dal campo. */
+/** Last Breath of a creature just removed from the board. */
 function applyDeathEffect(state: GameState, creature: Creature, col: number, row: number): void {
   const def = CARD_BY_ID[creature.defId];
   const eff = def.onDeath;
@@ -487,19 +483,19 @@ function applyDeathEffect(state: GameState, creature: Creature, col: number, row
   const owner = creature.owner;
   log(state, 'log.lastBreath', { card: def.id });
   switch (eff.kind) {
-    case 'pesca':
+    case 'draw':
       for (let i = 0; i < eff.amount; i++) drawCard(state, owner);
       break;
-    case 'faeria':
-      state.players[owner].faeria += eff.amount;
+    case 'energy':
+      state.players[owner].energy += eff.amount;
       break;
-    case 'cura-dio':
+    case 'heal-god':
       state.players[owner].hp = Math.min(GOD_HP, state.players[owner].hp + eff.amount);
       break;
-    case 'danno-area-nemici':
+    case 'damage-area-enemies':
       for (const occ of occupantsOf(state, 1 - owner)) damageCreature(state, occ, eff.amount);
       break;
-    case 'potenzia-altre':
+    case 'empower-others':
       for (const occ of creaturesOf(state, owner)) {
         if (occ.hp <= 0) continue;
         occ.atk += eff.atk;
@@ -507,9 +503,9 @@ function applyDeathEffect(state: GameState, creature: Creature, col: number, row
         occ.hp += eff.hp;
       }
       break;
-    case 'evoca-rinascita': {
-      // Casella della morte se è una terra propria libera, altrimenti la
-      // prima terra propria libera adiacente (ordine neighbors), altrimenti nulla.
+    case 'summon-rebirth': {
+      // The death cell if it is a free own land; otherwise the first free own
+      // adjacent land (neighbors order); otherwise nothing.
       const deathCell = cellAt(state, col, row);
       const legal = (cell: Cell): boolean =>
         cell.occupant === null && cell.god === null && !cell.well &&
@@ -524,10 +520,10 @@ function applyDeathEffect(state: GameState, creature: Creature, col: number, row
 }
 
 /**
- * Piazza una creatura/struttura su una cella (evocazione da mano o da
- * effetto), riallinea le aure e attiva l'effetto all'evocazione.
- * announce: 'summon' logga come evocazione del giocatore, 'token' come
- * evocazione da effetto. Non chiama cleanup: lo fa il chiamante.
+ * Places a creature or structure on a cell (summon from hand or from an
+ * effect), realigns auras and triggers the summon effect.
+ * announce: 'summon' logs as a player summon, 'token' as an effect summon.
+ * Does not call cleanup: the caller does.
  */
 function summonCreature(
   state: GameState,
@@ -537,7 +533,7 @@ function summonCreature(
   announce: 'summon' | 'token',
 ): Creature {
   const def = CARD_BY_ID[defId];
-  const haste = def.keywords.includes('scatto');
+  const haste = def.keywords.includes('haste');
   const creature: Creature = {
     uid: state.nextUid++,
     defId: def.id,
@@ -546,9 +542,9 @@ function summonCreature(
     hp: def.hp,
     maxHp: def.hp,
     keywords: [...def.keywords],
-    movesLeft: def.type === 'struttura' ? 0 : haste ? (def.keywords.includes('carica') ? 2 : 1) : 0,
-    attacksLeft: def.type === 'struttura' ? 0 : haste ? 1 : 0,
-    shieldUp: def.keywords.includes('scudo'),
+    movesLeft: def.type === 'structure' ? 0 : haste ? (def.keywords.includes('charge') ? 2 : 1) : 0,
+    attacksLeft: def.type === 'structure' ? 0 : haste ? 1 : 0,
+    shieldUp: def.keywords.includes('shield'),
     auraHpApplied: 0,
   };
   cell.occupant = creature;
@@ -575,20 +571,20 @@ function ensurePlaying(state: GameState): void {
   if (state.winner !== null) throw new LocalizedError('err.gameOver');
 }
 
-// ---------- azioni ----------
+// ---------- actions ----------
 
 export function chooseLandAction(state: GameState, action: LandAction): void {
   ensurePlaying(state);
   if (state.landActionUsed) throw new LocalizedError('err.landActionUsed');
   const player = state.players[state.turn];
   state.landActionUsed = true;
-  if (action === 'pesca') {
+  if (action === 'draw') {
     drawCard(state, state.turn);
     log(state, 'log.landActionDraw', { player: player.name });
-  } else if (action === 'faeria') {
-    player.faeria += 1;
+  } else if (action === 'energy') {
+    player.energy += 1;
     log(state, 'log.landActionEnergy', { player: player.name });
-  } else if (action === 'due-neutre') {
+  } else if (action === 'two-neutral') {
     state.pendingLand = { type: 'neutra', remaining: 2, placed: 0 };
   } else {
     state.pendingLand = { type: player.element, remaining: 1, placed: 0 };
@@ -611,7 +607,7 @@ export function placeLand(state: GameState, col: number, row: number): void {
   if (state.pendingLand.remaining <= 0) state.pendingLand = null;
 }
 
-/** Annulla il piazzamento in corso; se nessuna terra è stata piazzata, l'azione torna disponibile. */
+/** Cancels the pending placement; if no land was placed, the action becomes available again. */
 export function cancelPendingLand(state: GameState): void {
   if (!state.pendingLand) return;
   if (state.pendingLand.placed === 0) state.landActionUsed = false;
@@ -624,66 +620,66 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
   const idx = player.hand.findIndex((h) => h.uid === handUid);
   if (idx < 0) throw new LocalizedError('err.cardNotInHand');
   const def = CARD_BY_ID[player.hand[idx].defId];
-  if (def.cost > player.faeria) throw new LocalizedError('err.notEnoughEnergy', { cost: def.cost, have: player.faeria });
+  if (def.cost > player.energy) throw new LocalizedError('err.notEnoughEnergy', { cost: def.cost, have: player.energy });
   if (def.req > 0 && landCount(state, state.turn, def.element as LandType) < def.req) {
     throw new LocalizedError('err.needLands', { req: def.req, element: def.element });
   }
 
-  if (def.type !== 'evento') {
+  if (def.type !== 'event') {
     if (!target) throw new LocalizedError('err.chooseSummonLand');
     const cell = cellAt(state, target.col, target.row);
     if (cell.land === null || cell.landOwner !== state.turn || cell.occupant !== null) {
       throw new LocalizedError('err.summonOwnLandOnly');
     }
-    player.faeria -= def.cost;
+    player.energy -= def.cost;
     player.hand.splice(idx, 1);
     summonCreature(state, def.id, state.turn, cell, 'summon');
     cleanup(state);
     return;
   }
 
-  // Eventi
+  // Events
   const effect = def.effect;
   if (!effect) throw new LocalizedError('err.eventNoEffect');
   const needsTarget =
-    effect.kind === 'danno' || effect.kind === 'cura' || effect.kind === 'potenzia' || effect.kind === 'rimbalzo';
+    effect.kind === 'damage' || effect.kind === 'heal' || effect.kind === 'empower' || effect.kind === 'bounce';
   let targetCell: Cell | null = null;
   if (needsTarget) {
     if (!target) throw new LocalizedError('err.chooseTarget');
     targetCell = cellAt(state, target.col, target.row);
-    if (effect.kind === 'potenzia') {
+    if (effect.kind === 'empower') {
       if (
         !targetCell.occupant ||
         targetCell.occupant.owner !== state.turn ||
-        CARD_BY_ID[targetCell.occupant.defId].type !== 'creatura'
+        CARD_BY_ID[targetCell.occupant.defId].type !== 'creature'
       ) {
         throw new LocalizedError('err.buffOwnOnly');
       }
-    } else if (effect.kind === 'rimbalzo') {
+    } else if (effect.kind === 'bounce') {
       if (
         !targetCell.occupant ||
         targetCell.occupant.owner === state.turn ||
-        CARD_BY_ID[targetCell.occupant.defId].type !== 'creatura'
+        CARD_BY_ID[targetCell.occupant.defId].type !== 'creature'
       ) {
         throw new LocalizedError('err.enemyCreatureOnly');
       }
     } else if (targetCell.occupant === null && targetCell.god === null) {
       throw new LocalizedError('err.invalidTarget');
     }
-    if (effect.kind === 'danno' && effect.onlyCreature && targetCell.god !== null) {
+    if (effect.kind === 'damage' && effect.onlyCreature && targetCell.god !== null) {
       throw new LocalizedError('err.creatureOnlyTarget');
     }
   }
-  player.faeria -= def.cost;
+  player.energy -= def.cost;
   player.hand.splice(idx, 1);
   log(state, 'log.playEvent', { player: player.name, card: def.id });
   switch (effect.kind) {
-    case 'danno':
+    case 'damage':
       if (targetCell!.god !== null) damageGod(state, targetCell!.god, effect.amount);
       else damageCreature(state, targetCell!.occupant!, effect.amount);
       if (effect.draw) for (let i = 0; i < effect.draw; i++) drawCard(state, state.turn);
       break;
-    case 'cura':
+    case 'heal':
       if (targetCell!.god !== null) {
         const p = state.players[targetCell!.god];
         p.hp = Math.min(GOD_HP, p.hp + effect.amount);
@@ -692,23 +688,23 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
         occ.hp = Math.min(occ.maxHp, occ.hp + effect.amount);
       }
       break;
-    case 'potenzia': {
+    case 'empower': {
       const occ = targetCell!.occupant!;
       occ.atk += effect.atk;
       occ.maxHp += effect.hp;
       occ.hp += effect.hp;
       if (effect.shield && !occ.shieldUp) {
         occ.shieldUp = true;
-        if (!occ.keywords.includes('scudo')) occ.keywords.push('scudo');
+        if (!occ.keywords.includes('shield')) occ.keywords.push('shield');
         log(state, 'log.shieldGranted', { card: occ.defId });
       }
       if (effect.draw) for (let i = 0; i < effect.draw; i++) drawCard(state, state.turn);
       break;
     }
-    case 'rimbalzo': {
-      // La creatura torna in mano al proprietario come carta nuova: perde
-      // potenziamenti, danni, scudo concesso e aure applicate. Se la mano
-      // del proprietario è piena resta in campo (l'evento è comunque speso).
+    case 'bounce': {
+      // The creature returns to its owner's hand as a new card: it loses its
+      // buffs, damage, granted shield and applied auras. If the owner's hand is
+      // full it stays on the board (the event is spent anyway).
       const occ = targetCell!.occupant!;
       const owner = state.players[occ.owner];
       if (owner.hand.length >= HAND_LIMIT) {
@@ -721,19 +717,19 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
       }
       break;
     }
-    case 'pesca':
+    case 'draw':
       for (let i = 0; i < effect.amount; i++) drawCard(state, state.turn);
       break;
-    case 'faeria':
-      player.faeria += effect.amount;
+    case 'energy':
+      player.energy += effect.amount;
       break;
-    case 'area-nemici':
+    case 'area-enemies':
       for (const occ of occupantsOf(state, 1 - state.turn)) damageCreature(state, occ, effect.amount);
       break;
-    case 'area-tutti':
+    case 'area-all':
       for (const occ of [...occupantsOf(state, 0), ...occupantsOf(state, 1)]) damageCreature(state, occ, effect.amount);
       break;
-    case 'cura-e-pesca':
+    case 'heal-and-draw':
       player.hp = Math.min(GOD_HP, player.hp + effect.amount);
       drawCard(state, state.turn);
       break;
@@ -747,23 +743,23 @@ function applySummonEffect(state: GameState, def: CardDef, summoned: Creature, c
   const owner = summoned.owner;
   const player = state.players[owner];
   switch (eff.kind) {
-    case 'pesca':
+    case 'draw':
       for (let i = 0; i < eff.amount; i++) drawCard(state, owner);
       break;
-    case 'faeria':
-      player.faeria += eff.amount;
+    case 'energy':
+      player.energy += eff.amount;
       break;
-    case 'cura-dio':
+    case 'heal-god':
       player.hp = Math.min(GOD_HP, player.hp + eff.amount);
       break;
-    case 'danno-dio':
+    case 'damage-god':
       damageGod(state, 1 - owner, eff.amount);
       break;
-    case 'danno-area-nemici':
+    case 'damage-area-enemies':
       for (const occ of occupantsOf(state, 1 - owner)) damageCreature(state, occ, eff.amount);
       break;
-    case 'danno-creatura-piu-forte': {
-      // Più attacco effettivo; pareggio: prima in ordine di plancia.
+    case 'damage-strongest-creature': {
+      // Highest effective attack; tie: first in board order.
       let best: Creature | null = null;
       for (const occ of creaturesOf(state, 1 - owner)) {
         if (occ.hp <= 0) continue;
@@ -775,7 +771,7 @@ function applySummonEffect(state: GameState, def: CardDef, summoned: Creature, c
       }
       break;
     }
-    case 'potenzia-altre':
+    case 'empower-others':
       for (const occ of creaturesOf(state, owner)) {
         if (occ.uid === summoned.uid || occ.hp <= 0) continue;
         occ.atk += eff.atk;
@@ -783,8 +779,8 @@ function applySummonEffect(state: GameState, def: CardDef, summoned: Creature, c
         occ.hp += eff.hp;
       }
       break;
-    case 'evoca-adiacenti': {
-      // Terre proprie libere adiacenti, in ordine neighbors(), finché ce ne sono.
+    case 'summon-adjacent': {
+      // Free own adjacent lands, in neighbors() order, while there are any.
       let placed = 0;
       for (const n of neighbors(cell.col, cell.row)) {
         if (placed >= eff.amount) break;
@@ -844,10 +840,10 @@ export function attack(state: GameState, from: { col: number; row: number }, tar
 export function endTurn(state: GameState): void {
   ensurePlaying(state);
   state.pendingLand = null;
-  // Raccolta elisir: +1 energia per pozzo carico con una creatura propria
-  // adiacente (massimo 1 per pozzo); il pozzo raccolto si scarica e si
-  // ricaricherà a inizio del turno successivo. Senza creature adiacenti la
-  // carica resta. Un log per pozzo (col/row) per animazioni della scena.
+  // Elixir harvest: +1 energy per charged well with an own adjacent creature
+  // (max 1 per well); the harvested well discharges and recharges at the start
+  // of the next turn. Without adjacent creatures the charge stays. One log per
+  // well (col/row) for scene animations.
   let harvested = 0;
   for (const well of state.wells) {
     if (!well.charged || !wellAdjacentCreature(state, well, state.turn)) continue;
@@ -860,7 +856,7 @@ export function endTurn(state: GameState): void {
     });
   }
   if (harvested > 0) {
-    state.players[state.turn].faeria += harvested;
+    state.players[state.turn].energy += harvested;
     log(state, 'log.harvest', { player: state.players[state.turn].name, amount: harvested });
   }
   state.turn = 1 - state.turn;
