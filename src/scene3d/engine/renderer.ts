@@ -38,9 +38,22 @@ export function createViewport(ctx: SceneContext) {
     const w = Math.max(1, container.clientWidth || 800);
     const h = Math.max(1, container.clientHeight || 600);
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    // Frame the board in the free band between the HUD insets: the camera is
+    // set up for that band, then its frustum is extended over the whole canvas.
+    const top = clamp(ctx.insetTop, 0, h * 0.45);
+    const bottom = clamp(ctx.insetBottom, 0, h * 0.45);
+    const band = Math.max(1, h - top - bottom);
+    camera.aspect = w / band;
+    if (top > 0 || bottom > 0) camera.setViewOffset(w, band, 0, -top, w, h);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
-    ctx.distTarget = clamp(Math.max(20.5, 22.4 / camera.aspect), 20.5, 40);
+    ctx.distTarget = clamp(Math.max(19.5, 22.4 / camera.aspect), 19.5, 44);
+  }
+  function setInsets(top: number, bottom: number): void {
+    if (Math.abs(top - ctx.insetTop) < 1 && Math.abs(bottom - ctx.insetBottom) < 1) return;
+    ctx.insetTop = top;
+    ctx.insetBottom = bottom;
+    resize();
   }
   const resizeObserver =
     typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => resize()) : null;
@@ -73,10 +86,11 @@ export function createViewport(ctx: SceneContext) {
       }
       rec.mesh.count = Math.max(0, Math.round(rec.max * rec.ratios[q]));
     }
+    ctx.setAtmosphereQuality(q);
     pollenGeo.setDrawRange(0, q === 'bassa' ? 0 : q === 'media' ? 36 : pollenCount);
     waterUniforms.uDetail.value = q === 'bassa' ? 0 : q === 'media' ? 0.6 : 1;
     resize();
   }
 
-  return { resize, setQuality, resizeObserver };
+  return { resize, setInsets, setQuality, resizeObserver };
 }

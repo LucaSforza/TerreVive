@@ -19,6 +19,12 @@ export interface BoardScene {
   /** Cell under a screen point (exact raycasting), or null. */
   pickCell(clientX: number, clientY: number): { col: number; row: number } | null;
   resize(): void;
+  /**
+   * Screen area covered by the HUD (CSS px from the top and bottom edges).
+   * The canvas stays full-screen; the board is framed in the free band
+   * between the insets (camera view offset).
+   */
+  setInsets(top: number, bottom: number): void;
   dispose(): void;
 }
 

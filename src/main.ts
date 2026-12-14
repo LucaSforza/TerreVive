@@ -1457,43 +1457,90 @@ function gameHtml(): string {
   const harvest = harvestAmount(state, state.turn);
   ensureScene();
   const lastLog = state.log[state.log.length - 1];
+  const opponentLabel = setup.mode === 'ai' ? 'AI' : setup.mode === 'online' ? '🌐' : t('game.opponent');
+  const meLabel = setup.mode === '2p' ? t('game.yourTurnLabel') : t('game.you');
+  const onlineStatus =
+    setup.mode === 'online' && state.winner === null
+      ? `<p class="status online-status">${esc(
+          online.ended
+            ? formatMessage(online.ended)
+            : !online.connected
+              ? t('online.guestLeft')
+              : state.turn === online.myIndex
+                ? t('online.yourTurn')
+                : t('online.opponentTurn', { player: state.players[state.turn].name }),
+        )}</p>`
+      : '';
+  const statusHtml = `${aiThinking ? `<p class="status">${esc(t('game.aiThinking'))}</p>` : ''}${onlineStatus}${
+    toast ? `<p class="status toast" role="alert">${esc(formatMessage(toast))}</p>` : ''
+  }`;
+  const endTurnBtn = `<button type="button" class="primary end-turn" data-action="end-turn" ${isHumanTurn() ? '' : 'disabled'}>
+        ${esc(t('game.endTurn'))}${harvest ? ` <span class="end-harvest">+${harvest}💎</span>` : ''}
+      </button>`;
+  const logHtml = showLog
+    ? `<ol class="log">${state.log.slice(-30).map((entry) => `<li>${esc(formatMessage(entry))}</li>`).join('')}</ol>`
+    : '';
+
+  if (boardScene) {
+    // Full-screen match: the 3D canvas covers the viewport, the HUD floats on top.
+    return `<main class="game-full">
+    <div id="board-slot"></div>
+    <div class="hud">
+      <div class="hud-top">
+        <button type="button" class="hud-btn back" data-action="quit-game" aria-label="${esc(t('game.quit'))}">←</button>
+        <div class="hud-opp">
+          ${playerBar(opponent, opponentLabel)}
+          ${opponentHandHtml(opponent)}
+        </div>
+        <div class="hud-menu">
+          <button type="button" class="hud-btn" data-action="rules" aria-label="${esc(t('common.rules'))}" title="${esc(t('common.rules'))}">📖</button>
+          <button type="button" class="hud-btn ${showLog ? 'on' : ''}" data-action="toggle-log" aria-label="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}" title="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}">📜</button>
+        </div>
+      </div>
+      <div class="hud-status">${statusHtml}</div>
+      ${logHtml ? `<div class="hud-log">${logHtml}</div>` : ''}
+      <div class="hud-bottom">
+        ${detailHtml()}
+        ${landActionsHtml()}
+        <div class="hud-dock">
+          <div class="hud-me">${playerBar(viewPlayer, meLabel)}</div>
+          ${handHtml(viewPlayer)}
+          <div class="hud-end">${endTurnBtn}</div>
+        </div>
+        ${showLog ? '' : `<p class="last-log">${esc(lastLog ? formatMessage(lastLog) : '')}</p>`}
+      </div>
+    </div>
+  </main>
+  ${gameOverlaysHtml()}`;
+  }
+
+  // 2D fallback (no WebGL): the classic column layout.
   return `<main class="shell game-shell">
     <div class="game-top">
       <button type="button" class="back" data-action="quit-game" aria-label="${esc(t('game.quit'))}">←</button>
-      ${playerBar(opponent, setup.mode === 'ai' ? 'AI' : setup.mode === 'online' ? '🌐' : t('game.opponent'))}
+      ${playerBar(opponent, opponentLabel)}
     </div>
     ${opponentHandHtml(opponent)}
-    ${
-      boardScene
-        ? '<div id="board-slot"></div>'
-        : `<p class="status toast">${esc(t('game.boardFallback'))}</p>
-           <div class="board" role="grid" aria-label="${esc(t('game.boardAria'))}">${state.cells.map((cell) => cellHtml2d(cell, viewPlayer, targets)).join('')}</div>`
-    }
-    ${playerBar(viewPlayer, setup.mode === '2p' ? t('game.yourTurnLabel') : t('game.you'))}
-    ${aiThinking ? `<p class="status">${esc(t('game.aiThinking'))}</p>` : ''}
-    ${setup.mode === 'online' && state.winner === null ? `<p class="status online-status">${esc(
-      online.ended
-        ? formatMessage(online.ended)
-        : !online.connected
-          ? t('online.guestLeft')
-          : state.turn === online.myIndex
-            ? t('online.yourTurn')
-            : t('online.opponentTurn', { player: state.players[state.turn].name }),
-    )}</p>` : ''}
-    ${toast ? `<p class="status toast" role="alert">${esc(formatMessage(toast))}</p>` : ''}
+    <p class="status toast">${esc(t('game.boardFallback'))}</p>
+    <div class="board" role="grid" aria-label="${esc(t('game.boardAria'))}">${state.cells.map((cell) => cellHtml2d(cell, viewPlayer, targets)).join('')}</div>
+    ${playerBar(viewPlayer, meLabel)}
+    ${statusHtml}
     ${detailHtml()}
     ${landActionsHtml()}
     ${handHtml(viewPlayer)}
     <div class="game-actions">
       <button type="button" class="ghost" data-action="rules">📖 ${esc(t('common.rules'))}</button>
       <button type="button" class="ghost" data-action="toggle-log">${esc(showLog ? t('game.hideLog') : t('game.showLog'))}</button>
-      <button type="button" class="primary end-turn" data-action="end-turn" ${isHumanTurn() ? '' : 'disabled'}>
-        ${esc(t('game.endTurn'))}${harvest ? ` (+${harvest}💎)` : ''}
-      </button>
+      ${endTurnBtn}
     </div>
-    ${showLog ? `<ol class="log">${state.log.slice(-30).map((entry) => `<li>${esc(formatMessage(entry))}</li>`).join('')}</ol>` : `<p class="last-log">${esc(lastLog ? formatMessage(lastLog) : '')}</p>`}
+    ${showLog ? logHtml : `<p class="last-log">${esc(lastLog ? formatMessage(lastLog) : '')}</p>`}
   </main>
-  ${tutorialHtml()}
+  ${gameOverlaysHtml()}`;
+}
+
+function gameOverlaysHtml(): string {
+  const state = game!;
+  return `  ${tutorialHtml()}
   ${passOverlay ? `<div class="overlay solid"><div class="sheet center">
       <p class="pass-emoji">📱</p><h2>${esc(t('game.passTitle', { player: state.players[state.turn].name }))}</h2>
       <p>${esc(t('game.passBody'))}</p>
@@ -1536,6 +1583,22 @@ function updateSceneHighlights(hoverCell?: { col: number; row: number } | null):
   });
 }
 
+/**
+ * Tells the scene which screen bands the HUD covers, so the board is framed
+ * in the free area: below the top bar, above the hand dock (the cards may
+ * overlap the board's near edge a little, as in a real card table).
+ */
+function updateSceneInsets(): void {
+  if (!boardScene) return;
+  const top = app.querySelector('.hud-top')?.getBoundingClientRect();
+  const dock = app.querySelector('.hud-dock')?.getBoundingClientRect();
+  const h = window.innerHeight;
+  boardScene.setInsets(top ? top.bottom + 4 : 0, dock ? Math.max(0, h - dock.top - dock.height * 0.4) : 0);
+}
+window.addEventListener('resize', () => {
+  if (screen === 'game') updateSceneInsets();
+});
+
 function render(): void {
   document.documentElement.classList.toggle('no-motion', !settings.animations);
   const screens: Record<Screen, () => string> = {
@@ -1555,9 +1618,11 @@ function render(): void {
     if (slot) {
       slot.replaceWith(boardHost);
       boardScene.resize();
+      updateSceneInsets();
       updateSceneHighlights(drag?.active ? drag.hoverCell : null);
     }
   }
+  document.documentElement.classList.toggle('in-match', screen === 'game' && !!boardScene);
   const logEl = app.querySelector('.log');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
 }

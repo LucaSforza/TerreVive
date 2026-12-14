@@ -309,6 +309,7 @@ export function createLoop(ctx: SceneContext) {
       ft.sprite.scale.set(1.4 * ft.baseScale * pop, 0.7 * ft.baseScale * pop, 1);
     }
 
+    ctx.updateAtmosphere(dt, envTime);
     renderer.render(scene, camera);
   }
 

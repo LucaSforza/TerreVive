@@ -42,6 +42,9 @@ export interface SceneContext {
   distTarget: number;
   distCurrent: number;
   stadiumYawCurrent: number;
+  /** HUD-covered screen bands (CSS px), see BoardScene.setInsets. */
+  insetTop: number;
+  insetBottom: number;
   // shared materials and geometries
   gradientMap: THREE.DataTexture;
   matCache: Map<string, THREE.MeshToonMaterial>;
@@ -103,7 +106,11 @@ export interface SceneContext {
   // environment
   sun: THREE.DirectionalLight;
   haloTexture: THREE.CanvasTexture;
-  skyUniforms: Record<string, Uniform<THREE.Color | THREE.Vector3>>;
+  skyUniforms: Record<string, Uniform<unknown>>;
+  hemi: THREE.HemisphereLight;
+  updateAtmosphere: (dt: number, time: number) => void;
+  setAtmosphereQuality: (q: Quality) => void;
+  disposeAtmosphere: () => void;
   waterUniforms: {
     uTime: Uniform<number>;
     uDetail: Uniform<number>;
@@ -161,6 +168,7 @@ export interface SceneContext {
   onContextMenu: (e: Event) => void;
   // viewport
   resize: () => void;
+  setInsets: (top: number, bottom: number) => void;
   setQuality: (q: Quality) => void;
   resizeObserver: ResizeObserver | null;
   // loop

@@ -16,7 +16,7 @@ import { cellPos } from './shared/math';
 import { createMaterials } from './shared/materials';
 import { createTextures } from './shared/textures';
 import { createGrass } from './shared/grass';
-import { buildSky } from './environment/sky';
+import { buildAtmosphere } from './environment/atmosphere';
 import { buildWater } from './environment/water';
 import { buildDecor } from './environment/decor';
 import { buildPollen } from './environment/pollen';
@@ -39,9 +39,8 @@ export function createBoardScene(
   const canvas = renderer.domElement;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xd9edf0, 34, 84);
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
   const camTarget = new THREE.Vector3(0, 0.3, 0);
 
   const ctx = {
@@ -69,6 +68,8 @@ export function createBoardScene(
     distTarget: 20,
     distCurrent: 20,
     stadiumYawCurrent: 0,
+    insetTop: 0,
+    insetBottom: 0,
   } as SceneContext;
 
   Object.assign(ctx, createMaterials(ctx));
@@ -126,7 +127,7 @@ export function createBoardScene(
   }
   Object.assign(ctx, { boardGroup, emptyLayer, landLayer, creatureLayer, highlightLayer, fxLayer, hitMeshes });
 
-  Object.assign(ctx, buildSky(ctx));
+  Object.assign(ctx, buildAtmosphere(ctx));
   Object.assign(ctx, buildWater(ctx));
   Object.assign(ctx, buildDecor(ctx));
   Object.assign(ctx, buildPollen(ctx));
@@ -171,9 +172,13 @@ export function createBoardScene(
     scene.traverse((obj) => {
       if (obj instanceof THREE.InstancedMesh) obj.dispose();
     });
+    ctx.disposeAtmosphere();
     ctx.renderer.dispose();
     canvas.remove();
   }
+
+  // Dev-only handle for visual QA (camera angles, timings). Stripped in builds.
+  if (import.meta.env.DEV) (window as unknown as { __tvScene?: SceneContext }).__tvScene = ctx;
 
   ctx.setQuality(quality);
   ctx.resize();
@@ -185,6 +190,7 @@ export function createBoardScene(
     setQuality: ctx.setQuality,
     pickCell: ctx.pickCell,
     resize: ctx.resize,
+    setInsets: ctx.setInsets,
     dispose,
   };
 }
