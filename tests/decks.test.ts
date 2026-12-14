@@ -44,22 +44,22 @@ const customDeck = (overrides: Partial<SavedDeck> = {}): SavedDeck => ({
 
 beforeEach(() => {
   __resetStorageForTests();
-  setLang('it'); // le asserzioni sui messaggi qui sotto sono in italiano
+  setLang('it'); // the message assertions below are in Italian
 });
 
-/** Errori di validazione resi nella lingua corrente. */
+/** Validation errors rendered in the current language. */
 const errorText = (errors: ReturnType<typeof validateDeck>['errors']): string =>
   errors.map(formatMessage).join(' ');
 
 describe('validateDeck', () => {
-  it('accetta i 4 mazzi pre-costruiti', () => {
+  it('accepts the 4 prebuilt decks', () => {
     for (const deck of presetDecks()) {
       expect(deck.cards).toHaveLength(DECK_SIZE);
       expect(validateDeck(deck)).toEqual({ ok: true, errors: [] });
     }
   });
 
-  it('rifiuta una dimensione diversa da 28', () => {
+  it('rejects a size other than 28', () => {
     const tooFew = validateDeck({ element: 'fuoco', cards: preset('fuoco').cards.slice(0, 27) });
     expect(tooFew.ok).toBe(false);
     expect(errorText(tooFew.errors)).toMatch(/27 carte.*28/);
@@ -72,9 +72,9 @@ describe('validateDeck', () => {
     expect(errorText(tooMany.errors)).toMatch(/29 carte.*28/);
   });
 
-  it(`rifiuta più di ${MAX_COPIES} copie della stessa carta`, () => {
+  it(`rejects more than ${MAX_COPIES} copies of the same card`, () => {
     const cards = [...preset('fuoco').cards];
-    // Porta n-recluta a 4 copie sostituendo altre carte neutre/elementali.
+    // Brings n-recluta to 4 copies by replacing other neutral/elemental cards.
     let replaced = 0;
     for (let i = 0; i < cards.length && replaced < 2; i++) {
       if (cards[i] !== 'n-recluta') {
@@ -88,33 +88,33 @@ describe('validateDeck', () => {
     expect(errorText(result.errors)).toMatch(/Troppe copie di Recluta Errante/);
   });
 
-  it("rifiuta carte di un altro elemento", () => {
+  it("rejects cards of another element", () => {
     const cards = [...preset('fuoco').cards];
-    cards[0] = 'a-ondina'; // carta Acqua in un mazzo Fuoco
+    cards[0] = 'a-ondina'; // Water card in a Fire deck
     const result = validateDeck({ element: 'fuoco', cards });
     expect(result.ok).toBe(false);
     expect(errorText(result.errors)).toMatch(/Ondina.*Acqua.*Fuoco/);
   });
 
-  it('leggendaria: al massimo 1 copia, 2 copie rifiutate con errore dedicato', () => {
+  it('legendary: at most 1 copy, 2 copies rejected with a dedicated error', () => {
     expect(maxCopiesOf(CARD_BY_ID['n-regina'])).toBe(1);
     expect(maxCopiesOf(CARD_BY_ID['n-recluta'])).toBe(MAX_COPIES);
-    // Il preset Deserto contiene 1 Regina ed è valido.
+    // The Desert preset contains 1 Regina and is valid.
     expect(preset('deserto').cards.filter((id) => id === 'n-regina')).toHaveLength(1);
     expect(validateDeck(preset('deserto')).ok).toBe(true);
     const cards = [...preset('deserto').cards];
-    cards[cards.indexOf('n-colosso')] = 'n-regina'; // seconda copia
+    cards[cards.indexOf('n-colosso')] = 'n-regina'; // second copy
     const result = validateDeck({ element: 'deserto', cards });
     expect(result.ok).toBe(false);
     expect(result.errors.map((e) => e.key)).toContain('deckErr.legendaryCopies');
     expect(errorText(result.errors)).toMatch(/Regina delle Isole è leggendaria.*massimo è 1/);
-    // Anche una leggendaria elementale: 2 Kraken in un mazzo Acqua.
+    // An elemental legendary too: 2 Krakens in a Water deck.
     const water = [...preset('acqua').cards];
     water[water.indexOf('a-leviatano')] = 'a-kraken';
     expect(validateDeck({ element: 'acqua', cards: water }).ok).toBe(false);
   });
 
-  it('rifiuta carte inesistenti', () => {
+  it('rejects nonexistent cards', () => {
     const cards = [...preset('acqua').cards];
     cards[0] = 'carta-che-non-esiste';
     const result = validateDeck({ element: 'acqua', cards });
@@ -123,8 +123,8 @@ describe('validateDeck', () => {
   });
 });
 
-describe('codice mazzo', () => {
-  it('export/import roundtrip, anche con accenti ed emoji nel nome', () => {
+describe('deck code', () => {
+  it('export/import roundtrip, including accents and emoji in the name', () => {
     const deck = customDeck({ name: 'Fiamme àèî 🔥' });
     const code = exportDeckCode(deck);
     expect(code.startsWith('TV1.')).toBe(true);
@@ -137,7 +137,7 @@ describe('codice mazzo', () => {
     expect(validateDeck(imported).ok).toBe(true);
   });
 
-  it('rifiuta codici malformati con errore localizzato', () => {
+  it('rejects malformed codes with a localized error', () => {
     const grab = (code: string): unknown => {
       try {
         importDeckCode(code);
@@ -150,10 +150,10 @@ describe('codice mazzo', () => {
     expect(formatError(grab(''))).toMatch(/Codice mazzo non valido/);
     expect(formatError(grab('XX1.abc'))).toMatch(/deve iniziare con "TV1\."/);
     expect(formatError(grab('TV1.!!!'))).toMatch(/Codice mazzo non valido/);
-    expect(formatError(grab('TV1.aGVsbG8'))).toMatch(/Codice mazzo non valido/); // "hello", non JSON mazzo
+    expect(formatError(grab('TV1.aGVsbG8'))).toMatch(/Codice mazzo non valido/); // "hello", not deck JSON
   });
 
-  it('rifiuta un codice che contiene un mazzo illegale', () => {
+  it('rejects a code that contains an illegal deck', () => {
     const illegal = customDeck({ cards: preset('fuoco').cards.slice(0, 10) });
     let caught: unknown;
     try {
@@ -167,9 +167,9 @@ describe('codice mazzo', () => {
 });
 
 describe('deckStats', () => {
-  it('calcola curva, ripartizioni e costo medio', () => {
+  it('computes curve, breakdowns and average cost', () => {
     const stats = deckStats(['n-recluta', 'f-golem', 'n-colosso', 'f-eruzione']);
-    // costi 1, 5, 6, 4
+    // costs 1, 5, 6, 4
     expect(stats.total).toBe(4);
     expect(stats.curve).toHaveLength(8);
     expect(stats.curve[1]).toBe(1);
@@ -179,10 +179,10 @@ describe('deckStats', () => {
     expect(stats.curve.reduce((a, b) => a + b, 0)).toBe(4);
     expect(stats.avgCost).toBeCloseTo(4);
     expect(stats.byElement).toMatchObject({ neutra: 2, fuoco: 2, acqua: 0 });
-    expect(stats.byType).toEqual({ creatura: 3, evento: 1, struttura: 0 });
+    expect(stats.byType).toEqual({ creature: 3, event: 1, structure: 0 });
   });
 
-  it('la curva di un preset somma a 28', () => {
+  it('a preset curve sums to 28', () => {
     const stats = deckStats(preset('deserto').cards);
     expect(stats.total).toBe(28);
     expect(stats.curve.reduce((a, b) => a + b, 0)).toBe(28);
@@ -190,12 +190,12 @@ describe('deckStats', () => {
   });
 });
 
-describe('collezione: filterCards / sortCards / rarityOf', () => {
-  it('filtra per testo, elemento, tipo, costo e parola chiave', () => {
+describe('collection: filterCards / sortCards / rarityOf', () => {
+  it('filters by text, element, type, cost and keyword', () => {
     expect(filterCards({ query: 'falco' }).map((c) => c.id)).toEqual(['n-falco']);
     expect(filterCards({ query: 'FALCO' })).toHaveLength(1);
 
-    const fireEvents = filterCards({ element: 'fuoco', type: 'evento' });
+    const fireEvents = filterCards({ element: 'fuoco', type: 'event' });
     expect(fireEvents.map((c) => c.id).sort()).toEqual(['f-eruzione', 'f-lama-brace', 'f-scintille']);
 
     const legendaries = filterCards({ legendary: true });
@@ -206,54 +206,54 @@ describe('collezione: filterCards / sortCards / rarityOf', () => {
       'n-regina',
       'v-madre-foresta',
     ]);
-    expect(filterCards({ keyword: 'ultimo-respiro' }).every((c) => c.onDeath)).toBe(true);
+    expect(filterCards({ keyword: 'last-breath' }).every((c) => c.onDeath)).toBe(true);
 
     expect(filterCards({ maxCost: 1 }).every((c) => c.cost <= 1)).toBe(true);
     expect(filterCards({ maxCost: 1 }).length).toBeGreaterThan(0);
 
-    const flying = filterCards({ keyword: 'volo' });
+    const flying = filterCards({ keyword: 'flying' });
     expect(flying.length).toBeGreaterThan(0);
-    expect(flying.every((c) => c.keywords.includes('volo'))).toBe(true);
+    expect(flying.every((c) => c.keywords.includes('flying'))).toBe(true);
 
     expect(filterCards()).toHaveLength(CARDS.length);
     expect(filterCards({ query: 'inesistente-xyz' })).toEqual([]);
   });
 
-  it('ordina senza modificare l’elenco originale', () => {
+  it('sorts without modifying the original list', () => {
     const original = [...CARDS];
-    const byCost = sortCards(CARDS, 'costo');
+    const byCost = sortCards(CARDS, 'cost');
     for (let i = 1; i < byCost.length; i++) {
       expect(byCost[i].cost).toBeGreaterThanOrEqual(byCost[i - 1].cost);
     }
     expect(CARDS).toEqual(original);
 
-    const byAtk = sortCards(CARDS, 'attacco');
+    const byAtk = sortCards(CARDS, 'attack');
     expect(byAtk[0].atk).toBe(Math.max(...CARDS.map((c) => c.atk)));
 
-    const byHp = sortCards(CARDS, 'vita');
+    const byHp = sortCards(CARDS, 'health');
     expect(byHp[0].hp).toBe(Math.max(...CARDS.map((c) => c.hp)));
 
-    const byName = sortCards(CARDS, 'nome');
+    const byName = sortCards(CARDS, 'name');
     expect(byName.map((c) => cardName(c))).toEqual(
       [...CARDS.map((c) => cardName(c))].sort((a, b) => a.localeCompare(b, 'it-IT')),
     );
   });
 
-  it('rarityOf è deterministica e coerente con costo/requisito', () => {
-    expect(rarityOf(CARD_BY_ID['n-recluta'])).toBe('comune');
-    expect(rarityOf(CARD_BY_ID['n-cavaliere'])).toBe('rara');
-    expect(rarityOf(CARD_BY_ID['n-colosso'])).toBe('epica');
-    expect(rarityOf(CARD_BY_ID['f-golem'])).toBe('epica');
-    expect(rarityOf(CARD_BY_ID['n-regina'])).toBe('leggendaria');
+  it('rarityOf is deterministic and consistent with cost/requirement', () => {
+    expect(rarityOf(CARD_BY_ID['n-recluta'])).toBe('common');
+    expect(rarityOf(CARD_BY_ID['n-cavaliere'])).toBe('rare');
+    expect(rarityOf(CARD_BY_ID['n-colosso'])).toBe('epic');
+    expect(rarityOf(CARD_BY_ID['f-golem'])).toBe('epic');
+    expect(rarityOf(CARD_BY_ID['n-regina'])).toBe('legendary');
     for (const card of CARDS) {
-      expect(['comune', 'rara', 'epica', 'leggendaria']).toContain(rarityOf(card));
+      expect(['common', 'rare', 'epic', 'legendary']).toContain(rarityOf(card));
       expect(rarityOf(card)).toBe(rarityOf(card));
     }
   });
 });
 
 describe('presetDecks', () => {
-  it('restituisce i 4 preset con id e nomi attesi', () => {
+  it('returns the 4 presets with the expected ids and names', () => {
     const presets = presetDecks();
     expect(presets.map((d) => d.id)).toEqual([
       'preset-fuoco',
@@ -270,27 +270,27 @@ describe('presetDecks', () => {
   });
 });
 
-describe('storage: mazzi', () => {
-  it('CRUD con fallback in memoria (ambiente Node senza localStorage)', () => {
+describe('storage: decks', () => {
+  it('CRUD with in-memory fallback (Node environment without localStorage)', () => {
     expect(loadDecks()).toEqual([]);
 
     upsertDeck(customDeck());
     expect(loadDecks()).toHaveLength(1);
     expect(loadDecks()[0]).toMatchObject({ id: 'mazzo-test', name: 'Mazzo di prova' });
 
-    // Aggiornamento dello stesso id: niente duplicati.
+    // Updating the same id: no duplicates.
     upsertDeck(customDeck({ name: 'Nome nuovo', updatedAt: 2000 }));
     expect(loadDecks()).toHaveLength(1);
     expect(loadDecks()[0].name).toBe('Nome nuovo');
 
     upsertDeck(customDeck({ id: 'altro-mazzo', updatedAt: 3000 }));
-    expect(loadDecks().map((d) => d.id)).toEqual(['altro-mazzo', 'mazzo-test']); // più recente prima
+    expect(loadDecks().map((d) => d.id)).toEqual(['altro-mazzo', 'mazzo-test']); // most recent first
 
     deleteDeck('mazzo-test');
     expect(loadDecks().map((d) => d.id)).toEqual(['altro-mazzo']);
   });
 
-  it('i preset non vengono mai salvati', () => {
+  it('presets are never saved', () => {
     upsertDeck(preset('fuoco'));
     expect(loadDecks()).toEqual([]);
 
@@ -299,10 +299,10 @@ describe('storage: mazzi', () => {
   });
 });
 
-describe('storage: impostazioni', () => {
-  it('default, aggiornamento parziale e persistenza', () => {
+describe('storage: settings', () => {
+  it('defaults, partial update and persistence', () => {
     expect(loadSettings()).toEqual({
-      language: 'it', // impostata dal beforeEach via setLang
+      language: 'it', // set by beforeEach via setLang
       quality: 'media',
       animations: true,
       audio: true,
@@ -324,8 +324,8 @@ describe('storage: impostazioni', () => {
   });
 });
 
-describe('storage: statistiche partite', () => {
-  it('vs AI: conta vittorie/sconfitte e solo il lato umano in byElement', () => {
+describe('storage: match statistics', () => {
+  it('vs AI: counts wins/losses and only the human side in byElement', () => {
     recordMatch({
       at: 1,
       mode: 'ai',
@@ -347,12 +347,12 @@ describe('storage: statistiche partite', () => {
     expect(stats.aiWins).toBe(1);
     expect(stats.aiLosses).toBe(1);
     expect(stats.byElement.fuoco).toEqual({ played: 2, won: 1 });
-    expect(stats.byElement.acqua).toEqual({ played: 0, won: 0 }); // lato AI non contato
-    expect(stats.recent.map((r) => r.at)).toEqual([2, 1]); // più recente prima
+    expect(stats.byElement.acqua).toEqual({ played: 0, won: 0 }); // AI side not counted
+    expect(stats.recent.map((r) => r.at)).toEqual([2, 1]); // most recent first
     expect(loadStats()).toEqual(stats);
   });
 
-  it('2 giocatori: contano entrambi i lati, vittoria a winnerElement', () => {
+  it('2 players: both sides count, win recorded at winnerElement', () => {
     const stats = recordMatch({
       at: 1,
       mode: '2p',
@@ -367,7 +367,7 @@ describe('storage: statistiche partite', () => {
     expect(stats.byElement.deserto).toEqual({ played: 1, won: 1 });
   });
 
-  it('recent è limitato a 20 ma i totali restano completi', () => {
+  it('recent is capped at 20 but the totals stay complete', () => {
     for (let i = 0; i < 25; i++) {
       recordMatch({
         at: i,
@@ -388,15 +388,15 @@ describe('storage: statistiche partite', () => {
 });
 
 describe('audio', () => {
-  it('playSfx è un no-op sicuro senza WebAudio o con audio disattivato', () => {
+  it('playSfx is a safe no-op without WebAudio or with audio disabled', () => {
     expect(() => playSfx('click', false)).not.toThrow();
-    expect(() => playSfx('vittoria', true)).not.toThrow(); // Node: nessuna API audio
+    expect(() => playSfx('victory', true)).not.toThrow(); // Node: no audio API
   });
 });
 
-describe('partita con mazzo personalizzato', () => {
-  it('AI vs AI con un mazzo personalizzato valido arriva a un vincitore', () => {
-    // Mazzo Fuoco aggressivo costruito a mano, diverso dal preset.
+describe('match with a custom deck', () => {
+  it('AI vs AI with a valid custom deck reaches a winner', () => {
+    // Hand-built aggressive Fire deck, different from the preset.
     const cards = [
       ...Array(3).fill('f-imp'),
       ...Array(3).fill('f-lanciere'),
@@ -427,7 +427,7 @@ describe('partita con mazzo personalizzato', () => {
     );
     let guard = 0;
     while (state.winner === null && guard < 200) {
-      takeAiTurn(state, 'normale');
+      takeAiTurn(state, 'normal');
       guard++;
     }
     expect(state.winner).not.toBeNull();

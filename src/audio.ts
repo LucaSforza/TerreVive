@@ -1,34 +1,34 @@
-// Effetti sonori generati con WebAudio: nessun file audio.
-// L'AudioContext viene creato in modo lazy alla prima chiamata a playSfx,
-// che la UI deve fare solo dopo un gesto dell'utente (click/tocco):
-// così si rispettano le policy autoplay dei browser.
+// Sound effects generated with WebAudio: no audio files.
+// The AudioContext is created lazily on the first playSfx call, which the UI
+// must only make after a user gesture (click or tap),
+// to respect browser autoplay policies.
 
 export type SfxName =
   | 'click'
-  | 'terra'
-  | 'evocazione'
-  | 'attacco'
-  | 'danno'
-  | 'pozzo'
-  | 'vittoria'
-  | 'sconfitta'
-  | 'pesca'
-  | 'errore'
-  | 'elisir'
-  | 'ultimo-respiro'
-  | 'leggendaria'
-  | 'esulta';
+  | 'land'
+  | 'summon'
+  | 'attack'
+  | 'damage'
+  | 'well'
+  | 'victory'
+  | 'defeat'
+  | 'draw'
+  | 'error'
+  | 'elixir'
+  | 'last-breath'
+  | 'legendary'
+  | 'cheer';
 
 interface Note {
-  /** Frequenza iniziale in Hz. */
+  /** Starting frequency in Hz. */
   freq: number;
-  /** Frequenza finale (glissando), se diversa da quella iniziale. */
+  /** Final frequency (glissando), if different from the starting one. */
   freqEnd?: number;
   type: OscillatorType;
-  /** Ritardo dall'inizio dell'effetto, in secondi. */
+  /** Delay from the start of the effect, in seconds. */
   delay: number;
   duration: number;
-  /** Volume di picco 0..1 (prima del gain master). */
+  /** Peak volume 0..1 (before the master gain). */
   gain: number;
 }
 
@@ -36,7 +36,7 @@ interface NoiseBurst {
   delay: number;
   duration: number;
   gain: number;
-  /** Frequenza di taglio del filtro passa-basso, in Hz. */
+  /** Low-pass filter cutoff frequency, in Hz. */
   cutoff: number;
 }
 
@@ -49,35 +49,35 @@ const SFX: Record<SfxName, SfxDef> = {
   click: {
     notes: [{ freq: 660, freqEnd: 440, type: 'square', delay: 0, duration: 0.06, gain: 0.25 }],
   },
-  terra: {
-    // Tonfo morbido: terra che si posa.
+  land: {
+    // Soft thud: a land being placed.
     notes: [{ freq: 190, freqEnd: 85, type: 'triangle', delay: 0, duration: 0.2, gain: 0.7 }],
     noise: { delay: 0, duration: 0.12, gain: 0.15, cutoff: 500 },
   },
-  evocazione: {
+  summon: {
     notes: [
       { freq: 392, type: 'sine', delay: 0, duration: 0.16, gain: 0.4 },
       { freq: 523, type: 'sine', delay: 0.07, duration: 0.16, gain: 0.4 },
       { freq: 659, type: 'sine', delay: 0.14, duration: 0.24, gain: 0.45 },
     ],
   },
-  attacco: {
-    // Fendente discendente con un po' di rumore.
+  attack: {
+    // Descending slash with a bit of noise.
     notes: [{ freq: 240, freqEnd: 70, type: 'sawtooth', delay: 0, duration: 0.16, gain: 0.35 }],
     noise: { delay: 0, duration: 0.1, gain: 0.25, cutoff: 2400 },
   },
-  danno: {
+  damage: {
     notes: [{ freq: 150, freqEnd: 55, type: 'square', delay: 0, duration: 0.22, gain: 0.45 }],
     noise: { delay: 0, duration: 0.16, gain: 0.3, cutoff: 900 },
   },
-  pozzo: {
-    // Scintillio della faeria raccolta dai pozzi.
+  well: {
+    // Sparkle of the energy harvested from the wells.
     notes: [
       { freq: 880, type: 'sine', delay: 0, duration: 0.14, gain: 0.35 },
       { freq: 1175, type: 'sine', delay: 0.08, duration: 0.22, gain: 0.35 },
     ],
   },
-  vittoria: {
+  victory: {
     notes: [
       { freq: 523, type: 'triangle', delay: 0, duration: 0.18, gain: 0.5 },
       { freq: 659, type: 'triangle', delay: 0.13, duration: 0.18, gain: 0.5 },
@@ -85,7 +85,7 @@ const SFX: Record<SfxName, SfxDef> = {
       { freq: 1047, type: 'triangle', delay: 0.39, duration: 0.45, gain: 0.55 },
     ],
   },
-  sconfitta: {
+  defeat: {
     notes: [
       { freq: 392, type: 'triangle', delay: 0, duration: 0.22, gain: 0.45 },
       { freq: 330, type: 'triangle', delay: 0.18, duration: 0.22, gain: 0.45 },
@@ -93,19 +93,19 @@ const SFX: Record<SfxName, SfxDef> = {
       { freq: 196, type: 'triangle', delay: 0.54, duration: 0.5, gain: 0.5 },
     ],
   },
-  pesca: {
+  draw: {
     notes: [{ freq: 500, freqEnd: 920, type: 'sine', delay: 0, duration: 0.12, gain: 0.3 }],
   },
-  elisir: {
-    // Goccia luminosa raccolta dal pozzo: sale e scintilla.
+  elixir: {
+    // Luminous drop collected from the well: rises and sparkles.
     notes: [
       { freq: 784, freqEnd: 1175, type: 'sine', delay: 0, duration: 0.22, gain: 0.38 },
       { freq: 1568, type: 'sine', delay: 0.1, duration: 0.28, gain: 0.3 },
       { freq: 2093, type: 'sine', delay: 0.2, duration: 0.34, gain: 0.2 },
     ],
   },
-  'ultimo-respiro': {
-    // Arpeggio discendente spettrale con un soffio di rumore.
+  'last-breath': {
+    // Ghostly descending arpeggio with a breath of noise.
     notes: [
       { freq: 880, freqEnd: 831, type: 'sine', delay: 0, duration: 0.34, gain: 0.34 },
       { freq: 659, freqEnd: 622, type: 'sine', delay: 0.16, duration: 0.38, gain: 0.32 },
@@ -114,8 +114,8 @@ const SFX: Record<SfxName, SfxDef> = {
     ],
     noise: { delay: 0.05, duration: 0.7, gain: 0.07, cutoff: 1400 },
   },
-  leggendaria: {
-    // Fanfara dorata: accordo maggiore luminoso con scintillio finale.
+  legendary: {
+    // Golden fanfare: bright major chord with a final sparkle.
     notes: [
       { freq: 523, type: 'triangle', delay: 0, duration: 0.5, gain: 0.42 },
       { freq: 659, type: 'triangle', delay: 0.09, duration: 0.5, gain: 0.42 },
@@ -125,15 +125,15 @@ const SFX: Record<SfxName, SfxDef> = {
       { freq: 2093, type: 'sine', delay: 0.62, duration: 0.55, gain: 0.16 },
     ],
   },
-  esulta: {
-    // Onda del pubblico: rumore filtrato che sale, con due fischi lontani.
+  cheer: {
+    // Crowd wave: filtered noise rising, with two distant whistles.
     notes: [
       { freq: 1568, freqEnd: 2093, type: 'sine', delay: 0.12, duration: 0.22, gain: 0.1 },
       { freq: 1319, freqEnd: 1760, type: 'sine', delay: 0.3, duration: 0.26, gain: 0.09 },
     ],
     noise: { delay: 0, duration: 1.15, gain: 0.34, cutoff: 1100 },
   },
-  errore: {
+  error: {
     notes: [
       { freq: 165, type: 'square', delay: 0, duration: 0.11, gain: 0.3 },
       { freq: 140, type: 'square', delay: 0.12, duration: 0.16, gain: 0.3 },
@@ -153,7 +153,7 @@ function ensureContext(): AudioContext | null {
   if (!Ctor) return null;
   context = new Ctor();
   master = context.createGain();
-  master.gain.value = 0.16; // volume generale prudente
+  master.gain.value = 0.16; // prudent overall volume
   master.connect(context.destination);
   return context;
 }
@@ -168,7 +168,7 @@ function playNote(ctx: AudioContext, destination: AudioNode, note: Note, startAt
   if (note.freqEnd !== undefined) {
     osc.frequency.exponentialRampToValueAtTime(Math.max(note.freqEnd, 1), t1);
   }
-  // Envelope: attacco rapido, decadimento esponenziale fino a quasi-zero.
+  // Envelope: fast attack, exponential decay down to almost zero.
   gain.gain.setValueAtTime(0.0001, t0);
   gain.gain.exponentialRampToValueAtTime(note.gain, t0 + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, t1);
@@ -196,9 +196,9 @@ function playNoise(ctx: AudioContext, destination: AudioNode, noise: NoiseBurst,
 }
 
 /**
- * Riproduce un effetto sonoro. No-op se enabled è false o se WebAudio non è
- * disponibile; non lancia mai errori. Da chiamare solo dopo un gesto
- * dell'utente (il contesto viene creato/ripreso qui).
+ * Plays a sound effect. No-op if enabled is false or if WebAudio is not
+ * available; never throws. Call only after a user gesture
+ * (the context is created or resumed here).
  */
 export function playSfx(name: SfxName, enabled: boolean): void {
   if (!enabled) return;
@@ -214,22 +214,22 @@ export function playSfx(name: SfxName, enabled: boolean): void {
     for (const note of def.notes) playNote(ctx, master, note, startAt);
     if (def.noise) playNoise(ctx, master, def.noise, startAt);
   } catch {
-    // L'audio non deve mai rompere il gioco.
+    // Audio must never break the game.
   }
 }
 
-// ---------- musica di sottofondo generata ----------
-// Loop ambient caldo: pad morbidi (Am7 – Fmaj7 – Cmaj7 – G6, un accordo ogni
-// ~4.8s), basso rotondo sulla fondamentale e un arpeggio rado in pentatonica.
-// Nessun file audio. Parte solo quando la UI chiama syncMusic/setMusicOn
-// dopo un gesto dell'utente; la preferenza on/off è persistita qui (chiave
-// propria, storage.ts non conosce la musica) e il mute generale la sovrasta.
+// ---------- generated background music ----------
+// Warm ambient loop: soft pads (Am7 - Fmaj7 - Cmaj7 - G6, one chord every
+// ~4.8s), a round bass on the root and a sparse pentatonic arpeggio.
+// No audio files. It starts only when the UI calls syncMusic or setMusicOn
+// after a user gesture; the on/off preference is persisted here (own key,
+// storage.ts does not know about music) and the master mute overrides it.
 
 const MUSIC_KEY = 'terre-vive:music';
 let musicPref: boolean | null = null;
 let musicGain: GainNode | null = null;
 let musicTimer: ReturnType<typeof setInterval> | null = null;
-let musicNextBar = 0; // istante (ctx.currentTime) del prossimo accordo
+let musicNextBar = 0; // time (ctx.currentTime) of the next chord
 let musicBar = 0;
 let musicPlaying = false;
 
@@ -243,7 +243,7 @@ export function musicOn(): boolean {
   return musicPref;
 }
 
-/** Accordi: [fondamentale basso, note del pad] in Hz. */
+/** Chords: [bass root, pad notes] in Hz. */
 const MUSIC_CHORDS: Array<{ bass: number; pad: number[]; arp: number[] }> = [
   { bass: 110.0, pad: [220.0, 261.63, 329.63, 392.0], arp: [440.0, 523.25, 659.25, 783.99] }, // Am7
   { bass: 87.31, pad: [174.61, 220.0, 261.63, 329.63], arp: [349.23, 440.0, 523.25, 659.25] }, // Fmaj7
@@ -251,7 +251,7 @@ const MUSIC_CHORDS: Array<{ bass: number; pad: number[]; arp: number[] }> = [
   { bass: 98.0, pad: [196.0, 246.94, 293.66, 329.63], arp: [392.0, 493.88, 587.33, 659.25] }, // G6
 ];
 const MUSIC_BAR_SECONDS = 4.8;
-// Pattern arpeggio rado e deterministico: [battito in quarti, indice nota]
+// Sparse, deterministic arpeggio pattern: [beat in quarters, note index]
 const MUSIC_ARP_PATTERN: Array<[number, number]> = [
   [0.5, 0],
   [1.5, 2],
@@ -263,7 +263,7 @@ const MUSIC_ARP_PATTERN: Array<[number, number]> = [
 ];
 
 function musicPadNote(ctx: AudioContext, dest: AudioNode, freq: number, t0: number, dur: number): void {
-  // Due oscillatori leggermente scordati attraverso un passa-basso: pad caldo.
+  // Two slightly detuned oscillators through a low-pass filter: warm pad.
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
   filter.frequency.value = 1150;
@@ -309,10 +309,10 @@ function musicTone(
 function scheduleMusicBar(ctx: AudioContext, dest: AudioNode, bar: number, t0: number): void {
   const chord = MUSIC_CHORDS[bar % MUSIC_CHORDS.length];
   for (const freq of chord.pad) musicPadNote(ctx, dest, freq, t0, MUSIC_BAR_SECONDS + 0.6);
-  // Basso: fondamentale a inizio accordo e quinta morbida a metà.
+  // Bass: root at the start of the chord and a soft fifth in the middle.
   musicTone(ctx, dest, chord.bass, t0, MUSIC_BAR_SECONDS * 0.62, 0.11, 'sine');
   musicTone(ctx, dest, chord.bass * 1.5, t0 + MUSIC_BAR_SECONDS / 2, MUSIC_BAR_SECONDS * 0.4, 0.05, 'sine');
-  // Arpeggio rado (solo battute pari, per lasciare respiro).
+  // Sparse arpeggio (even bars only, to leave room).
   if (bar % 2 === 0) {
     const beat = MUSIC_BAR_SECONDS / 8;
     for (const [at, idx] of MUSIC_ARP_PATTERN) {
@@ -336,7 +336,7 @@ function startMusic(): void {
     const now = ctx.currentTime;
     musicGain.gain.cancelScheduledValues(now);
     musicGain.gain.setValueAtTime(Math.max(musicGain.gain.value, 0.0001), now);
-    musicGain.gain.exponentialRampToValueAtTime(0.5, now + 2.2); // fade-in dolce
+    musicGain.gain.exponentialRampToValueAtTime(0.5, now + 2.2); // gentle fade-in
     musicBar = 0;
     musicNextBar = now + 0.08;
     const pump = (): void => {
@@ -369,26 +369,26 @@ function stopMusic(): void {
       musicGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7); // fade-out
     }
   } catch {
-    // ignora
+    // ignore
   }
 }
 
 /**
- * Allinea la musica a preferenza + mute generale. Da chiamare dopo un gesto
- * dell'utente (click/tocco/tasto): crea/riprende l'AudioContext in sicurezza.
+ * Aligns the music with the preference and the master mute. Call after a user gesture
+ * (click, tap, key): creates or resumes the AudioContext safely.
  */
 export function syncMusic(masterOn: boolean): void {
   if (masterOn && musicOn()) startMusic();
   else stopMusic();
 }
 
-/** Imposta la preferenza musica (persistita) e la applica subito. */
+/** Sets the music preference (persisted) and applies it immediately. */
 export function setMusicOn(on: boolean, masterOn: boolean): void {
   musicPref = on;
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(MUSIC_KEY, on ? '1' : '0');
   } catch {
-    // storage bloccato: la preferenza resta in memoria per la sessione
+    // storage blocked: the preference stays in memory for the session
   }
   syncMusic(masterOn);
 }

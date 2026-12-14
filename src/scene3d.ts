@@ -1,7 +1,7 @@
-// Scena 3D di Terre Vive: plancia esagonale come arcipelago di isolette
-// fluttuanti dentro uno stadio ellittico, in stile cartoon storybook.
-// Primitive Three.js, texture procedurali su canvas. Creature, dèi e
-// stadio sono modelli 3D veri (geometrie Three.js modellate).
+// 3D scene of Terre Vive: a hexagonal board as an archipelago of islets
+// floating inside an elliptical stadium, in a cartoon storybook style.
+// Three.js primitives, procedural canvas textures. Creatures, gods and
+// the stadium are real 3D models (modelled Three.js geometries).
 import * as THREE from 'three';
 import {
   COLS,
@@ -9,6 +9,7 @@ import {
   GOD_POS,
   WELLS,
   neighbors,
+  wellCharged,
   effectiveAtk,
   type Creature,
   type GameState,
@@ -31,18 +32,18 @@ export interface BoardScene {
     opts: { highlights: SceneHighlight[]; flipped: boolean; animations: boolean },
   ): void;
   setQuality(q: Quality): void;
-  /** Cella sotto un punto schermo (raycasting esatto), o null. */
+  /** Cell under a screen point (exact raycasting), or null. */
   pickCell(clientX: number, clientY: number): { col: number; row: number } | null;
   resize(): void;
   dispose(): void;
 }
 
-// ---------- costanti di layout ----------
+// ---------- layout constants ----------
 
 const HEX_R = 1;
 const SQRT3 = Math.sqrt(3);
-const TOP_Y = 0.46; // quota della superficie di un'isola
-const OWNER_COLORS = [0xe8c872, 0xb48ce8]; // oro giocatore 0, viola giocatore 1
+const TOP_Y = 0.46; // height of an islet's top surface
+const OWNER_COLORS = [0xe8c872, 0xb48ce8]; // gold for player 0, purple for player 1
 const OWNER_CSS = ['#e8c872', '#b48ce8'];
 
 const HIGHLIGHT_COLORS: Record<SceneHighlight['kind'], number> = {
@@ -78,7 +79,7 @@ const ELEMENT_PALETTE: Record<LandType, Palette> = {
   deserto: { body: 0xd9b36a, accent: 0xb4763b, dark: 0x7a5527, light: 0xf7e7bd, glow: 0xffcf6e },
 };
 
-// ---------- utilità ----------
+// ---------- utilities ----------
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
@@ -90,7 +91,7 @@ const easeOutBack = (k: number): number => {
 };
 const easeInOut = (k: number): number => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 
-/** RNG deterministico (mulberry32) per props stabili tra un update e l'altro. */
+/** Deterministic RNG (mulberry32) so that props stay stable between updates. */
 function seededRng(seed: number): () => number {
   let t = seed | 0;
   return () => {
@@ -105,7 +106,7 @@ function cellSeed(col: number, row: number, salt: number): number {
   return (Math.imul(col + 1, 73856093) ^ Math.imul(row + 1, 19349663) ^ Math.imul(salt + 7, 83492791)) | 0;
 }
 
-/** Coordinate mondo del centro cella (offset odd-r, esagoni pointy-top). */
+/** World coordinates of a cell centre (odd-r offset, pointy-top hexagons). */
 function cellPos(col: number, row: number): THREE.Vector3 {
   const x = SQRT3 * HEX_R * (col + 0.5 * (row & 1)) - SQRT3 * HEX_R * 3.25;
   const z = 1.5 * HEX_R * row - 1.5 * HEX_R * ((ROWS - 1) / 2);
@@ -130,7 +131,7 @@ interface Badge {
   dispose(): void;
 }
 
-/** Badge attacco/vita: pillola scura con bordo del proprietario, sempre leggibile. */
+/** Attack/health badge: dark pill with the owner's border, always readable. */
 function makeBadge(owner: number): Badge {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -191,7 +192,7 @@ function makeBadge(owner: number): Badge {
   };
 }
 
-/** Sprite di testo flottante (danni/cure). */
+/** Floating text sprite (damage and healing). */
 function makeTextSprite(text: string, color: string, scaleMul = 1): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -216,33 +217,31 @@ function makeTextSprite(text: string, color: string, scaleMul = 1): THREE.Sprite
   return sprite;
 }
 
-type Silhouette = 'quadrupede' | 'volatile' | 'umanoide' | 'struttura';
+type Silhouette = 'quadruped' | 'winged' | 'humanoid' | 'structure';
 
 function silhouetteOf(def: CardDef): Silhouette {
-  if (def.type === 'struttura' || def.keywords.includes('struttura')) return 'struttura';
-  if (def.keywords.includes('volo')) return 'volatile';
+  if (def.type === 'structure' || def.keywords.includes('structure')) return 'structure';
+  if (def.keywords.includes('flying')) return 'winged';
   if (/orso|cinghiale|lupo|scorpione|tartaruga|serpente|leviatano|cavaliere|bruto|colosso|golem|albero|cervo|salamandra|kraken|tasso|sciacallo/.test(def.id)) {
-    return 'quadrupede';
+    return 'quadruped';
   }
-  if (def.element === 'natura' && def.hp >= 9) return 'quadrupede';
-  return 'umanoide';
+  if (def.element === 'natura' && def.hp >= 9) return 'quadruped';
+  return 'humanoid';
 }
 
 const FALLBACK_DEF: CardDef = {
-  id: 'sconosciuta',
-  name: 'Creatura',
+  id: 'unknown',
   element: 'neutra',
-  type: 'creatura',
+  type: 'creature',
   cost: 1,
   req: 0,
   atk: 1,
   hp: 1,
   keywords: [],
   emoji: '',
-  text: '',
 };
 
-// ---------- tipi interni ----------
+// ---------- internal types ----------
 
 interface Tween {
   elapsed: number;
@@ -315,10 +314,10 @@ interface LandRec {
   baseY: number;
   phase: number;
   crystals?: THREE.Group;
-  /** Sfera di elisir sopra il cristallo del pozzo (carica visibile). */
+  /** Elixir orb above the well crystal (visible charge). */
   elixir?: THREE.Group;
   elixirHaloMat?: THREE.SpriteMaterial;
-  /** Stato carica letto dal motore (undefined = primo update). */
+  /** Charge state read from the engine (undefined = first update). */
   charged?: boolean;
   wellGlow?: THREE.PointLight;
   wellCrystalMat?: THREE.MeshToonMaterial;
@@ -337,7 +336,7 @@ interface HighlightRec {
 
 type V3 = [number, number, number];
 
-// ---------- creazione scena ----------
+// ---------- scene creation ----------
 
 export function createBoardScene(
   container: HTMLElement,
@@ -363,8 +362,8 @@ export function createBoardScene(
   let flipped = false;
   let prevGodHp: [number, number] | null = null;
   let prevWinner: number | null = null;
-  let cheerLevel = 0; // esultanza pubblico 0..~1.6, decade in tick
-  let cameraShake = 0; // ampiezza shake camera, decade in tick
+  let cheerLevel = 0; // crowd cheer 0..~1.6, decays each tick
+  let cameraShake = 0; // camera shake amplitude, decays each tick
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -384,7 +383,7 @@ export function createBoardScene(
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
   const camTarget = new THREE.Vector3(0, 0.3, 0);
-  let azimuthBase = 0; // 0 = giocatore 0 in basso, PI = ribaltata
+  let azimuthBase = 0; // 0 = player 0 at the bottom, PI = flipped
   let azimuthCurrent = 0;
   let userYaw = 0;
   let userPitch = 0;
@@ -392,7 +391,7 @@ export function createBoardScene(
   let distTarget = 20;
   let distCurrent = 20;
 
-  // ----- materiali e geometrie condivisi -----
+  // ----- shared materials and geometries -----
   const gradientData = new Uint8Array([100, 165, 220, 255]);
   const gradientMap = new THREE.DataTexture(gradientData, 4, 1, THREE.RedFormat);
   gradientMap.minFilter = THREE.NearestFilter;
@@ -413,13 +412,13 @@ export function createBoardScene(
         transparent: opacity < 1,
         opacity,
       });
-      void flat; // MeshToonMaterial non supporta flatShading: le rocce usano geometrie non indicizzate
+      void flat; // MeshToonMaterial has no flatShading: rocks use non-indexed geometry
       matCache.set(key, m);
     }
     return m;
   }
 
-  // geometria non indicizzata con normali per-faccia: aspetto roccioso sfaccettato
+  // non-indexed geometry with per-face normals: faceted rocky look
   const flatGeo = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
     const flat = g.toNonIndexed();
     flat.computeVertexNormals();
@@ -446,7 +445,7 @@ export function createBoardScene(
     circle: new THREE.CircleGeometry(1, 28),
   };
 
-  // Contorno scuro delle figurine: materiale condiviso (guscio BackSide).
+  // Dark outline of the figures: shared material (BackSide shell).
   const outlineMat = new THREE.MeshBasicMaterial({ color: 0x33241a, side: THREE.BackSide });
   outlineMat.userData.shared = true;
 
@@ -481,7 +480,7 @@ export function createBoardScene(
   const hexLineGeo = ((): THREE.BufferGeometry => {
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3; // vertice verso +z, come CylinderGeometry a 6 lati
+      const a = (i * Math.PI) / 3; // vertex towards +z, like a 6-sided CylinderGeometry
       pts.push(new THREE.Vector3(Math.sin(a) * 0.92, 0, Math.cos(a) * 0.92));
     }
     return new THREE.BufferGeometry().setFromPoints(pts);
@@ -506,21 +505,21 @@ export function createBoardScene(
     return mesh;
   }
 
-  /** Marca un sottoalbero come dettaglio: nascosto in qualità bassa. */
+  /** Marks a subtree as detail: hidden at low quality. */
   function detail<T extends THREE.Object3D>(obj: T): T {
     obj.userData.detail = true;
     obj.visible = currentQuality !== 'bassa';
     return obj;
   }
 
-  /** Marca un sottoalbero come extra: visibile solo in qualità alta. */
+  /** Marks a subtree as extra: visible only at high quality. */
   function highOnly<T extends THREE.Object3D>(obj: T): T {
     obj.userData.highOnly = true;
     obj.visible = currentQuality === 'alta';
     return obj;
   }
 
-  // ----- texture procedurali su canvas (erba, sabbia, roccia, terra) -----
+  // ----- procedural canvas textures (grass, sand, rock, land) -----
   const ownedTextures = new Set<THREE.Texture>();
   const ownedMaterials = new Set<THREE.Material>();
 
@@ -584,9 +583,9 @@ export function createBoardScene(
     ctx.globalAlpha = 1;
   }
 
-  type GroundKind = 'erba' | 'erba-scura' | 'erba-acqua' | 'sabbia' | 'roccia' | 'terra' | 'basalto';
+  type GroundKind = 'grass' | 'grass-dark' | 'grass-water' | 'sand' | 'rock' | 'land' | 'basalt';
   const groundTextures: Record<GroundKind, THREE.CanvasTexture> = {
-    erba: canvasTexture(256, (ctx, rng) => {
+    grass: canvasTexture(256, (ctx, rng) => {
       ctx.fillStyle = '#7cc45c';
       ctx.fillRect(0, 0, 256, 256);
       blotches(ctx, rng, 256, 42, ['#8fd16a', '#6db452', '#a5dd7e', '#5da34a'], 18, 58, 0.5);
@@ -604,7 +603,7 @@ export function createBoardScene(
       }
       ctx.globalAlpha = 1;
     }, 101),
-    'erba-scura': canvasTexture(256, (ctx, rng) => {
+    'grass-dark': canvasTexture(256, (ctx, rng) => {
       ctx.fillStyle = '#4f9e57';
       ctx.fillRect(0, 0, 256, 256);
       blotches(ctx, rng, 256, 46, ['#3e8b4f', '#63b86a', '#2f7d46', '#7cc47a'], 16, 54, 0.55);
@@ -622,7 +621,7 @@ export function createBoardScene(
       }
       ctx.globalAlpha = 1;
     }, 102),
-    'erba-acqua': canvasTexture(256, (ctx, rng) => {
+    'grass-water': canvasTexture(256, (ctx, rng) => {
       ctx.fillStyle = '#7fc9a8';
       ctx.fillRect(0, 0, 256, 256);
       blotches(ctx, rng, 256, 40, ['#93d8b4', '#63b894', '#b5e8c8', '#e8ddae'], 16, 52, 0.5);
@@ -640,7 +639,7 @@ export function createBoardScene(
       }
       ctx.globalAlpha = 1;
     }, 103),
-    sabbia: canvasTexture(256, (ctx, rng) => {
+    sand: canvasTexture(256, (ctx, rng) => {
       ctx.fillStyle = '#eccf8a';
       ctx.fillRect(0, 0, 256, 256);
       blotches(ctx, rng, 256, 36, ['#f7e3ac', '#e0bd72', '#f2d492'], 20, 62, 0.5);
@@ -658,7 +657,7 @@ export function createBoardScene(
       }
       speckles(ctx, rng, 256, 700, ['#c9a35e', '#fff2c8', '#b4763b'], 0.6, 1.6);
     }, 104),
-    roccia: canvasTexture(256, (ctx, rng) => {
+    rock: canvasTexture(256, (ctx, rng) => {
       ctx.fillStyle = '#9a7d63';
       ctx.fillRect(0, 0, 256, 256);
       blotches(ctx, rng, 256, 40, ['#8a6f5c', '#b08f6e', '#7a5f4c', '#c2a37e'], 16, 56, 0.55);
@@ -678,7 +677,7 @@ export function createBoardScene(
       }
       speckles(ctx, rng, 256, 420, ['#6e5540', '#cbb08c', '#5d4634'], 0.8, 2.4);
     }, 105),
-    terra: canvasTexture(256, (ctx, rng) => {
+    land: canvasTexture(256, (ctx, rng) => {
       ctx.fillStyle = '#c9a86e';
       ctx.fillRect(0, 0, 256, 256);
       blotches(ctx, rng, 256, 38, ['#b8945a', '#dcbc84', '#a87f4c', '#8fce62'], 16, 54, 0.45);
@@ -696,7 +695,7 @@ export function createBoardScene(
       }
       ctx.globalAlpha = 1;
     }, 106),
-    basalto: canvasTexture(256, (ctx, rng) => {
+    basalt: canvasTexture(256, (ctx, rng) => {
       ctx.fillStyle = '#3d2c26';
       ctx.fillRect(0, 0, 256, 256);
       blotches(ctx, rng, 256, 42, ['#2e201c', '#4c342c', '#5d4234', '#241a16'], 16, 56, 0.65);
@@ -734,16 +733,16 @@ export function createBoardScene(
   }
 
   const LAND_GROUND: Record<LandType | 'well' | 'god', GroundKind> = {
-    neutra: 'erba',
-    natura: 'erba-scura',
-    fuoco: 'basalto',
-    acqua: 'erba-acqua',
-    deserto: 'sabbia',
-    well: 'terra',
-    god: 'terra',
+    neutra: 'grass',
+    natura: 'grass-dark',
+    fuoco: 'basalt',
+    acqua: 'grass-water',
+    deserto: 'sand',
+    well: 'land',
+    god: 'land',
   };
 
-  // ----- erba instanced con vento (shader) -----
+  // ----- instanced grass swaying in the wind (shader) -----
   const windUniform = { value: 0 };
   function makeBladeGeometry(
     blades: number,
@@ -857,7 +856,7 @@ export function createBoardScene(
     return mesh;
   }
 
-  // ----- effetti ambientali animati registrati (schiuma, lava, increspature) -----
+  // ----- registered animated ambient effects (foam, lava, ripples) -----
   interface FoamFx { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number; baseScale: number; baseOpacity: number; root: THREE.Object3D }
   interface RippleFx { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number; baseScale: number; root: THREE.Object3D }
   interface PulseFx { mat: THREE.MeshToonMaterial; phase: number; base: number; amp: number; root: THREE.Object3D }
@@ -877,7 +876,7 @@ export function createBoardScene(
     return m;
   }
 
-  // ----- luci: sole caldo + riempimento cielo -----
+  // ----- lights: warm sun and sky fill -----
   const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x5d8f5a, 1.0);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe0ae, 2.35);
@@ -898,7 +897,7 @@ export function createBoardScene(
   fill.position.set(-12, 9, -10);
   scene.add(fill);
 
-  // ----- cielo: gradiente azzurro -> caldo, sole visibile con alone -----
+  // ----- sky: blue-to-warm gradient, visible sun with a halo -----
   const SUN_VISUAL_POS = new THREE.Vector3(34, 17, -58);
   const skyUniforms = {
     top: { value: new THREE.Color(0x2f8fd0) },
@@ -967,7 +966,7 @@ export function createBoardScene(
   sunGroup.add(sunCore);
   scene.add(sunGroup);
 
-  // ----- acqua: shader con onde, riflesso del sole e scintillii -----
+  // ----- water: shader with waves, sun reflection and glints -----
   const waterUniforms = {
     uTime: { value: 0 },
     uDetail: { value: currentQuality === 'bassa' ? 0 : currentQuality === 'media' ? 0.6 : 1 },
@@ -1042,7 +1041,7 @@ export function createBoardScene(
   deep.raycast = () => undefined;
   scene.add(deep);
 
-  // ----- decorazioni lontane: nuvole, uccelli, isole, montagne, farfalle -----
+  // ----- distant decorations: clouds, birds, islands, mountains, butterflies -----
   const decor = new THREE.Group();
   scene.add(decor);
   const clouds: THREE.Group[] = [];
@@ -1081,7 +1080,7 @@ export function createBoardScene(
       clouds.push(cloud);
     }
 
-    // montagne lontane con neve, velate dalla foschia
+    // distant snowy mountains, veiled by haze
     const mountainMat = mat(0x6fa8a0);
     const mountainMat2 = mat(0x5d94a8);
     const snowMat = mat(0xffffff, 0xffffff, 0.15);
@@ -1097,7 +1096,7 @@ export function createBoardScene(
       decor.add(mountain);
     }
 
-    // isole lontane con alberi (alcune fluttuanti con cascata)
+    // distant islands with trees (some floating, with a waterfall)
     const isleKinds: LandType[] = ['natura', 'neutra', 'deserto', 'natura', 'acqua', 'neutra', 'natura', 'deserto'];
     for (let i = 0; i < 8; i++) {
       const angle = (i / 8) * Math.PI * 2 + rng() * 0.55;
@@ -1129,7 +1128,7 @@ export function createBoardScene(
       distantIsles.push({ group: isle, baseY, phase: rng() * Math.PI * 2 });
     }
 
-    // stormi di uccelli lontani: ali a V che sbattono
+    // flocks of distant birds: flapping V-shaped wings
     const wingGeo = new THREE.BufferGeometry();
     wingGeo.setAttribute(
       'position',
@@ -1172,7 +1171,7 @@ export function createBoardScene(
       });
     }
 
-    // farfalle intorno alla plancia
+    // butterflies around the board
     const butterflyColors = [0xff8fab, 0xffb347, 0xb48ce8, 0x54c8e8, 0xffe066];
     for (let i = 0; i < 5; i++) {
       const group = new THREE.Group();
@@ -1211,7 +1210,7 @@ export function createBoardScene(
     }
   }
 
-  // ----- polline / luci ambientali (punti con shader) -----
+  // ----- pollen and ambient lights (shader points) -----
   const pollenUniforms = { uTime: { value: 0 } };
   const pollenCount = 90;
   const pollenGeo = new THREE.BufferGeometry();
@@ -1259,12 +1258,12 @@ export function createBoardScene(
   pollenGeo.setDrawRange(0, currentQuality === 'bassa' ? 0 : currentQuality === 'media' ? 36 : pollenCount);
   scene.add(pollen);
 
-  // ----- stadio: spalti ellittici, pubblico, bandiere, archi, torce -----
-  // Modelli 3D veri intorno all'arena. In coordinate locali il lato +z è
-  // quello vicino alla camera: spalti bassi e arco basso, così non coprono
-  // plancia, pozzi e dio vicino; il fondo (-z) è più alto e fa da scenografia.
-  // Quando il giocatore 2 ribalta la camera, lo stadio ruota di 180° con lei
-  // (vedi tick), quindi il lato basso resta sempre quello vicino.
+  // ----- stadium: elliptical stands, crowd, flags, arches, torches -----
+  // Real 3D models around the arena. In local coordinates the +z side is
+  // the side near the camera: low stands and a low arch, so they do not cover
+  // the board, the wells and the nearby god; the back (-z) is higher and acts as a backdrop.
+  // When player 2 flips the camera, the stadium rotates 180° with it
+  // (see tick), so the near side always stays the bottom one.
   const stadium = new THREE.Group();
   scene.add(stadium);
   const crowdUniforms = { uCrowdTime: { value: 0 }, uCheer: { value: 0 } };
@@ -1275,12 +1274,12 @@ export function createBoardScene(
 
   {
     const rng = seededRng(20261214);
-    const RX = 8.35; // semiasse interno x (pozzi a |x| ~5.6 + raggio)
-    const RZ = 10.35; // semiasse interno z (dèi a |z| = 6)
+    const RX = 8.35; // inner x semi-axis (wells at |x| ~5.6 + radius)
+    const RZ = 10.35; // inner z semi-axis (gods at |z| = 6)
     const TIERS = 5;
     const SEGMENTS = 84;
     const DEPTH = 0.64;
-    const farFactor = (a: number): number => (1 - Math.sin(a)) / 2; // 1 fondo, 0 lato camera
+    const farFactor = (a: number): number => (1 - Math.sin(a)) / 2; // 1 = back, 0 = camera side
     const tierTop = (tier: number, a: number): number => {
       const far = farFactor(a);
       return 0.52 + tier * 0.44 * (0.28 + 0.92 * far) + far * 0.42;
@@ -1299,8 +1298,8 @@ export function createBoardScene(
     const darkWoodMat = mat(0x6b4429);
     const goldMat = mat(0xe8c872, 0xa8742a, 0.25);
 
-    // piattaforma anulare in pietra calda sotto gli spalti (il mare resta
-    // visibile dentro l'arena e fuori dallo stadio)
+    // ring platform in warm stone under the stands (the sea stays
+    // visible inside the arena and outside the stadium)
     const platformShape = new THREE.Shape();
     platformShape.absellipse(0, 0, RX + TIERS * DEPTH + 0.7, RZ + TIERS * DEPTH + 0.7, 0, Math.PI * 2, false, 0);
     const platformHole = new THREE.Path();
@@ -1308,12 +1307,12 @@ export function createBoardScene(
     platformShape.holes.push(platformHole);
     const platformGeo = new THREE.ShapeGeometry(platformShape, 72);
     platformGeo.rotateX(-Math.PI / 2);
-    const platform = new THREE.Mesh(platformGeo, groundMat('terra', 0xd8bd93));
+    const platform = new THREE.Mesh(platformGeo, groundMat('land', 0xd8bd93));
     platform.position.y = 0.02;
     platform.receiveShadow = true;
     platform.raycast = () => undefined;
     stadium.add(platform);
-    // gonna esterna della piattaforma, immersa nell'acqua
+    // outer skirt of the platform, submerged in the water
     const skirt = new THREE.Mesh(
       new THREE.CylinderGeometry(1, 0.94, 0.85, 72, 1, true),
       mat(0x9a7a58),
@@ -1323,7 +1322,7 @@ export function createBoardScene(
     skirt.raycast = () => undefined;
     stadium.add(skirt);
 
-    // gradoni: un unico InstancedMesh di blocchi di pietra sfumata
+    // steps: a single InstancedMesh of softly shaded stone blocks
     const tierColors = [0xd9bd8f, 0xd2b183, 0xcba678, 0xc39a6d, 0xbb8f63];
     const stands = makeInstanced(
       GEO.box,
@@ -1350,7 +1349,7 @@ export function createBoardScene(
     stands.castShadow = true;
     stadium.add(stands);
 
-    // muro esterno con contrafforti, più alto sul fondo
+    // outer wall with buttresses, taller at the back
     const outerWall = makeInstanced(
       GEO.box,
       stoneMat,
@@ -1395,7 +1394,7 @@ export function createBoardScene(
     buttresses.castShadow = true;
     stadium.add(buttresses);
 
-    // bordo dorato ellittico sul muretto interno
+    // elliptical gold edge on the inner parapet
     const trimPoints: THREE.Vector3[] = [];
     for (let i = 0; i < 96; i++) {
       const a = (i / 96) * Math.PI * 2;
@@ -1409,9 +1408,9 @@ export function createBoardScene(
     trim.raycast = () => undefined;
     stadium.add(trim);
 
-    // pubblico stilizzato: corpi e teste instanced, onda leggera via shader.
-    // Le posizioni sono mescolate così anche in qualità bassa (conteggio
-    // ridotto) il pubblico resta distribuito su tutto l'anello.
+    // stylized crowd: instanced bodies and heads, gentle wave via shader.
+    // Positions are shuffled, so even at low quality (reduced count)
+    // the crowd stays spread over the whole ring.
     interface CrowdSpot { x: number; y: number; z: number; yaw: number; scale: number; body: number; head: number }
     const crowdSpots: CrowdSpot[] = [];
     const crowdPalette = [
@@ -1423,8 +1422,8 @@ export function createBoardScene(
       const perTier = 210;
       for (let i = 0; i < perTier; i++) {
         const a = rng() * Math.PI * 2;
-        // lato camera: pubblico rado e solo sui gradoni bassi (niente teste
-        // davanti alla plancia)
+        // camera side: sparse crowd only on the low steps (no heads
+        // in front of the board)
         if (Math.sin(a) > 0.55 && (tier > 1 || rng() > 0.35)) continue;
         const rx = RX + tier * DEPTH + DEPTH * (0.3 + rng() * 0.45);
         const rz = RZ + tier * DEPTH + DEPTH * (0.3 + rng() * 0.45);
@@ -1444,9 +1443,9 @@ export function createBoardScene(
       const j = Math.floor(rng() * (i + 1));
       [crowdSpots[i], crowdSpots[j]] = [crowdSpots[j], crowdSpots[i]];
     }
-    // Materiale pubblico: onda leggera a riposo; con uCheer>0 salti a onda
-    // viaggiante intorno all'ellisse (corpi/teste) e braccia alzate che
-    // sventolano (armSide = -1/+1, geometria con origine sulla spalla).
+    // Crowd material: gentle wave at rest; with uCheer>0 it jumps into a wave
+    // travelling around the ellipse (bodies/heads) and raised arms that
+    // wave (armSide = -1/+1, geometry with its origin at the shoulder).
     const crowdMaterial = (armSide = 0): THREE.MeshToonMaterial => {
       const m = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap });
       m.onBeforeCompile = (shader) => {
@@ -1515,8 +1514,8 @@ export function createBoardScene(
       crowdRatios,
     );
     stadium.add(crowdHeads);
-    // Braccia: capsule con origine sulla spalla, a riposo abbassate ai lati,
-    // alzate e sventolanti durante l'esultanza (shader sopra).
+    // Arms: capsules with their origin at the shoulder, resting down at the sides,
+    // raised and waving during the cheer (shader above).
     const armGeo = GEO.capsule.clone();
     armGeo.translate(0, 1, 0);
     for (const side of [-1, 1] as const) {
@@ -1537,18 +1536,18 @@ export function createBoardScene(
           dummy.scale.set(0.16 * s.scale, 0.23 * s.scale, 0.16 * s.scale);
           dummy.updateMatrix();
           matrix.copy(dummy.matrix);
-          color.setHex(s.head); // braccia color pelle: leggibili contro il corpo
+          color.setHex(s.head); // skin-coloured arms: readable against the body
         },
         crowdRatios,
       );
       stadium.add(arms);
     }
 
-    // colonnato leggero sul bordo superiore (fondo e lati, mai davanti)
+    // light colonnade on the upper edge (back and sides, never in front)
     const columnSpots: { x: number; y: number; z: number; yaw: number; h: number; a: number }[] = [];
     for (let i = 0; i < 44; i++) {
       const a = (i / 44) * Math.PI * 2;
-      if (Math.sin(a) > 0.42) continue; // lato camera libero
+      if (Math.sin(a) > 0.42) continue; // camera side kept free
       const rx = RX + TIERS * DEPTH + 0.05;
       const rz = RZ + TIERS * DEPTH + 0.05;
       const [x, z] = ellipsePoint(rx, rz, a);
@@ -1594,7 +1593,7 @@ export function createBoardScene(
       { bassa: 1, media: 1, alta: 1 },
     );
     stadium.add(capitals);
-    // trabeazione a segmenti sopra le colonne del fondo
+    // segmented entablature above the back columns
     const entablature = makeInstanced(
       GEO.box,
       stoneMat,
@@ -1604,7 +1603,7 @@ export function createBoardScene(
         const next = columnSpots[(i + 1) % columnSpots.length];
         const angGap = Math.abs(next.a - s.a);
         if (i === columnSpots.length - 1 || Math.min(angGap, Math.PI * 2 - angGap) > 0.35) {
-          // niente trabeazione attraverso il lato aperto verso la camera
+          // no entablature across the open side facing the camera
           dummy.position.set(0, -20, 0);
           dummy.rotation.set(0, 0, 0);
           dummy.scale.set(0.001, 0.001, 0.001);
@@ -1627,8 +1626,8 @@ export function createBoardScene(
     );
     stadium.add(entablature);
 
-    // striscioni dei 4 elementi sul muretto interno (texture canvas con
-    // simbolo, nessun testo) + aste
+    // banners of the 4 elements on the inner parapet (canvas texture with
+    // symbol, no text) + poles
     const bannerDefs: { element: LandType; bg: string; fg: string }[] = [
       { element: 'fuoco', bg: '#b8451f', fg: '#ffd98a' },
       { element: 'acqua', bg: '#205f8f', fg: '#bfeaff' },
@@ -1695,7 +1694,7 @@ export function createBoardScene(
     const bannerGroup = new THREE.Group();
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + Math.PI / 16;
-      if (Math.sin(a) > 0.62) continue; // niente striscioni davanti alla camera
+      if (Math.sin(a) > 0.62) continue; // no banners in front of the camera
       const [x, z] = ellipsePoint(RX - 0.16, RZ - 0.16, a);
       const yaw = Math.atan2(-x, -z);
       const banner = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.3, 1, 4), bannerMats[i % 4]);
@@ -1723,7 +1722,7 @@ export function createBoardScene(
     detail(bannerGroup);
     stadium.add(bannerGroup);
 
-    // bandiere elementali su aste alte intorno al bordo
+    // elemental flags on tall poles around the edge
     const flagGroup = new THREE.Group();
     const flagColors = [0xd95f33, 0x3d8fc4, 0x5da653, 0xd9b36a];
     for (let i = 0; i < 12; i++) {
@@ -1755,8 +1754,8 @@ export function createBoardScene(
     detail(flagGroup);
     stadium.add(flagGroup);
 
-    // archi d'ingresso dietro i due dèi: fondo alto e scenografico,
-    // lato camera basso e largo per non coprire il dio vicino
+    // entrance arches behind the two gods: tall and decorative at the back,
+    // low and wide on the camera side so they do not cover the nearby god
     const buildArch = (side: 1 | -1, tall: boolean): void => {
       const arch = new THREE.Group();
       const z = side * (RZ - 1.55);
@@ -1777,13 +1776,13 @@ export function createBoardScene(
       arc.raycast = () => undefined;
       arch.add(arc);
       add(arch, GEO.octa, goldMat, [0, pillarH + 0.2 + pillarX * (tall ? 0.72 : 0.36) + 0.18, z], [0.3, 0.42, 0.3], [0, Math.PI / 4, 0], false);
-      // niente striscione centrale: coprirebbe il dio lontano
+      // no central banner: it would cover the distant god
       stadium.add(arch);
     };
     buildArch(-1, true);
     buildArch(1, false);
 
-    // torce/braciere con fiamme animate intorno al muretto interno
+    // torches and braziers with animated flames around the inner parapet
     const flameOuterMat = new THREE.MeshBasicMaterial({
       color: 0xff7a2a,
       transparent: true,
@@ -1822,7 +1821,7 @@ export function createBoardScene(
     stadium.add(torchGroup);
   }
 
-  // ----- strati della plancia -----
+  // ----- board layers -----
   const boardGroup = new THREE.Group();
   scene.add(boardGroup);
   const emptyLayer = new THREE.Group();
@@ -1872,7 +1871,7 @@ export function createBoardScene(
     }
   }
 
-  // ----- tween / particelle / testi flottanti -----
+  // ----- tweens / particles / floating texts -----
   const tweens: Tween[] = [];
   function addTween(tag: string, dur: number, step: (k: number) => void, done?: () => void, delay = 0): void {
     tweens.push({ elapsed: 0, delay, dur: Math.max(0.001, dur), tag, step, done });
@@ -1949,7 +1948,7 @@ export function createBoardScene(
     floatTexts.push({ sprite, life: 0, maxLife: 1.15, baseScale: scaleMul });
   }
 
-  /** Esultanza del pubblico (onda + salti + braccia via shader). */
+  /** Crowd cheer (wave, jumps and arms via shader). */
   function cheer(strength: number): void {
     if (!animationsEnabled || disposed) return;
     cheerLevel = Math.min(1.7, Math.max(cheerLevel, strength));
@@ -1967,7 +1966,7 @@ export function createBoardScene(
     m.dispose();
   }
 
-  // ----- isolette -----
+  // ----- islets -----
 
   function edgePos(rng: () => number, rMin: number, rMax: number): [number, number] {
     const a = rng() * Math.PI * 2;
@@ -1983,33 +1982,33 @@ export function createBoardScene(
     opts: { foam?: boolean } = {},
   ): THREE.Group {
     const group = new THREE.Group();
-    // superficie con texture procedurale, fianco in terra/roccia
+    // top surface with procedural texture, side in earth/rock
     const topMat = groundMat(LAND_GROUND[kind]);
-    const sideMat = groundMat(kind === 'fuoco' ? 'basalto' : 'terra', rockColor);
+    const sideMat = groundMat(kind === 'fuoco' ? 'basalt' : 'land', rockColor);
     const top = add(group, GEO.hexTop, [sideMat, topMat, sideMat], [0, 0.28, 0]);
     top.castShadow = true;
     top.receiveShadow = true;
-    add(group, GEO.hexRock, groundMat('roccia', rockColor), [0, -0.38, 0]);
-    // bordo colorato del proprietario (o pietra per pozzi/neutri senza padrone)
+    add(group, GEO.hexRock, groundMat('rock', rockColor), [0, -0.38, 0]);
+    // owner-coloured edge (or stone for wells and neutral tiles with no owner)
     const bandColor = owner === null ? 0x9db8a8 : OWNER_COLORS[owner];
     const bandMat = mat(bandColor, owner === null ? 0 : bandColor, owner === null ? 0 : 0.3);
     bandMat.side = THREE.DoubleSide;
     add(group, GEO.hexBand, bandMat, [0, 0.4, 0], [1, 1, 1], [0, 0, 0], false);
-    // filo di luce sul bordo superiore: stacca l'isola dall'acqua
+    // light line on the top edge: separates the islet from the water
     const rimMat = ownedBasic(0xffffff, 0.16);
     const rim = new THREE.Mesh(hexRingGeo, rimMat);
     rim.scale.setScalar(0.97);
     rim.position.y = TOP_Y + 0.008;
     rim.raycast = () => undefined;
     group.add(rim);
-    // schegge rocciose sotto l'isola (dettaglio)
+    // rock shards under the islet (detail)
     const shards = detail(new THREE.Group());
     for (let i = 0; i < 4; i++) {
       const [x, z] = edgePos(rng, 0.2, 0.55);
       add(
         shards,
         GEO.cone,
-        groundMat('roccia', rockColor),
+        groundMat('rock', rockColor),
         [x, -0.6 - rng() * 0.35, z],
         [0.11 + rng() * 0.1, 0.42 + rng() * 0.38, 0.11 + rng() * 0.1],
         [Math.PI + (rng() - 0.5) * 0.5, 0, (rng() - 0.5) * 0.5],
@@ -2020,21 +2019,21 @@ export function createBoardScene(
     const spike = add(
       group,
       GEO.cone,
-      groundMat('roccia', rockColor),
+      groundMat('rock', rockColor),
       [0, -1.12, 0],
       [0.3, 0.85, 0.3],
       [Math.PI, 0, 0],
       false,
     );
     spike.raycast = () => undefined;
-    // ciottoli alla linea di galleggiamento
+    // pebbles at the waterline
     const pebbles = detail(new THREE.Group());
     for (let i = 0; i < 5; i++) {
       const [x, z] = edgePos(rng, 0.78, 0.9);
       add(pebbles, GEO.rock, mat(0xa89a86, 0, 0, 1, true), [x, 0.1, z], [0.09 + rng() * 0.07, 0.06 + rng() * 0.05, 0.09 + rng() * 0.07], [rng(), rng() * 3, rng()], false);
     }
     group.add(pebbles);
-    // schiuma animata intorno all'isoletta (due anelli che pulsano sfalsati)
+    // animated foam around the islet (two staggered pulsing rings)
     if (opts.foam !== false) {
       const phase = rng() * Math.PI * 2;
       for (let i = 0; i < 2; i++) {
@@ -2061,7 +2060,7 @@ export function createBoardScene(
     return _dummy.matrix.clone();
   }
 
-  /** Ciuffi d'erba instanced che ondeggiano col vento (qualità: conteggio ridotto). */
+  /** Instanced grass tufts swaying in the wind (quality: reduced count). */
   function addGrassPatch(
     parent: THREE.Object3D,
     rng: () => number,
@@ -2106,7 +2105,7 @@ export function createBoardScene(
   })();
   const FLOWER_COLORS = [0xff8fab, 0xffd24d, 0xffffff, 0xb48ce8, 0xff7a5e, 0x7ac7ff];
 
-  /** Fiori instanced: steli + testoline colorate. */
+  /** Instanced flowers: stems and small coloured heads. */
   function addFlowerPatch(parent: THREE.Object3D, rng: () => number, count: number): void {
     const spots: { x: number; z: number; h: number; color: number; s: number }[] = [];
     for (let i = 0; i < count; i++) {
@@ -2165,12 +2164,12 @@ export function createBoardScene(
     parent.add(bush);
   }
 
-  /** Albero dettagliato: tronco con rami, chioma a più sfere toon, frutti. */
+  /** Detailed tree: trunk with branches, toon-sphere canopy, fruit. */
   function addTree(parent: THREE.Object3D, x: number, z: number, s: number, leafColor: number, rng: () => number): void {
     const tree = new THREE.Group();
     tree.position.set(x, TOP_Y, z);
     tree.rotation.y = rng() * Math.PI * 2;
-    const trunkMat = groundMat('terra', 0x9a6a42);
+    const trunkMat = groundMat('land', 0x9a6a42);
     add(tree, new THREE.CylinderGeometry(0.045 * s, 0.085 * s, 0.52 * s, 8), trunkMat, [0, 0.26 * s, 0], [1, 1, 1], [0, 0, (rng() - 0.5) * 0.14]);
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + rng();
@@ -2184,7 +2183,7 @@ export function createBoardScene(
         false,
       );
     }
-    // radici affioranti
+    // exposed roots
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + rng();
       add(tree, GEO.cone, trunkMat, [Math.cos(a) * 0.1 * s, 0.04 * s, Math.sin(a) * 0.1 * s], [0.045 * s, 0.16 * s, 0.045 * s], [Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9], false);
@@ -2201,7 +2200,7 @@ export function createBoardScene(
     canopy.forEach(([cx, cy, cz, cr], i) => {
       add(tree, GEO.sphere, leafMats[i % leafMats.length], [cx * s, cy * s, cz * s], [cr * s, cr * 0.88 * s, cr * s]);
     });
-    // frutti
+    // fruit
     const fruitMat = mat(rng() > 0.5 ? 0xff6a4b : 0xffb347, 0xff8a3c, 0.25);
     const fruits = detail(new THREE.Group());
     for (let i = 0; i < 7; i++) {
@@ -2218,7 +2217,7 @@ export function createBoardScene(
     const pine = new THREE.Group();
     pine.position.set(x, TOP_Y, z);
     pine.rotation.y = rng() * Math.PI * 2;
-    add(pine, new THREE.CylinderGeometry(0.04 * s, 0.07 * s, 0.42 * s, 8), groundMat('terra', 0x8a5f3a), [0, 0.21 * s, 0]);
+    add(pine, new THREE.CylinderGeometry(0.04 * s, 0.07 * s, 0.42 * s, 8), groundMat('land', 0x8a5f3a), [0, 0.21 * s, 0]);
     const greens = [0x2f6d46, 0x35784c, 0x2a6340, 0x3e8b57];
     for (let i = 0; i < 4; i++) {
       const r = (0.34 - i * 0.07) * s;
@@ -2233,7 +2232,7 @@ export function createBoardScene(
     const palm = new THREE.Group();
     palm.position.set(x, TOP_Y, z);
     palm.rotation.y = rng() * Math.PI * 2;
-    const trunkMat = groundMat('terra', 0xb08a5e);
+    const trunkMat = groundMat('land', 0xb08a5e);
     let px = 0;
     let py = 0;
     for (let i = 0; i < 4; i++) {
@@ -2265,14 +2264,14 @@ export function createBoardScene(
     const skin = mat(0x4f9e6b);
     const skinDark = mat(0x3e8b57);
     add(cactus, GEO.capsule, skin, [0, 0.34 * s, 0], [0.19 * s, 0.4 * s, 0.19 * s]);
-    // costolature
+    // ribs
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
       add(cactus, GEO.cylinder, skinDark, [Math.cos(a) * 0.095 * s, 0.36 * s, Math.sin(a) * 0.095 * s], [0.016 * s, 0.52 * s, 0.016 * s], [0, 0, 0], false);
     }
     add(cactus, GEO.capsule, skin, [0.2 * s, 0.42 * s, 0], [0.11 * s, 0.24 * s, 0.11 * s], [0, 0, -0.45]);
     add(cactus, GEO.capsule, skinDark, [-0.19 * s, 0.32 * s, 0], [0.1 * s, 0.19 * s, 0.1 * s], [0, 0, 0.45]);
-    // corona di fiori
+    // flower crown
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
       add(cactus, GEO.sphere, mat(i % 2 ? 0xff8fab : 0xffd24d, 0xff8fab, 0.2), [Math.cos(a) * 0.07 * s, 0.78 * s, Math.sin(a) * 0.07 * s], [0.045 * s, 0.04 * s, 0.045 * s], [0, 0, 0], false);
@@ -2308,7 +2307,7 @@ export function createBoardScene(
       }
       const [rx, rz] = edgePos(rng, 0.5, 0.7);
       addRock(extra, rx, rz, 0.15, rng);
-      // pietre di un sentiero
+      // stones of a path
       const pathAngle = rng() * Math.PI * 2;
       for (let i = 0; i < 5; i++) {
         const r = 0.3 + i * 0.13;
@@ -2316,7 +2315,7 @@ export function createBoardScene(
         add(
           extra,
           GEO.disc,
-          groundMat('sabbia', 0xf7e8c0),
+          groundMat('sand', 0xf7e8c0),
           [Math.cos(a) * r, TOP_Y + 0.012, Math.sin(a) * r],
           [0.13 - i * 0.012, 0.025, 0.105 - i * 0.01],
           [0, rng() * 3, 0],
@@ -2343,9 +2342,9 @@ export function createBoardScene(
       }
       const [rx, rz] = edgePos(rng, 0.52, 0.72);
       addRock(extra, rx, rz, 0.19, rng, 0x8a9a86);
-      // ceppo con anelli
+      // stump with rings
       const [sx, sz] = edgePos(rng, 0.5, 0.68);
-      add(extra, GEO.cylinder, groundMat('terra', 0xa87a4e), [sx, TOP_Y + 0.09, sz], [0.15, 0.18, 0.15]);
+      add(extra, GEO.cylinder, groundMat('land', 0xa87a4e), [sx, TOP_Y + 0.09, sz], [0.15, 0.18, 0.15]);
       add(extra, GEO.disc, mat(0xf2dfba), [sx, TOP_Y + 0.185, sz], [0.13, 0.02, 0.13], [0, 0, 0], false);
     } else if (type === 'fuoco') {
       const [vx, vz] = edgePos(rng, 0.44, 0.54);
@@ -2360,12 +2359,12 @@ export function createBoardScene(
       lavaMat.userData.disposeWithGroup = true;
       pulseFx.push({ mat: lavaMat, phase: rng() * Math.PI * 2, base: 1.5, amp: 0.55, root: group });
       const coneGeo = new THREE.CylinderGeometry(0.16, 0.4, 0.44, 10);
-      const coneTop = add(volcano, coneGeo, groundMat('basalto', 0xc9a08a), [0, 0.22, 0]);
+      const coneTop = add(volcano, coneGeo, groundMat('basalt', 0xc9a08a), [0, 0.22, 0]);
       coneTop.castShadow = true;
       add(volcano, GEO.torus, mat(0x4c342c, 0, 0, 1, true), [0, 0.45, 0], [0.17, 0.17, 0.17], [Math.PI / 2, 0, 0], false);
       const lavaPool = add(volcano, GEO.disc, lavaMat, [0, 0.455, 0], [0.155, 0.035, 0.155], [0, 0, 0], false);
       lavaPool.raycast = () => undefined;
-      // rivoli di lava lungo i fianchi
+      // lava streams down the flanks
       for (let i = 0; i < 4; i++) {
         const a = rng() * Math.PI * 2;
         const stream = new THREE.Mesh(GEO.plane, lavaMat);
@@ -2383,7 +2382,7 @@ export function createBoardScene(
         add(volcano, GEO.cone, mat(0x2e201c, 0xff5a1a, 0.12, 1, true), [Math.cos(a) * rr, 0.14 + rng() * 0.1, Math.sin(a) * rr], [0.09 + rng() * 0.05, 0.34 + rng() * 0.26, 0.09 + rng() * 0.05], [(rng() - 0.5) * 0.45, 0, (rng() - 0.5) * 0.45]);
       }
       props.add(volcano);
-      // crepe incandescenti sul terreno
+      // glowing cracks in the ground
       for (let i = 0; i < 5; i++) {
         const [x, z] = edgePos(rng, 0.3, 0.76);
         const crack = new THREE.Mesh(GEO.plane, lavaMat);
@@ -2393,11 +2392,11 @@ export function createBoardScene(
         crack.raycast = () => undefined;
         extra.add(crack);
       }
-      // pozza di lava secondaria
+      // secondary lava pool
       const [lx, lz] = edgePos(rng, 0.52, 0.66);
       const pool = add(extra, GEO.disc, lavaMat, [lx, TOP_Y + 0.016, lz], [0.19, 0.03, 0.16], [0, rng() * 3, 0], false);
       pool.raycast = () => undefined;
-      // rocce di ossidiana e cristalli di brace
+      // obsidian rocks and ember crystals
       for (let i = 0; i < 6; i++) {
         const [x, z] = edgePos(rng, 0.38, 0.78);
         add(extra, GEO.rock, mat(0x3e2a24, 0xff5a1a, rng() > 0.55 ? 0.5 : 0.08, 1, true), [x, TOP_Y + 0.05, z], [0.1 + rng() * 0.06, 0.08 + rng() * 0.05, 0.1], [rng(), rng() * 3, rng()], false);
@@ -2406,7 +2405,7 @@ export function createBoardScene(
         const [x, z] = edgePos(rng, 0.45, 0.72);
         add(extra, GEO.octa, mat(0xffb347, 0xff7a2a, 1.1), [x, TOP_Y + 0.11, z], [0.055, 0.15, 0.055], [(rng() - 0.5) * 0.5, rng() * 3, (rng() - 0.5) * 0.5], false);
       }
-      // albero morto
+      // dead tree
       const [dx, dz] = edgePos(rng, 0.58, 0.7);
       const dead = new THREE.Group();
       dead.position.set(dx, TOP_Y, dz);
@@ -2418,8 +2417,8 @@ export function createBoardScene(
       addGrassPatch(group, rng, 130);
       addFlowerPatch(group, rng, 26);
       const [px, pz] = edgePos(rng, 0.38, 0.46);
-      // riva sabbiosa + laghetto
-      add(props, GEO.disc, groundMat('sabbia', 0xffffff), [px, TOP_Y + 0.01, pz], [0.44, 0.025, 0.44], [0, 0, 0], false);
+      // sandy shore and pond
+      add(props, GEO.disc, groundMat('sand', 0xffffff), [px, TOP_Y + 0.01, pz], [0.44, 0.025, 0.44], [0, 0, 0], false);
       const pondMat = new THREE.MeshToonMaterial({
         color: 0x3db8d8,
         emissive: 0x2e9fc9,
@@ -2432,7 +2431,7 @@ export function createBoardScene(
       pulseFx.push({ mat: pondMat, phase: rng() * Math.PI * 2, base: 0.45, amp: 0.16, root: group });
       const pond = add(props, GEO.disc, pondMat, [px, TOP_Y + 0.028, pz], [0.38, 0.03, 0.38], [0, 0, 0], false);
       pond.raycast = () => undefined;
-      // increspature che si allargano
+      // spreading ripples
       for (let i = 0; i < 2; i++) {
         const rippleMat = ownedBasic(0xeaffff, 0.5);
         const ripple = new THREE.Mesh(GEO.torus, rippleMat);
@@ -2442,7 +2441,7 @@ export function createBoardScene(
         group.add(ripple);
         rippleFx.push({ mesh: ripple, mat: rippleMat, phase: rng(), baseScale: 0.3, root: group });
       }
-      // canneti instanced intorno al laghetto + tife
+      // instanced reeds around the pond and cattails
       addGrassPatch(group, rng, 80, reedGeo, { x: px, z: pz, rMin: 0.36, rMax: 0.52 });
       for (let i = 0; i < 6; i++) {
         const a = rng() * Math.PI * 2;
@@ -2453,7 +2452,7 @@ export function createBoardScene(
         add(extra, GEO.cylinder, mat(0x4f9e6b), [x, TOP_Y + h / 2, z], [0.016, h, 0.016], [(rng() - 0.5) * 0.22, 0, (rng() - 0.5) * 0.22], false);
         add(extra, GEO.capsule, mat(0x8a6238), [x, TOP_Y + h + 0.05, z], [0.07, 0.1, 0.07], [0, 0, 0], false);
       }
-      // ninfee con fiori
+      // water lilies with flowers
       for (let i = 0; i < 4; i++) {
         const a = rng() * Math.PI * 2;
         const r = rng() * 0.24;
@@ -2468,11 +2467,11 @@ export function createBoardScene(
           add(extra, GEO.sphere, mat(0xffd24d, 0xffc93c, 0.4), [x, TOP_Y + 0.1, z], [0.028, 0.028, 0.028], [0, 0, 0], false);
         }
       }
-      // salice piangente stilizzato
+      // stylized weeping willow
       const [tx, tz] = edgePos(rng, 0.6, 0.7);
       const willow = new THREE.Group();
       willow.position.set(tx, TOP_Y, tz);
-      add(willow, new THREE.CylinderGeometry(0.04, 0.08, 0.5, 8), groundMat('terra', 0x9a6a42), [0, 0.25, 0], [1, 1, 1], [0, 0, 0.1]);
+      add(willow, new THREE.CylinderGeometry(0.04, 0.08, 0.5, 8), groundMat('land', 0x9a6a42), [0, 0.25, 0], [1, 1, 1], [0, 0, 0.1]);
       add(willow, GEO.sphere, mat(0x63c48a), [0, 0.72, 0], [0.34, 0.3, 0.34]);
       for (let i = 0; i < 7; i++) {
         const a = (i / 7) * Math.PI * 2 + rng() * 0.4;
@@ -2482,12 +2481,12 @@ export function createBoardScene(
       const [rx, rz] = edgePos(rng, 0.55, 0.72);
       addRock(extra, rx, rz, 0.14, rng, 0x8aa8a0);
     } else {
-      // deserto
+      // desert
       addGrassPatch(group, rng, 95, dryGrassGeo);
-      // dune morbide
+      // soft dunes
       for (let i = 0; i < 3; i++) {
         const [dx, dz] = edgePos(rng, 0.28, 0.52);
-        add(props, GEO.sphere, groundMat('sabbia', 0xfff2d0), [dx, TOP_Y - 0.1 - i * 0.02, dz], [0.5 - i * 0.09, 0.2 - i * 0.03, 0.42 - i * 0.07], [0, rng() * 3, 0]);
+        add(props, GEO.sphere, groundMat('sand', 0xfff2d0), [dx, TOP_Y - 0.1 - i * 0.02, dz], [0.5 - i * 0.09, 0.2 - i * 0.03, 0.42 - i * 0.07], [0, rng() * 3, 0]);
       }
       const [cx, cz] = edgePos(rng, 0.54, 0.68);
       addCactus(props, cx, cz, 1, rng);
@@ -2506,7 +2505,7 @@ export function createBoardScene(
         const [x, z] = edgePos(rng, 0.4, 0.78);
         addRock(extra, x, z, 0.1 + rng() * 0.07, rng, 0xc9a06b);
       }
-      // ossa sbiancate
+      // bleached bones
       const [bx, bz] = edgePos(rng, 0.48, 0.66);
       const bones = new THREE.Group();
       bones.position.set(bx, TOP_Y + 0.03, bz);
@@ -2516,7 +2515,7 @@ export function createBoardScene(
       add(bones, GEO.sphere, mat(0xf7efdc), [0.09, 0.02, -0.15], [0.055, 0.045, 0.055], [0, 0, 0], false);
       add(bones, GEO.torus, mat(0xf2e3c4), [0.16, 0.05, 0.1], [0.11, 0.11, 0.11], [0.4, 0.6, 0], false);
       extra.add(bones);
-      // fiori del deserto sparsi
+      // scattered desert flowers
       for (let i = 0; i < 6; i++) {
         const [x, z] = edgePos(rng, 0.4, 0.78);
         add(extra, GEO.sphere, mat(FLOWER_COLORS[Math.floor(rng() * FLOWER_COLORS.length)]), [x, TOP_Y + 0.05, z], [0.04, 0.035, 0.04], [0, 0, 0], false);
@@ -2533,7 +2532,7 @@ export function createBoardScene(
     const group = islandBase('well', null, 0x8a9a7a, rng);
     addGrassPatch(group, rng, 90);
     addFlowerPatch(group, rng, 20);
-    add(group, GEO.cylinder, groundMat('roccia', 0xb8c0c4), [0, TOP_Y + 0.06, 0], [0.52, 0.15, 0.52]);
+    add(group, GEO.cylinder, groundMat('rock', 0xb8c0c4), [0, TOP_Y + 0.06, 0], [0.52, 0.15, 0.52]);
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
       add(group, GEO.box, mat(i % 2 ? 0x9aa8ac : 0xb8c4c8, 0, 0, 1, true), [Math.cos(a) * 0.5, TOP_Y + 0.15, Math.sin(a) * 0.5], [0.2, 0.13, 0.14], [0, -a, 0], false);
@@ -2576,8 +2575,8 @@ export function createBoardScene(
     add(crystals, GEO.octa, crystalMat, [-0.27, -0.06, -0.08], [0.12, 0.4, 0.12], [-0.15, 0, 0.42], false);
     add(crystals, GEO.octa, mat(0xbfeaff, 0x7ad4ff, 1.0, 0.95), [0.08, -0.14, -0.24], [0.09, 0.3, 0.09], [0.35, 0, -0.15], false);
     group.add(crystals);
-    // Sfera di elisir: la carica del pozzo, sospesa sopra il cristallo.
-    // Visibile e pulsante da carico; nascosta (cristallo fioco) da scarico.
+    // Elixir orb: the well's charge, suspended above the crystal.
+    // Visible and pulsing when charged; hidden (dim crystal) when empty.
     const elixir = new THREE.Group();
     elixir.position.y = TOP_Y + 1.92;
     const orbMat = new THREE.MeshBasicMaterial({ color: 0x9be7f2 });
@@ -2623,13 +2622,13 @@ export function createBoardScene(
     statue.scale.setScalar(1.28);
     group.add(statue);
 
-    const stone = groundMat('roccia', 0xd8cfc0);
-    const stoneDark = groundMat('roccia', 0xa89a86);
+    const stone = groundMat('rock', 0xd8cfc0);
+    const stoneDark = groundMat('rock', 0xa89a86);
     const stoneLight = mat(0xf2e8d8);
     const accent = mat(color, color, 0.3);
     const gold = mat(0xe8c872, 0xe8c872, 0.4);
 
-    // base rocciosa monumentale con gradini e massi
+    // monumental rocky base with steps and boulders
     add(statue, GEO.cylinder, stoneDark, [0, 0.12, 0], [0.58, 0.24, 0.58]);
     add(statue, GEO.cylinder, stone, [0, 0.3, 0], [0.48, 0.16, 0.48]);
     for (let i = 0; i < 3; i++) {
@@ -2639,7 +2638,7 @@ export function createBoardScene(
       const a = (i / 6) * Math.PI * 2 + 0.4;
       add(statue, GEO.rock, stoneDark, [Math.cos(a) * 0.56, 0.1, Math.sin(a) * 0.56], [0.16, 0.13, 0.15], [rng(), rng() * 3, rng()], false);
     }
-    // pilastri laterali con capitelli e stendardi del proprietario
+    // side pillars with capitals and the owner's banners
     for (const side of [-1, 1]) {
       add(statue, GEO.box, stoneDark, [side * 0.62, 0.18, 0.18], [0.2, 0.36, 0.2]);
       add(statue, GEO.cylinder, stone, [side * 0.62, 0.85, 0.18], [0.09, 1.05, 0.09]);
@@ -2651,7 +2650,7 @@ export function createBoardScene(
       add(statue, GEO.cone, accent, [side * 0.62, 0.6, 0.04], [0.1, 0.2, 0.03], [Math.PI, 0, 0], false);
     }
 
-    // veste lunga con pieghe, fascia e cintura
+    // long robe with folds, sash and belt
     add(statue, new THREE.CylinderGeometry(0.21, 0.44, 0.92, 14), stoneLight, [0, 0.82, 0]);
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2;
@@ -2660,7 +2659,7 @@ export function createBoardScene(
     add(statue, GEO.box, accent, [0, 1.02, -0.27], [0.17, 0.72, 0.06], [0.12, 0, 0.5], false);
     add(statue, GEO.torus, gold, [0, 1.2, 0], [0.27, 0.27, 0.27], [Math.PI / 2, 0, 0], false);
     add(statue, GEO.octa, accent, [0, 1.2, -0.29], [0.06, 0.09, 0.04], [0, 0, 0], false);
-    // torso, pettorale e spallacci
+    // torso, breastplate and pauldrons
     add(statue, GEO.capsule, stoneLight, [0, 1.42, 0], [0.44, 0.4, 0.4]);
     add(statue, GEO.box, stone, [0, 1.46, -0.24], [0.42, 0.42, 0.1], [0.1, 0, 0], false);
     add(statue, GEO.octa, accent, [0, 1.5, -0.32], [0.08, 0.12, 0.05], [0, 0, 0], false);
@@ -2668,7 +2667,7 @@ export function createBoardScene(
       add(statue, GEO.sphere, stone, [side * 0.34, 1.62, 0], [0.17, 0.14, 0.17]);
       add(statue, GEO.torus, gold, [side * 0.34, 1.56, 0], [0.15, 0.15, 0.15], [Math.PI / 2, 0, 0], false);
     }
-    // braccia modellate: una alzata verso la sfera, una con scettro/ramo
+    // modelled arms: one raised toward the orb, one holding a sceptre or branch
     add(statue, GEO.cylinder, stoneLight, [0.44, 1.62, -0.04], [0.075, 0.46, 0.075], [0.2, 0, -0.85]);
     add(statue, GEO.cylinder, stoneLight, [0.62, 1.82, -0.1], [0.065, 0.4, 0.065], [0.15, 0, -0.25]);
     add(statue, GEO.sphere, stoneLight, [0.68, 2.02, -0.13], [0.085, 0.085, 0.085], [0, 0, 0], false);
@@ -2692,7 +2691,7 @@ export function createBoardScene(
     const orb = add(statue, GEO.sphere, mat(color, color, 1.25), [0.72, 2.18, -0.16], [0.15, 0.15, 0.15], [0, 0, 0], false);
     add(statue, GEO.torus, gold, [0.72, 2.18, -0.16], [0.21, 0.21, 0.21], [0.7, 0.4, 0], false);
 
-    // testa: volto, naso, sopracciglia, occhi luminosi, capelli
+    // head: face, nose, eyebrows, glowing eyes, hair
     add(statue, GEO.cylinder, stoneLight, [0, 1.78, 0], [0.11, 0.18, 0.11], [0, 0, 0], false);
     add(statue, GEO.sphere, stoneLight, [0, 1.98, 0], [0.23, 0.27, 0.23]);
     add(statue, GEO.cone, stoneLight, [0, 1.94, -0.24], [0.045, 0.14, 0.045], [-Math.PI / 2.2, 0, 0], false);
@@ -2706,14 +2705,14 @@ export function createBoardScene(
       add(statue, GEO.sphere, hairMat, [side * 0.18, 2.14, 0.08], [0.13, 0.11, 0.13], [0, 0, 0], false);
     }
     add(statue, GEO.sphere, hairMat, [0, 2.2, 0.1], [0.22, 0.13, 0.2], [0, 0, 0], false);
-    // corona e aureola
+    // crown and halo
     add(statue, GEO.torus, gold, [0, 2.2, 0], [0.2, 0.2, 0.2], [Math.PI / 2, 0, 0], false);
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
       add(statue, GEO.cone, gold, [Math.cos(a) * 0.19, 2.34, Math.sin(a) * 0.19], [0.045, 0.16, 0.045], [0, 0, 0], false);
     }
     const halo = add(statue, GEO.torus, mat(color, color, 1.15), [0, 2.46, 0.05], [0.38, 0.38, 0.38], [Math.PI / 2.6, 0, 0], false);
-    // ali a piume stratificate dietro le spalle
+    // layered feather wings behind the shoulders
     for (const side of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
         add(
@@ -2727,7 +2726,7 @@ export function createBoardScene(
         );
       }
     }
-    // corona distintiva: raggi di sole (giocatore 0) o corna con foglie (giocatore 1)
+    // distinctive crown: sun rays (player 0) or horns with leaves (player 1)
     if (owner === 0) {
       for (let i = 0; i < 9; i++) {
         const a = (i / 8 - 0.5) * Math.PI * 1.15;
@@ -2741,7 +2740,7 @@ export function createBoardScene(
         add(statue, GEO.sphere, mat(0x5da653), [side * 0.3, 2.3, 0.1], [0.12, 0.1, 0.12], [0, 0, 0], false);
       }
     }
-    // bracieri con fiamme pulsanti ai lati del piedistallo
+    // braziers with pulsing flames on the sides of the pedestal
     for (const side of [-1, 1]) {
       add(group, GEO.cylinder, mat(0x6e5a44), [side * 0.7, TOP_Y + 0.16, -0.44], [0.09, 0.32, 0.09]);
       add(group, GEO.cylinder, mat(0x8a6a4a), [side * 0.7, TOP_Y + 0.36, -0.44], [0.15, 0.09, 0.15]);
@@ -2764,7 +2763,7 @@ export function createBoardScene(
     return { group, orb, halo, badge };
   }
 
-  // ----- figurine creature / strutture -----
+  // ----- creature and structure figures -----
 
   interface BuiltFigure {
     group: THREE.Group;
@@ -2787,7 +2786,7 @@ export function createBoardScene(
     const wings: THREE.Object3D[] = [];
     let tail: THREE.Object3D | null = null;
 
-    // materiale clonato per figurina (con cache): serve per il flash da danno
+    // material cloned per figure (cached): used for the damage flash
     const cmCache = new Map<string, THREE.MeshToonMaterial>();
     const cm = (color: number, emissive = 0, intensity = 0, opacity = 1): THREE.MeshToonMaterial => {
       const key = `${color}|${emissive}|${intensity}|${opacity}`;
@@ -2815,18 +2814,18 @@ export function createBoardScene(
     const glowMat = cm(pal.glow, pal.glow, 1.0);
 
     const group = new THREE.Group();
-    // base disco del proprietario
+    // owner's disc base
     add(group, GEO.disc, mat(ownerColor, ownerColor, 0.22), [0, 0.045, 0], [0.43, 0.09, 0.43]);
     add(group, GEO.torus, mat(ownerColor, ownerColor, 0.45), [0, 0.1, 0], [0.43, 0.43, 0.43], [Math.PI / 2, 0, 0], false);
-    // anello interno del colore elemento: lettura immediata in campo
+    // inner ring in the element colour: instant readability on the board
     add(group, GEO.torus, mat(pal.glow, pal.glow, 0.65), [0, 0.105, 0], [0.33, 0.33, 0.33], [Math.PI / 2, 0, 0], false);
     const body = new THREE.Group();
     body.position.y = 0.09;
     group.add(body);
 
     const kind = silhouetteOf(def);
-    const taunt = creature.keywords.includes('provocazione');
-    const ranged = creature.keywords.includes('distanza');
+    const taunt = creature.keywords.includes('taunt');
+    const ranged = creature.keywords.includes('ranged');
     let badgeY = 1.45;
     let hover = false;
 
@@ -2836,19 +2835,19 @@ export function createBoardScene(
     let specialFigure = false;
     let idleAmp = 1;
 
-    // helper per figurine speciali modellate in 3D: ogni unità (creatura o
-    // struttura) ha la sua figurina dedicata e riconoscibile, coerente con
-    // la sua illustrazione; niente silhouette generiche per le unità.
+    // helper for special 3D-modelled figures: every unit (creature or
+    // structure) has its own recognizable figure, consistent with
+    // its illustration; no generic silhouettes for units.
     const rngFigure = seededRng(
       [...def.id].reduce((acc, ch) => (Math.imul(acc, 31) + ch.charCodeAt(0)) | 0, 17),
     );
-    // ===== Kit figurine chibi (restyling anti-slop) =====
-    // Principi: proporzioni uniformi e curate (testa grande ~40% dell'altezza,
-    // corpo compatto, arti corti), silhouette pulite da poche forme grandi,
-    // palette ristretta per personaggio (3-4 colori dall'illustrazione),
-    // occhi grandi coerenti con riflesso, 1-2 dettagli firma, contorno scuro
-    // sottile (passata outline in fondo) e idle (respiro/bob/ali/coda).
-    // Fronte della figurina: -z. badgeY/bubbleY/scaleBoost regolati per archetipo.
+    // ===== Chibi figure kit (anti-slop restyle) =====
+    // Principles: uniform, curated proportions (large head ~40% of the height,
+    // compact body, short limbs), clean silhouettes from a few large shapes,
+    // a restricted palette per character (3-4 colours from the illustration),
+    // big eyes with matching highlights, 1-2 signature details, a thin dark
+    // outline (an outline pass at the end) and idle motion (breathing, bob, wings, tail).
+    // Front of the figure: -z. badgeY/bubbleY/scaleBoost tuned per archetype.
     type Mat = THREE.MeshToonMaterial;
     const M = (color: number, emissive = 0, intensity = 0, opacity = 1): Mat =>
       cm(color, emissive, intensity, opacity);
@@ -2871,11 +2870,11 @@ export function createBoardScene(
       add(body, GEO.octa, m, [x, y, z], [sx, sy, sz], rot);
     const ring = (m: Mat, x: number, y: number, z: number, r: number, rot: V3 = [Math.PI / 2, 0, 0]): THREE.Mesh =>
       add(body, GEO.torus, m, [x, y, z], [r, r, r], rot, false);
-    /** Cilindro conico (gonne, tronchi, torri): raggio alto/basso veri. */
+    /** Tapered cylinder (skirts, trunks, towers): true top and bottom radius. */
     const taper = (m: Mat, x: number, y: number, z: number, rTop: number, rBot: number, h: number, rot: V3 = [0, 0, 0]): THREE.Mesh =>
       add(body, new THREE.CylinderGeometry(rTop, rBot, h, 14), m, [x, y, z], [1, 1, 1], rot);
 
-    /** Segmento capsula tra due punti (braccia, rami): mani sempre a contatto. */
+    /** Capsule segment between two points (arms, branches): ends always joined. */
     const limb = (m: Mat, from: V3, to: V3, r: number): THREE.Mesh => {
       const a = new THREE.Vector3(...from);
       const b = new THREE.Vector3(...to);
@@ -2914,7 +2913,7 @@ export function createBoardScene(
       for (const side of [-1, 1]) noOl(ball(M(0xf2a48a, 0, 0, 0.85), side * spread, y, z, 0.045, 0.032, 0.02));
     };
 
-    /** Ali piumate/membranose: due forme grandi per lato, registrate per il flap. */
+    /** Feathered or membranous wings: two large shapes per side, registered for the flap. */
     const wingsPair = (y: number, z: number, mWing: Mat, mTip: Mat, len = 0.62, bat = false): void => {
       for (const side of [-1, 1]) {
         const wing = new THREE.Group();
@@ -2932,7 +2931,7 @@ export function createBoardScene(
         wings.push(wing);
       }
     };
-    /** Coda come gruppo animato (sway in applyCreatureVisual). */
+    /** Tail as an animated group (sway in applyCreatureVisual). */
     const makeTail = (x: number, y: number, z: number, build: (t: THREE.Group) => void): void => {
       const t = new THREE.Group();
       t.position.set(x, y, z);
@@ -2956,7 +2955,7 @@ export function createBoardScene(
       handR?: V3;
       noArms?: boolean;
     }
-    /** Umanoide chibi: testa r=0.30, torso compatto, arti corti. Ritorna la Y della testa. */
+    /** Chibi humanoid: head r=0.30, compact torso, short limbs. Returns the head Y. */
     const chibi = (main: Mat, dark: Mat, light: Mat, opts: ChibiOpts = {}): number => {
       const skin = M(opts.skin ?? 0xf2d5b8);
       if (opts.robe || opts.dress) {
@@ -3073,7 +3072,7 @@ export function createBoardScene(
     };
 
     interface QuadOpts { mood?: Mood; belly?: number; headY?: number; bodyY?: number; bulky?: number }
-    /** Quadrupede chibi: corpo tondo, testa grande davanti, zampe corte. */
+    /** Chibi quadruped: round body, big head in front, short legs. */
     const quadruped = (main: Mat, dark: Mat, light: Mat, opts: QuadOpts = {}): void => {
       const bulky = opts.bulky ?? 1;
       const bodyY = opts.bodyY ?? 0.52;
@@ -3109,7 +3108,7 @@ export function createBoardScene(
         cyl(m, side * 0.26, y + 0.18, -0.5, 0.022, 0.24, [0.5, 0, side * -0.8]);
       }
     };
-    /** Volatile chibi: corpo a uovo, testa grande, becco, ali e coda a ventaglio. */
+    /** Chibi flyer: egg-shaped body, big head, beak, wings and a fan tail. */
     const bird = (main: Mat, dark: Mat, light: Mat, opts: { crest?: number; beak?: number; wingLen?: number } = {}): void => {
       hover = true;
       ball(main, 0, 0.62, 0.02, 0.31, 0.34, 0.4);
@@ -3131,7 +3130,7 @@ export function createBoardScene(
       badgeY = 1.72;
       bubbleY = 0.8;
     };
-    /** Golem chibi: torso massiccio, braccia lunghe fino a terra, testa piccola incassata. */
+    /** Chibi golem: massive torso, long arms reaching the ground, small sunken head. */
     const golem = (main: Mat, dark: Mat, core: number, opts: { cracks?: boolean } = {}): void => {
       for (const side of [-1, 1]) {
         caps(dark, side * 0.2, 0.18, 0, 0.13, 0.3);
@@ -3153,7 +3152,7 @@ export function createBoardScene(
       bubbleY = 0.8;
       bubbleScale = [0.78, 0.85, 0.72];
     };
-    /** Base strutture: piedistallo di pietra coerente + tetto/elemento firma sopra. */
+    /** Structure base: matching stone pedestal, plus roof or signature element on top. */
     const structureBase = (stone: number, trim: number): void => {
       taper(M(stone), 0, 0.42, 0, 0.4, 0.5, 0.84);
       cyl(M(trim), 0, 0.88, 0, 0.46, 0.1);
@@ -3171,45 +3170,45 @@ export function createBoardScene(
     if (id === 'n-recluta') {
       chibi(M(0x9a7a52), M(0x6b4a2f), lightMat, { belly: 0xcbb086 });
       hairCap(0x6b4429);
-      ball(M(0x7d9b5a), 0, 0.72, 0.3, 0.24, 0.3, 0.16); // zaino
-      cyl(M(0xb8a888), 0, 1.0, 0.34, 0.09, 0.4, [0, 0, Math.PI / 2]); // rotolo coperta
+      ball(M(0x7d9b5a), 0, 0.72, 0.3, 0.24, 0.3, 0.16); // backpack
+      cyl(M(0xb8a888), 0, 1.0, 0.34, 0.09, 0.4, [0, 0, Math.PI / 2]); // rolled blanket
       sword(0.5, 0.5);
     } else if (id === 'n-guardiano') {
       chibi(M(0x8a6238), M(0x5b3d28), lightMat, { belly: 0xa87f55 });
-      ball(M(0x7a7f8a), 0, 1.38, 0.02, 0.3, 0.18, 0.29); // elmo a calotta
+      ball(M(0x7a7f8a), 0, 1.38, 0.02, 0.3, 0.18, 0.29); // dome helmet
       beard(0x8a6a4a, 0.34);
       shieldRound(-0.34, 0xa87f55, 0xe8c872);
-      // lanterna firma nella mano destra
+      // signature lantern in the right hand
       cyl(M(0x4c3833), 0.52, 0.62, -0.2, 0.09, 0.2);
       noOl(ball(M(0xffd98a, 0xffc93c, 1.1), 0.52, 0.62, -0.2, 0.065));
       cone(M(0x4c3833), 0.52, 0.78, -0.2, 0.11, 0.12);
     } else if (id === 'n-falco') {
       bird(M(0x9a7a5c), M(0x6b4a2f), M(0xf2e3c4), { beak: 0x4c3833, wingLen: 0.78 });
-      ball(M(0x6b4a2f), 0, 1.14, -0.3, 0.28, 0.2, 0.28); // cappuccio scuro
+      ball(M(0x6b4a2f), 0, 1.14, -0.3, 0.28, 0.2, 0.28); // dark hood
       faceEyes(1.08, -0.58, 0.12, 0.052, 'angry');
     } else if (id === 'n-arciere') {
       chibi(M(0x4f7a3e), M(0x35522a), lightMat, { belly: 0x6da653 });
       hood(0x4f7a3e);
       bow(-0.48);
-      cyl(M(0x7a5230), 0.18, 0.92, 0.3, 0.09, 0.42, [0.3, 0, -0.35]); // faretra
+      cyl(M(0x7a5230), 0.18, 0.92, 0.3, 0.09, 0.42, [0.3, 0, -0.35]); // quiver
       cone(M(0xd8dde6), 0.26, 1.16, 0.36, 0.04, 0.16, [0.3, 0, -0.35]);
     } else if (id === 'n-bruto') {
       chibi(M(0x7d9b5a), M(0x5b4632), lightMat, { belly: 0xa8c686, mood: 'happy' });
       scaleBoost = 1.12;
-      ball(M(0x5b4632), 0, 1.4, 0.06, 0.24, 0.14, 0.24); // ciuffo
-      noOl(ball(M(0xffb7d5), 0.16, 1.48, -0.1, 0.05)); // fiorellino firma
-      ring(M(0x8a5f3a), 0, 0.44, 0, 0.3); // cintura
+      ball(M(0x5b4632), 0, 1.4, 0.06, 0.24, 0.14, 0.24); // tuft
+      noOl(ball(M(0xffb7d5), 0.16, 1.48, -0.1, 0.05)); // signature small flower
+      ring(M(0x8a5f3a), 0, 0.44, 0, 0.3); // belt
     } else if (id === 'n-saggia') {
       chibi(M(0x8a7a68), M(0x5b4a3a), lightMat, { robe: true, skin: 0xecc39b });
       hairCap(0xe8e2d4);
       beard(0xf2ede0, 0.55);
       staff(0.5, 0xbfe8dd);
-      cyl(M(0xf2dfba), -0.42, 0.52, -0.18, 0.07, 0.34, [0.5, 0, 0.4]); // pergamena
+      cyl(M(0xf2dfba), -0.42, 0.52, -0.18, 0.07, 0.34, [0.5, 0, 0.4]); // scroll
     } else if (id === 'n-cavaliere') {
       quadruped(M(0x8a5f3a), M(0x5b3d28), M(0xc9a06b), { belly: 0xa87f55 });
-      ball(M(0x4c3833), 0, 0.92, -0.42, 0.16, 0.3, 0.3); // criniera
-      box(M(0xb48ce8), 0, 0.86, 0.08, 0.52, 0.1, 0.5); // gualdrappa
-      // cavaliere chibi in sella
+      ball(M(0x4c3833), 0, 0.92, -0.42, 0.16, 0.3, 0.3); // mane
+      box(M(0xb48ce8), 0, 0.86, 0.08, 0.52, 0.1, 0.5); // saddle cloth
+      // chibi knight in the saddle
       const rider = new THREE.Group();
       rider.position.set(0, 0.62, 0.08);
       rider.scale.setScalar(0.72);
@@ -3229,9 +3228,9 @@ export function createBoardScene(
     } else if (id === 'n-colosso') {
       golem(M(0x7d8a7a), M(0x55634f), 0xb8e986);
       scaleBoost = 1.18;
-      ball(M(0x5da653), -0.3, 1.42, 0.05, 0.24, 0.16, 0.24); // muschio sul capo
+      ball(M(0x5da653), -0.3, 1.42, 0.05, 0.24, 0.16, 0.24); // moss on the head
       ball(M(0x6db85a), 0.42, 1.05, -0.2, 0.18, 0.14, 0.18);
-      cone(M(0x4f9e57), 0.18, 1.52, -0.1, 0.07, 0.24, [0, 0, -0.4]); // germoglio
+      cone(M(0x4f9e57), 0.18, 1.52, -0.1, 0.07, 0.24, [0, 0, -0.4]); // sprout
     } else if (id === 'n-torre') {
       structureBase(0xcbb894, 0xa87f55);
       taper(M(0xd9c9a8), 0, 1.28, 0, 0.42, 0.46, 0.72);
@@ -3247,39 +3246,39 @@ export function createBoardScene(
     } else if (id === 'n-alchimista') {
       chibi(M(0x8a6a42), M(0x5b4632), lightMat, { belly: 0xb08d5a });
       wideHat(0x6b5232);
-      noOl(ball(M(0x54e0d2, 0x35c4b2, 0.9), -0.18, 1.58, -0.18, 0.07)); // fialette sul cappello
+      noOl(ball(M(0x54e0d2, 0x35c4b2, 0.9), -0.18, 1.58, -0.18, 0.07)); // little vials on the hat
       noOl(ball(M(0xb48ce8, 0x9a6ae0, 0.9), 0.02, 1.64, -0.2, 0.06));
-      ball(M(0x7a5a38), 0, 0.74, 0.3, 0.27, 0.32, 0.18); // zaino alchemico
+      ball(M(0x7a5a38), 0, 0.74, 0.3, 0.27, 0.32, 0.18); // alchemist's backpack
       noOl(ball(M(0x7ad84f, 0x5db83a, 0.9), -0.2, 0.98, 0.34, 0.1, 0.13, 0.1));
       noOl(ball(M(0x9a6ae0, 0x7a4fc9, 0.9), 0.18, 1.02, 0.32, 0.09, 0.12, 0.09));
-      noOl(ball(M(0xffd24d, 0xffb347, 1.0), 0.5, 0.56, -0.22, 0.09, 0.12, 0.09)); // fiasca in mano
+      noOl(ball(M(0xffd24d, 0xffb347, 1.0), 0.5, 0.56, -0.22, 0.09, 0.12, 0.09)); // flask in hand
       cyl(M(0x8a6238), 0.5, 0.72, -0.22, 0.035, 0.12);
     } else if (id === 'n-bardo') {
       chibi(M(0x3e7a8a), M(0x8a4a3a), lightMat, { belly: 0xd9a86a, mood: 'happy' });
       hairCap(0xb85a32);
-      ball(M(0x4f7a3e), 0, 1.42, 0.02, 0.3, 0.15, 0.29); // berretto
-      cone(M(0xf2f2f2), 0.24, 1.62, 0.05, 0.05, 0.34, [0, 0, -0.7]); // piuma
-      // liuto firma tenuto davanti
+      ball(M(0x4f7a3e), 0, 1.42, 0.02, 0.3, 0.15, 0.29); // cap
+      cone(M(0xf2f2f2), 0.24, 1.62, 0.05, 0.05, 0.34, [0, 0, -0.7]); // feather
+      // signature lute held in front
       ball(M(0xc98d4e), 0.05, 0.52, -0.4, 0.3, 0.34, 0.13);
       noOl(ball(M(0x5b3d28), 0.05, 0.56, -0.52, 0.09, 0.09, 0.03));
       box(M(0x8a5f3a), 0.42, 0.92, -0.42, 0.09, 0.62, 0.05, [0, 0, -0.65]);
-      noOl(octa(M(0xffd98a, 0xffc93c, 0.9), -0.42, 1.05, -0.3, 0.05, 0.09, 0.03)); // nota musicale
+      noOl(octa(M(0xffd98a, 0xffc93c, 0.9), -0.42, 1.05, -0.3, 0.05, 0.09, 0.03)); // musical note
     } else if (id === 'n-cacciatore') {
       chibi(M(0x6b5a44), M(0x453723), lightMat, { belly: 0x8a7a5c, mood: 'angry' });
       hairCap(0x453723, true);
-      ring(M(0xa89a86), 0, 0.92, 0, 0.3); // collo di pelliccia
+      ring(M(0xa89a86), 0, 0.92, 0, 0.3); // fur collar
       ball(M(0xa89a86), 0, 0.86, 0.12, 0.34, 0.22, 0.3);
-      // balestra firma
+      // signature crossbow
       box(M(0x7a5230), 0.1, 0.66, -0.48, 0.1, 0.12, 0.62);
       box(M(0x5b3d28), 0.1, 0.7, -0.72, 0.72, 0.06, 0.08, [0, 0.15, 0]);
       cone(M(0xd8dde6), 0.1, 0.68, -0.86, 0.04, 0.16, [-Math.PI / 2, 0, 0]);
-      cyl(M(0x5b4632), -0.2, 0.95, 0.3, 0.09, 0.4, [0.3, 0, 0.35]); // faretra
+      cyl(M(0x5b4632), -0.2, 0.95, 0.3, 0.09, 0.4, [0.3, 0, 0.35]); // quiver
     } else if (id === 'n-regina') {
       hover = true;
       chibi(M(0x2e6f9e), M(0x1d4d6e), lightMat, { dress: true, belly: 0x54a8c9, skin: 0xf6dcc4 });
       hairCap(0x3a2a3a, true);
       crown(0x54e0d2);
-      noOl(ball(M(0xff8fab, 0xff6a8a, 0.5), -0.24, 1.52, -0.14, 0.07)); // conchiglie/coralli in corona
+      noOl(ball(M(0xff8fab, 0xff6a8a, 0.5), -0.24, 1.52, -0.14, 0.07)); // shells and corals as a crown
       noOl(ball(M(0xffb7d5, 0xff8fab, 0.5), 0.24, 1.5, -0.12, 0.06));
       wingsPair(0.92, 0.16, M(0xbfe8f2, 0x8fd4e8, 0.35, 0.92), M(0xe8f7fb, 0xbfe8f2, 0.3, 0.92), 0.72);
       staff(0.52, 0x54e0d2, 1.35);
@@ -3295,9 +3294,9 @@ export function createBoardScene(
       flameOrb(0.52, 0.62, -0.24, 0.1);
     } else if (id === 'f-lanciere') {
       chibi(M(0x4a3436), M(0x2e201c), lightMat, { belly: 0x6e3a30, skin: 0xd9a066, mood: 'angry' });
-      ball(M(0x3a2a2e), 0, 1.34, 0.04, 0.32, 0.26, 0.31); // elmo scuro
+      ball(M(0x3a2a2e), 0, 1.34, 0.04, 0.32, 0.26, 0.31); // dark helmet
       horns(0x2e201c, true);
-      noOl(box(M(0xff7a2a, 0xff5a1a, 1.0), 0, 0.72, -0.28, 0.05, 0.34, 0.03)); // crepa lavica
+      noOl(box(M(0xff7a2a, 0xff5a1a, 1.0), 0, 0.72, -0.28, 0.05, 0.34, 0.03)); // lava crack
       spear(0.52, 0xff8a3c);
       shieldKite(-0.36, 0x4a3436, 0xff7a2a);
     } else if (id === 'f-draghetto') {
@@ -3330,30 +3329,30 @@ export function createBoardScene(
           const a = (i / 5) * Math.PI * 2;
           cone(M(0xf2c14e, 0xd9a83e, 0.4), Math.sin(a) * 0.16, 1.42, -0.34 + Math.cos(a) * 0.16, 0.05, 0.14);
         }
-        ring(M(0xffc93c, 0xffb347, 0.8), 0, 1.05, 0.28, 0.42, [0.5, 0, 0]); // aureola di fiamma
+        ring(M(0xffc93c, 0xffb347, 0.8), 0, 1.05, 0.28, 0.42, [0.5, 0, 0]); // halo of flame
       }
     } else if (id === 'f-golem') {
       golem(M(0x4c342c), M(0x2e201c), 0xff7a2a, { cracks: true });
       scaleBoost = 1.14;
-      cone(M(0xff8a3c, 0xff6a1a, 0.8), -0.16, 1.52, 0, 0.09, 0.3, [0.2, 0, 0.3]); // fiammella sul capo
+      cone(M(0xff8a3c, 0xff6a1a, 0.8), -0.16, 1.52, 0, 0.09, 0.3, [0.2, 0, 0.3]); // little flame on the head
     } else if (id === 'f-forgia') {
       structureBase(0x6e5548, 0x4c342c);
       taper(M(0x7a5a48), 0, 1.2, 0, 0.44, 0.48, 0.6);
-      ball(M(0x2e201c), 0, 1.18, -0.34, 0.3, 0.34, 0.18); // bocca della forgia
+      ball(M(0x2e201c), 0, 1.18, -0.34, 0.3, 0.34, 0.18); // forge mouth
       flameOrb(0, 1.22, -0.46, 0.2);
-      cyl(M(0x4c3833), 0.3, 1.72, 0.14, 0.11, 0.5); // camino
+      cyl(M(0x4c3833), 0.3, 1.72, 0.14, 0.11, 0.5); // chimney
       noOl(ball(M(0xb8b0a4, 0, 0, 0.7), 0.3, 2.08, 0.14, 0.13, 0.11, 0.13));
-      box(M(0x8a8f96), 0, 0.18, -0.62, 0.44, 0.16, 0.24); // incudine
+      box(M(0x8a8f96), 0, 0.18, -0.62, 0.44, 0.16, 0.24); // anvil
       box(M(0x6e747c), 0, 0.34, -0.62, 0.56, 0.1, 0.2);
       badgeY = 2.3;
     } else if (id === 'f-salamandra') {
       quadruped(M(0xf27a3c), M(0xc94f2e), M(0xffd9a8), { belly: 0xffc98a, headY: 0.66, bodyY: 0.44, bulky: 1.15 });
-      // pois firma sul dorso e sulla testa
+      // signature spots on the back and head
       const spot = M(0xffe08a, 0xffc93c, 0.5);
       for (const [sx, sy, sz, sr] of [[-0.18, 0.78, -0.1, 0.07], [0.16, 0.8, 0.14, 0.08], [0, 0.76, 0.34, 0.06], [-0.2, 0.92, -0.5, 0.05], [0.2, 0.9, -0.44, 0.045]] as const) {
         noOl(ball(spot, sx, sy, sz, sr, sr * 0.55, sr));
       }
-      cone(M(0xc94f2e), -0.14, 0.98, -0.46, 0.06, 0.18, [0, 0, 0.35]); // cornetti
+      cone(M(0xc94f2e), -0.14, 0.98, -0.46, 0.06, 0.18, [0, 0, 0.35]); // little horns
       cone(M(0xc94f2e), 0.14, 0.98, -0.46, 0.06, 0.18, [0, 0, -0.35]);
       makeTail(0, 0.44, 0.46, (t) => {
         add(t, GEO.cone, M(0xf27a3c), [0, -0.05, 0.42], [0.14, 0.95, 0.14], [1.75, 0, 0]);
@@ -3365,19 +3364,19 @@ export function createBoardScene(
         handL: [-0.52, 0.82, -0.3], handR: [0.52, 0.82, -0.3] });
       hood(0x7a2e2e);
       hairCap(0x3a2a2a, true);
-      flameOrb(-0.56, 0.86, -0.34, 0.13); // fiamme nelle mani
+      flameOrb(-0.56, 0.86, -0.34, 0.13); // flames in the hands
       flameOrb(0.56, 0.86, -0.34, 0.13);
-      flameOrb(0, 1.78, -0.1, 0.1); // terza fiamma sospesa
+      flameOrb(0, 1.78, -0.1, 0.1); // third floating flame
     } else if (id === 'f-vulcano-vivo') {
       idleAmp = 0;
       taper(M(0x5d4234), 0, 0.62, 0, 0.34, 0.62, 1.24);
       ring(M(0x4c342c), 0, 1.26, 0, 0.36);
-      noOl(ball(M(0xff7a2a, 0xff5a1a, 1.15), 0, 1.3, 0, 0.3, 0.1, 0.3)); // lago di lava
+      noOl(ball(M(0xff7a2a, 0xff5a1a, 1.15), 0, 1.3, 0, 0.3, 0.1, 0.3)); // lava lake
       flameOrb(0, 1.52, 0, 0.16);
       const crack = M(0xff8a3c, 0xff6a1a, 1.0);
-      noOl(box(crack, -0.14, 0.85, -0.42, 0.045, 0.62, 0.04, [0.12, 0, 0.35])); // colate
+      noOl(box(crack, -0.14, 0.85, -0.42, 0.045, 0.62, 0.04, [0.12, 0, 0.35])); // streams
       noOl(box(crack, 0.2, 0.7, -0.4, 0.045, 0.5, 0.04, [0.12, 0, -0.3]));
-      faceEyes(0.98, -0.44, 0.14, 0.05, 'glow', 0xffb347); // volto nella roccia
+      faceEyes(0.98, -0.44, 0.14, 0.05, 'glow', 0xffb347); // face in the rock
       for (const side of [-1, 1]) limb(M(0x5d4234), [side * 0.42, 0.85, -0.05], [side * 0.66, 0.16, -0.08], 0.16);
       badgeY = 2.15;
       bubbleY = 0.85;
@@ -3387,15 +3386,15 @@ export function createBoardScene(
       hover = true;
       chibi(M(0x54b8d9), M(0x2e7fa8), lightMat, { dress: true, belly: 0xbfeef7, skin: 0xd8f4f2 });
       hairCap(0x35a8d9, true);
-      noOl(ball(M(0xbfeef7, 0x8fe3dd, 0.7), -0.3, 1.44, -0.16, 0.07)); // gocce nei capelli
+      noOl(ball(M(0xbfeef7, 0x8fe3dd, 0.7), -0.3, 1.44, -0.16, 0.07)); // drops in the hair
       noOl(ball(M(0xbfeef7, 0x8fe3dd, 0.7), 0.28, 1.36, -0.2, 0.055));
       wingsPair(0.9, 0.16, M(0xbfeef7, 0x8fe3dd, 0.4, 0.9), M(0xe8fbff, 0xbfeef7, 0.35, 0.9), 0.55);
-      ring(M(0x8fe3dd, 0x54e0d2, 0.7), 0, 0.1, 0, 0.42); // increspatura ai piedi
+      ring(M(0x8fe3dd, 0x54e0d2, 0.7), 0, 0.1, 0, 0.42); // ripple at the feet
     } else if (id === 'a-tartaruga') {
       quadruped(M(0x6da87a), M(0x4a7a56), M(0xd8e8c4), { belly: 0xe4f2c4, headY: 0.68, bodyY: 0.46, bulky: 1.2 });
       ball(M(0x3e7a5a), 0, 0.72, 0.08, 0.48, 0.3, 0.54); // carapace
       ball(M(0x54a87a), 0, 0.86, 0.08, 0.34, 0.2, 0.4);
-      noOl(ball(M(0xff8fab), -0.18, 1.02, -0.05, 0.07)); // coralli firma
+      noOl(ball(M(0xff8fab), -0.18, 1.02, -0.05, 0.07)); // signature corals
       noOl(ball(M(0xffb347), 0.14, 1.06, 0.16, 0.06));
       cone(M(0xff8a7a), 0.02, 1.1, -0.18, 0.05, 0.18, [0, 0, 0.3]);
       badgeY = 1.55;
@@ -3411,10 +3410,10 @@ export function createBoardScene(
       ball(sea, 0, 1.08, -0.42, 0.27, 0.25, 0.3);
       ball(sea, 0, 0.98, -0.68, 0.19, 0.15, 0.2);
       faceEyes(1.16, -0.64, 0.13, 0.052, big ? 'angry' : 'happy');
-      for (const side of [-1, 1]) cone(M(0x8fe3dd, 0x54e0d2, 0.4), side * 0.3, 1.12, -0.34, 0.05, 0.3, [0, 0, side * -1.1]); // pinne-corna
-      cone(M(0x8fe3dd, 0x54e0d2, 0.4), 0, 1.38, -0.36, 0.06, 0.3, [-0.4, 0, 0]); // cresta
+      for (const side of [-1, 1]) cone(M(0x8fe3dd, 0x54e0d2, 0.4), side * 0.3, 1.12, -0.34, 0.05, 0.3, [0, 0, side * -1.1]); // fin-horns
+      cone(M(0x8fe3dd, 0x54e0d2, 0.4), 0, 1.38, -0.36, 0.06, 0.3, [-0.4, 0, 0]); // crest
       if (big) {
-        for (const side of [-1, 1]) cone(M(0xffffff), side * 0.1, 0.84, -0.8, 0.035, 0.14, [Math.PI, 0, 0]); // zanne
+        for (const side of [-1, 1]) cone(M(0xffffff), side * 0.1, 0.84, -0.8, 0.035, 0.14, [Math.PI, 0, 0]); // tusks
         scaleBoost = 1.2;
       }
       makeTail(0.34, 0.16, 0.3, (t) => {
@@ -3425,36 +3424,36 @@ export function createBoardScene(
     } else if (id === 'a-maga') {
       chibi(M(0x2e6fc9), M(0x1d4d8a), lightMat, { robe: true, belly: 0x8fc9e8, skin: 0xf6dcc4 });
       hairCap(0x2a3a6e, true);
-      ring(M(0x8fe3dd, 0x54e0d2, 0.6), 0, 1.44, -0.06, 0.24, [Math.PI / 2 - 0.25, 0, 0]); // diadema
+      ring(M(0x8fe3dd, 0x54e0d2, 0.6), 0, 1.44, -0.06, 0.24, [Math.PI / 2 - 0.25, 0, 0]); // diadem
       staff(0.52, 0xbfeaff);
-      noOl(ball(M(0x8fe3dd, 0x54e0d2, 0.8), -0.5, 0.72, -0.3, 0.08)); // sfera d'acqua in mano
+      noOl(ball(M(0x8fe3dd, 0x54e0d2, 0.8), -0.5, 0.72, -0.3, 0.08)); // water orb in hand
     } else if (id === 'a-faro') {
       structureBase(0xe8e2d4, 0xb85a4a);
       taper(M(0xf2ede0), 0, 1.3, 0, 0.3, 0.42, 0.85);
       cyl(M(0xc94f3a), 0, 1.18, 0, 0.38, 0.2);
       cyl(M(0x4c3833), 0, 1.82, 0, 0.3, 0.12);
-      noOl(ball(M(0xfff2b8, 0xffd98a, 1.2), 0, 2.02, 0, 0.2)); // lampada
+      noOl(ball(M(0xfff2b8, 0xffd98a, 1.2), 0, 2.02, 0, 0.2)); // lamp
       cone(M(0xb85a4a), 0, 2.32, 0, 0.34, 0.36);
       badgeY = 2.85;
     } else if (id === 'a-sirena') {
       hover = true;
       chibi(M(0x3aa88f), M(0x2e7a6e), lightMat, { dress: true, belly: 0xbfe8dd, skin: 0xf6dcc4, mood: 'sleepy' });
       hairCap(0x2e8fc4, true);
-      noOl(ball(M(0xfff2f7), -0.24, 1.46, -0.16, 0.06)); // conchiglia nei capelli
+      noOl(ball(M(0xfff2f7), -0.24, 1.46, -0.16, 0.06)); // shell in the hair
       noOl(ball(M(0xffb7d5), 0.22, 1.4, -0.2, 0.05));
-      cone(M(0x3aa88f), 0, 0.16, 0.3, 0.2, 0.55, [1.9, 0, 0]); // coda da sirena dietro la gonna
+      cone(M(0x3aa88f), 0, 0.16, 0.3, 0.2, 0.55, [1.9, 0, 0]); // mermaid tail behind the skirt
       cone(M(0x54c9a8), -0.12, 0.1, 0.52, 0.1, 0.34, [2.2, 0, 0.6]);
       cone(M(0x54c9a8), 0.12, 0.1, 0.52, 0.1, 0.34, [2.2, 0, -0.6]);
-      noOl(octa(M(0xbfeaff, 0x8fd4ff, 0.9), 0.48, 1.3, -0.3, 0.05, 0.1, 0.03)); // nota musicale
+      noOl(octa(M(0xbfeaff, 0x8fd4ff, 0.9), 0.48, 1.3, -0.3, 0.05, 0.1, 0.03)); // musical note
       noOl(octa(M(0xbfeaff, 0x8fd4ff, 0.9), -0.44, 1.44, -0.26, 0.04, 0.08, 0.03));
     } else if (id === 'a-kraken') {
       hover = true;
-      ball(M(0x4a7a9e), 0, 0.86, 0.02, 0.46, 0.52, 0.44); // testa-mantello
+      ball(M(0x4a7a9e), 0, 0.86, 0.02, 0.46, 0.52, 0.44); // hood-head
       ball(M(0x6ea8c9), 0, 0.72, -0.24, 0.34, 0.36, 0.26);
       faceEyes(0.98, -0.46, 0.17, 0.075, 'angry');
       cheeks(0.8, -0.44, 0.28);
       smile(0.72, -0.5, 0.09);
-      cone(M(0x4a7a9e), 0, 1.48, 0.06, 0.3, 0.44, [0.25, 0, 0]); // punta del mantello
+      cone(M(0x4a7a9e), 0, 1.48, 0.06, 0.3, 0.44, [0.25, 0, 0]); // tip of the cloak
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2 + 0.3;
         const tx = Math.cos(a) * 0.42;
@@ -3472,11 +3471,11 @@ export function createBoardScene(
       scaleBoost = 1.24;
     } else if (id === 'a-guardiano-marea') {
       chibi(M(0x8a9aa8), M(0x5a6a7a), lightMat, { belly: 0xb8c9d4, skin: 0xd9c9b8, mood: 'angry' });
-      ball(M(0xb8c9d4), 0, 1.36, 0.03, 0.32, 0.27, 0.31); // elmo
-      box(M(0x5a6a7a), 0, 1.16, -0.3, 0.3, 0.1, 0.05); // visiera
-      noOl(ball(M(0xff8fab), -0.26, 1.56, -0.08, 0.07)); // coralli sull'elmo
+      ball(M(0xb8c9d4), 0, 1.36, 0.03, 0.32, 0.27, 0.31); // helmet
+      box(M(0x5a6a7a), 0, 1.16, -0.3, 0.3, 0.1, 0.05); // visor
+      noOl(ball(M(0xff8fab), -0.26, 1.56, -0.08, 0.07)); // corals on the helmet
       noOl(ball(M(0xffb347), 0.24, 1.52, -0.14, 0.06));
-      // scudo-onda firma
+      // signature wave shield
       hasShield = true;
       ball(M(0x2e8fc4), -0.36, 0.6, -0.38, 0.32, 0.44, 0.1);
       ball(M(0xe8fbff), -0.36, 0.94, -0.44, 0.24, 0.14, 0.08);
@@ -3485,21 +3484,21 @@ export function createBoardScene(
       scaleBoost = 1.1;
     } else if (id === 'a-fontana') {
       idleAmp = 0;
-      cyl(M(0xb8c4c8), 0, 0.22, 0, 0.56, 0.3); // vasca
+      cyl(M(0xb8c4c8), 0, 0.22, 0, 0.56, 0.3); // basin
       cyl(M(0x54d8f2, 0x35c4ee, 0.8), 0, 0.38, 0, 0.48, 0.05);
       taper(M(0xc9d4d8), 0, 0.72, 0, 0.2, 0.3, 0.62);
-      cyl(M(0xb8c4c8), 0, 1.08, 0, 0.38, 0.14); // coppa superiore
+      cyl(M(0xb8c4c8), 0, 1.08, 0, 0.38, 0.14); // upper bowl
       cyl(M(0x54d8f2, 0x35c4ee, 0.8), 0, 1.17, 0, 0.32, 0.04);
-      ball(M(0x8fa8b8), 0, 1.36, 0, 0.16, 0.2, 0.16); // pesce centrale
+      ball(M(0x8fa8b8), 0, 1.36, 0, 0.16, 0.2, 0.16); // central fish
       cone(M(0x8fa8b8), 0, 1.58, 0.08, 0.12, 0.3, [0.5, 0, 0]);
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
         const fx = Math.cos(a) * 0.34;
         const fz = Math.sin(a) * 0.34;
-        ball(M(0x9ab8c4), fx, 0.92, fz, 0.11, 0.09, 0.13); // pesci laterali
-        cyl(M(0xbfeaff, 0x8fd4ff, 0.7, 0.85), fx * 1.25, 0.62, fz * 1.25, 0.028, 0.52); // getti
+        ball(M(0x9ab8c4), fx, 0.92, fz, 0.11, 0.09, 0.13); // side fish
+        cyl(M(0xbfeaff, 0x8fd4ff, 0.7, 0.85), fx * 1.25, 0.62, fz * 1.25, 0.028, 0.52); // jets
       }
-      noOl(ball(M(0xe8fbff, 0xbfeaff, 0.9), 0, 1.72, -0.08, 0.07)); // goccia in cima
+      noOl(ball(M(0xe8fbff, 0xbfeaff, 0.9), 0, 1.72, -0.08, 0.07)); // drop on top
       badgeY = 2.1;
       bubbleY = 0.85;
       bubbleScale = [0.85, 0.95, 0.85];
@@ -3510,15 +3509,15 @@ export function createBoardScene(
     } else if (id === 'v-driade') {
       chibi(M(0x6db85a), M(0x4a7a3a), lightMat, { dress: true, belly: 0xa8d86e, skin: 0xe8f2d0, mood: 'sleepy' });
       hairCap(0x4f9e57, true);
-      for (let i = 0; i < 3; i++) cone(M(0x7ad84f), -0.16 + i * 0.16, 1.52, -0.1, 0.06, 0.24, [0.3, 0, (i - 1) * -0.4]); // foglie in testa
+      for (let i = 0; i < 3; i++) cone(M(0x7ad84f), -0.16 + i * 0.16, 1.52, -0.1, 0.06, 0.24, [0.3, 0, (i - 1) * -0.4]); // leaves on the head
       noOl(ball(M(0xffb7d5), 0.2, 1.44, -0.22, 0.05));
       staff(0.5, 0xb8e986, 1.25);
     } else if (id === 'v-cinghiale') {
       quadruped(M(0x7a5a48), M(0x54402f), M(0xc9a888), { belly: 0xa8886a, mood: 'angry', bulky: 1.18, headY: 0.74 });
-      ball(M(0xd98a9a), 0, 0.62, -0.8, 0.13, 0.11, 0.08); // grugno rosa
-      for (const side of [-1, 1]) cone(M(0xf7efdc), side * 0.17, 0.58, -0.74, 0.04, 0.2, [-0.5, 0, side * -0.35]); // zanne
+      ball(M(0xd98a9a), 0, 0.62, -0.8, 0.13, 0.11, 0.08); // pink snout
+      for (const side of [-1, 1]) cone(M(0xf7efdc), side * 0.17, 0.58, -0.74, 0.04, 0.2, [-0.5, 0, side * -0.35]); // tusks
       pointyAnimalEars(M(0x54402f), 1.02, 0.2, 0.22);
-      for (let i = 0; i < 3; i++) cone(M(0x453723), 0, 0.92 - i * 0.05, -0.18 + i * 0.26, 0.09, 0.3, [-0.45, 0, 0]); // setole
+      for (let i = 0; i < 3; i++) cone(M(0x453723), 0, 0.92 - i * 0.05, -0.18 + i * 0.26, 0.09, 0.3, [-0.45, 0, 0]); // bristles
       tailCone(M(0x54402f), 0.4, 0.05, 2.3);
     } else if (id === 'v-lupo' || id === 'd-sciacallo') {
       const jackal = id === 'd-sciacallo';
@@ -3527,7 +3526,7 @@ export function createBoardScene(
       });
       pointyAnimalEars(M(jackal ? 0xd9b36a : 0x8a8f96), 1.14, 0.17, jackal ? 0.38 : 0.28);
       if (jackal) {
-        ball(M(0xb85a32), 0.44, 0.34, -0.5, 0.16, 0.18, 0.16); // sacchetto d'oro firma
+        ball(M(0xb85a32), 0.44, 0.34, -0.5, 0.16, 0.18, 0.16); // signature gold pouch
         cyl(M(0x8a5a1d), 0.44, 0.54, -0.5, 0.07, 0.1);
         noOl(ball(M(0xffd24d, 0xffb347, 0.8), 0.3, 0.12, -0.72, 0.05, 0.03, 0.05));
         noOl(ball(M(0xffd24d, 0xffb347, 0.8), 0.48, 0.1, -0.78, 0.045, 0.03, 0.045));
@@ -3538,22 +3537,22 @@ export function createBoardScene(
       taper(M(0x7a5230), 0, 0.55, 0, 0.26, 0.44, 1.1);
       faceEyes(0.78, -0.32, 0.12, 0.05, mother ? 'sleepy' : 'happy');
       beard(0x5da653, 0.5);
-      for (const side of [-1, 1]) limb(M(0x7a5230), [side * 0.24, 0.95, -0.05], [side * 0.68, 1.18, -0.1], 0.085); // braccia-ramo
-      ball(M(0x4f9e57), 0, 1.52, 0, 0.52, 0.46, 0.52); // chioma
+      for (const side of [-1, 1]) limb(M(0x7a5230), [side * 0.24, 0.95, -0.05], [side * 0.68, 1.18, -0.1], 0.085); // branch-arms
+      ball(M(0x4f9e57), 0, 1.52, 0, 0.52, 0.46, 0.52); // canopy
       ball(M(0x6db85a), -0.42, 1.3, 0.12, 0.34, 0.3, 0.34);
       ball(M(0x5da653), 0.42, 1.34, -0.1, 0.32, 0.28, 0.32);
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + 0.4;
-        cone(M(0x6b4a2f), Math.cos(a) * 0.4, 0.1, Math.sin(a) * 0.4, 0.09, 0.32, [Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7]); // radici
+        cone(M(0x6b4a2f), Math.cos(a) * 0.4, 0.1, Math.sin(a) * 0.4, 0.09, 0.32, [Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7]); // roots
       }
       if (mother) {
         scaleBoost = 1.22;
-        noOl(ball(M(0xff8fab), -0.3, 1.78, -0.3, 0.07)); // fiori e uccellini nella chioma
+        noOl(ball(M(0xff8fab), -0.3, 1.78, -0.3, 0.07)); // flowers and little birds in the canopy
         noOl(ball(M(0xffd24d), 0.34, 1.84, -0.2, 0.06));
         ball(M(0x54a8d9), 0.1, 1.96, -0.28, 0.09, 0.08, 0.11);
         cone(M(0xf2a63c), 0.1, 1.95, -0.42, 0.035, 0.1, [-Math.PI / 2, 0, 0]);
       } else {
-        noOl(ball(M(0xd94b4b), -0.34, 1.62, -0.34, 0.06)); // mele
+        noOl(ball(M(0xd94b4b), -0.34, 1.62, -0.34, 0.06)); // apples
         noOl(ball(M(0xd94b4b), 0.3, 1.48, -0.4, 0.055));
       }
       badgeY = 2.3;
@@ -3569,9 +3568,9 @@ export function createBoardScene(
       }
       for (const [mx, mz] of [[-0.42, -0.3], [0.44, -0.34], [0.12, 0.44]] as const) {
         cyl(M(0xf2e3c4), mx, 0.28, mz, 0.05, 0.16);
-        ball(M(0xd94b4b, 0xb83a3a, 0.35), mx, 0.4, mz, 0.12, 0.08, 0.12); // funghi
+        ball(M(0xd94b4b, 0xb83a3a, 0.35), mx, 0.4, mz, 0.12, 0.08, 0.12); // mushrooms
       }
-      noOl(octa(M(0xb8e986, 0x8fd45a, 0.9), 0, 0.72, -0.1, 0.09, 0.14, 0.09)); // seme luminoso
+      noOl(octa(M(0xb8e986, 0x8fd45a, 0.9), 0, 0.72, -0.1, 0.09, 0.14, 0.09)); // glowing seed
       badgeY = 1.95;
       bubbleY = 0.8;
       bubbleScale = [0.85, 0.9, 0.85];
@@ -3580,9 +3579,9 @@ export function createBoardScene(
       antlers(0x8a6a42, 1.16);
       pointyAnimalEars(M(0xb87a4e), 1.12, 0.26, 0.24);
       for (const [sx, sy, sz] of [[-0.2, 0.82, 0.1], [0.18, 0.78, 0.3], [0.05, 0.86, -0.12]] as const) {
-        noOl(ball(M(0xf7efdc), sx, sy, sz, 0.05, 0.03, 0.05)); // macchie
+        noOl(ball(M(0xf7efdc), sx, sy, sz, 0.05, 0.03, 0.05)); // spots
       }
-      noOl(ball(M(0x7ad84f), -0.3, 1.5, -0.4, 0.05, 0.07, 0.03)); // foglie tra i palchi
+      noOl(ball(M(0x7ad84f), -0.3, 1.5, -0.4, 0.05, 0.07, 0.03)); // leaves between the antlers
       noOl(ball(M(0xa8d86e), 0.32, 1.56, -0.42, 0.045, 0.065, 0.03));
       tailCone(M(0xf2e3c4), 0.32, 0.09, 2.5);
       badgeY = 1.95;
@@ -3590,17 +3589,17 @@ export function createBoardScene(
       hover = true;
       scaleBoost = 0.85;
       chibi(M(0x7ad84f, 0x5db83a, 0.35), M(0x4f9e57), lightMat, { dress: true, belly: 0xd8f2a8, skin: 0xe8f7c8, mood: 'happy' });
-      cone(M(0x4f9e57), 0, 1.56, -0.04, 0.24, 0.42, [0.35, 0, 0.15]); // cappello-foglia
+      cone(M(0x4f9e57), 0, 1.56, -0.04, 0.24, 0.42, [0.35, 0, 0.15]); // leaf-hat
       wingsPair(0.92, 0.16, M(0xb8e986, 0x8fd45a, 0.4, 0.92), M(0xd8f2a8, 0xb8e986, 0.35, 0.92), 0.6);
-      noOl(octa(M(0xfff2b8, 0xffd98a, 1.0), 0.5, 0.78, -0.3, 0.05, 0.09, 0.03)); // lucciola
+      noOl(octa(M(0xfff2b8, 0xffd98a, 1.0), 0.5, 0.78, -0.3, 0.05, 0.09, 0.03)); // firefly
     } else if (id === 'v-tasso') {
       quadruped(M(0x6e6a66), M(0x45413e), M(0xf2ede0), { belly: 0xd8d2c4, mood: 'angry', bulky: 1.22, headY: 0.72 });
-      ball(M(0xf2ede0), 0, 0.86, -0.52, 0.26, 0.2, 0.24); // muso bianco
-      for (const side of [-1, 1]) box(M(0x2b2118), side * 0.14, 0.84, -0.7, 0.09, 0.3, 0.06, [0.2, 0, side * 0.25]); // strisce nere
+      ball(M(0xf2ede0), 0, 0.86, -0.52, 0.26, 0.2, 0.24); // white muzzle
+      for (const side of [-1, 1]) box(M(0x2b2118), side * 0.14, 0.84, -0.7, 0.09, 0.3, 0.06, [0.2, 0, side * 0.25]); // black stripes
       faceEyes(0.84, -0.74, 0.13, 0.048, 'angry');
       roundEars(M(0x45413e), M(0xf2ede0), 0.98, 0.2);
       shieldKite(-0.44, 0xa87f55, 0x7ad84f);
-      ball(M(0x8a5f3a), 0, 1.06, -0.48, 0.11, 0.09, 0.11); // ghianda sul capo
+      ball(M(0x8a5f3a), 0, 1.06, -0.48, 0.11, 0.09, 0.11); // acorn on the head
       cone(M(0x6b4a2f), 0, 1.18, -0.48, 0.05, 0.12, [0, 0, 0.3]);
       tailCone(M(0x45413e), 0.36, 0.1, 2.4);
     } else if (id === 'd-scorpione') {
@@ -3609,10 +3608,10 @@ export function createBoardScene(
       faceEyes(0.62, -0.6, 0.13, 0.05, 'angry');
       for (const side of [-1, 1]) {
         caps(M(0xc98d2e), side * 0.44, 0.4, -0.44, 0.1, 0.42, [0.5, 0, side * -0.7]);
-        ball(M(0xd9a83e), side * 0.58, 0.42, -0.66, 0.17, 0.13, 0.22); // chele
+        ball(M(0xd9a83e), side * 0.58, 0.42, -0.66, 0.17, 0.13, 0.22); // claws
         cone(M(0xd9a83e), side * 0.66, 0.5, -0.86, 0.07, 0.24, [-1.2, 0, side * -0.3]);
         for (let i = 0; i < 3; i++) {
-          caps(M(0xa87f2e), side * 0.44, 0.2, -0.2 + i * 0.26, 0.05, 0.42, [0, 0, side * -0.95]); // zampe
+          caps(M(0xa87f2e), side * 0.44, 0.2, -0.2 + i * 0.26, 0.05, 0.42, [0, 0, side * -0.95]); // legs
         }
       }
       makeTail(0, 0.56, 0.48, (t) => {
@@ -3625,27 +3624,27 @@ export function createBoardScene(
       bubbleScale = [0.85, 0.7, 0.9];
     } else if (id === 'd-nomade') {
       chibi(M(0xd9c9a8), M(0xa87f55), lightMat, { robe: true, belly: 0xf2e3c4, skin: 0xd9a066 });
-      ball(M(0xf2e3c4), 0, 1.36, 0.04, 0.34, 0.28, 0.33); // turbante/cappuccio
+      ball(M(0xf2e3c4), 0, 1.36, 0.04, 0.34, 0.28, 0.33); // turban or hood
       ring(M(0xc9a24d), 0, 1.3, 0.02, 0.3);
       bow(-0.48);
-      ball(M(0xb4763b), 0.3, 0.5, 0.3, 0.18, 0.22, 0.14); // borraccia
+      ball(M(0xb4763b), 0.3, 0.5, 0.3, 0.18, 0.22, 0.14); // water flask
     } else if (id === 'd-predone') {
       chibi(M(0x54443a), M(0x362a24), lightMat, { belly: 0x7a6552, skin: 0xc98d5a, mood: 'angry' });
       hood(0x453723);
-      box(M(0x2b2118), 0, 1.02, -0.28, 0.34, 0.16, 0.06); // maschera
+      box(M(0x2b2118), 0, 1.02, -0.28, 0.34, 0.16, 0.06); // mask
       sword(0.5, 0.62);
       sword(-0.5, 0.62);
-      ball(M(0xc9a24d, 0xa87f2e, 0.4), 0.28, 0.44, 0.3, 0.14, 0.16, 0.12); // bottino
+      ball(M(0xc9a24d, 0xa87f2e, 0.4), 0.28, 0.44, 0.3, 0.14, 0.16, 0.12); // loot
     } else if (id === 'd-golem') {
       golem(M(0xd9b36a), M(0xa87f3e), 0xffb347);
-      box(M(0xc9a24d), 0, 1.06, -0.3, 0.4, 0.1, 0.06); // piastra incisa
-      ring(M(0xa87f3e), -0.58, 0.32, -0.04, 0.16, [Math.PI / 2, 0, 0]); // bracciali
+      box(M(0xc9a24d), 0, 1.06, -0.3, 0.4, 0.1, 0.06); // engraved plate
+      ring(M(0xa87f3e), -0.58, 0.32, -0.04, 0.16, [Math.PI / 2, 0, 0]); // bracelets
       ring(M(0xa87f3e), 0.58, 0.32, -0.04, 0.16, [Math.PI / 2, 0, 0]);
-      cone(M(0x7ad84f), 0.16, 1.52, -0.08, 0.05, 0.18, [0, 0, -0.4]); // germoglio tra le pietre
+      cone(M(0x7ad84f), 0.16, 1.52, -0.08, 0.05, 0.18, [0, 0, -0.4]); // sprout between the stones
       scaleBoost = 1.1;
     } else if (id === 'd-sfinge') {
       quadruped(M(0xd9b36a), M(0xa87f3e), M(0xf7e7bd), { belly: 0xf2dfba, headY: 0.84 });
-      ball(M(0x2e5a8a), 0, 0.98, -0.4, 0.33, 0.3, 0.32); // nemes blu
+      ball(M(0x2e5a8a), 0, 0.98, -0.4, 0.33, 0.3, 0.32); // blue nemes
       ball(M(0x2e5a8a), -0.3, 0.72, -0.42, 0.12, 0.3, 0.2);
       ball(M(0x2e5a8a), 0.3, 0.72, -0.42, 0.12, 0.3, 0.2);
       ring(M(0xf2c14e, 0xd9a83e, 0.4), 0, 1.08, -0.48, 0.28, [Math.PI / 2 - 0.35, 0, 0]);
@@ -3655,7 +3654,7 @@ export function createBoardScene(
       badgeY = 1.72;
     } else if (id === 'd-oasi') {
       idleAmp = 0;
-      cyl(M(0x54c9d9, 0x35a8c9, 0.6), 0, 0.14, 0.1, 0.5, 0.06); // laghetto
+      cyl(M(0x54c9d9, 0x35a8c9, 0.6), 0, 0.14, 0.1, 0.5, 0.06); // pond
       ring(M(0xe8d9ae), 0, 0.13, 0.1, 0.52);
       for (const [px, pz, ph, lean] of [[-0.3, -0.16, 1.25, 0.22], [0.34, -0.24, 1.45, -0.18], [0.05, 0.38, 1.0, 0.1]] as const) {
         caps(M(0xa87f55), px, ph / 2, pz, 0.07, ph, [0, 0, lean]);
@@ -3664,7 +3663,7 @@ export function createBoardScene(
           const a = (i / 6) * Math.PI * 2;
           cone(M(i % 2 ? 0x4f9e57 : 0x63b86a), topX + Math.cos(a) * 0.3, ph + 0.14, pz + Math.sin(a) * 0.3, 0.07, 0.62, [Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15]);
         }
-        noOl(ball(M(0xd9a83e), topX + 0.08, ph - 0.08, pz, 0.06)); // datteri
+        noOl(ball(M(0xd9a83e), topX + 0.08, ph - 0.08, pz, 0.06)); // dates
       }
       ball(M(0x7ad84f), -0.44, 0.24, 0.3, 0.16, 0.13, 0.16);
       badgeY = 2.05;
@@ -3678,47 +3677,47 @@ export function createBoardScene(
       });
       hairCap(0xf7e7bd, true);
       beard(0xf7e7bd, 0.5);
-      cone(M(0xf2c98a, 0xd9a83e, 0.3, 0.85), 0, 0.22, 0, 0.3, 0.6, [Math.PI, 0, 0]); // coda di fumo
-      ball(M(0xc9a24d, 0xa87f2e, 0.5), 0, 0.08, -0.34, 0.2, 0.13, 0.26); // lampada firma
+      cone(M(0xf2c98a, 0xd9a83e, 0.3, 0.85), 0, 0.22, 0, 0.3, 0.6, [Math.PI, 0, 0]); // smoke tail
+      ball(M(0xc9a24d, 0xa87f2e, 0.5), 0, 0.08, -0.34, 0.2, 0.13, 0.26); // signature lamp
       cone(M(0xc9a24d, 0xa87f2e, 0.5), 0, 0.12, -0.62, 0.06, 0.3, [-Math.PI / 2 - 0.3, 0, 0]);
-      ring(M(0xf2c14e, 0xd9a83e, 0.6), -0.58, 0.95, -0.18, 0.11, [0.4, 0.3, 0]); // bracciali d'oro
+      ring(M(0xf2c14e, 0xd9a83e, 0.6), -0.58, 0.95, -0.18, 0.11, [0.4, 0.3, 0]); // gold bracelets
       ring(M(0xf2c14e, 0xd9a83e, 0.6), 0.58, 0.95, -0.18, 0.11, [0.4, -0.3, 0]);
       scaleBoost = 1.12;
     } else if (id === 'd-custode') {
       chibi(M(0xb8862a), M(0x7a5a1d), lightMat, { robe: true, belly: 0xd9b36a, skin: 0xd9a066, mood: 'sleepy' });
       wideHat(0xc9a86a);
       beard(0xe8e2d4, 0.48);
-      ring(M(0x8a8f96), 0.3, 0.52, -0.4, 0.14, [0.2, 0, 0]); // mazzo di chiavi firma
+      ring(M(0x8a8f96), 0.3, 0.52, -0.4, 0.14, [0.2, 0, 0]); // signature key ring
       for (let i = 0; i < 3; i++) {
         box(M(0xb8bcc4), 0.22 + i * 0.09, 0.3 - (i % 2) * 0.05, -0.42, 0.045, 0.24, 0.03, [0, 0, (i - 1) * 0.25]);
         box(M(0xb8bcc4), 0.25 + i * 0.09, 0.2 - (i % 2) * 0.05, -0.42, 0.09, 0.04, 0.03);
       }
-      box(M(0x6b4a2f), -0.46, 0.3, -0.2, 0.3, 0.24, 0.22); // scrigno
+      box(M(0x6b4a2f), -0.46, 0.3, -0.2, 0.3, 0.24, 0.22); // chest
       box(M(0xc9a24d, 0xa87f2e, 0.4), -0.46, 0.44, -0.2, 0.32, 0.06, 0.24);
     } else if (id === 'd-obelisco') {
       idleAmp = 0;
       box(M(0xcbb086), 0, 0.14, 0, 0.92, 0.28, 0.92);
       box(M(0xd9bd8f), 0, 0.95, 0, 0.56, 1.42, 0.56);
-      cone(M(0xf2c14e, 0xd9a83e, 0.45), 0, 1.86, 0, 0.42, 0.42); // pyramidion dorato
+      cone(M(0xf2c14e, 0xd9a83e, 0.45), 0, 1.86, 0, 0.42, 0.42); // gold pyramidion
       const crack = M(0xffb347, 0xff9a2a, 0.95);
-      noOl(box(crack, -0.1, 1.1, -0.29, 0.04, 0.8, 0.03, [0, 0, 0.3])); // crepe luminose
+      noOl(box(crack, -0.1, 1.1, -0.29, 0.04, 0.8, 0.03, [0, 0, 0.3])); // glowing cracks
       noOl(box(crack, 0.14, 0.7, -0.29, 0.04, 0.55, 0.03, [0, 0, -0.4]));
-      noOl(octa(M(0xffd98a, 0xffc93c, 1.0), 0, 1.42, -0.3, 0.09, 0.14, 0.04)); // occhio/runa
+      noOl(octa(M(0xffd98a, 0xffc93c, 1.0), 0, 1.42, -0.3, 0.09, 0.14, 0.04)); // eye or rune
       for (const side of [-1, 1]) {
-        box(M(0xd98a4e), side * 0.42, 1.15, 0, 0.16, 0.85, 0.03, [0, 0, side * 0.12]); // stendardi
+        box(M(0xd98a4e), side * 0.42, 1.15, 0, 0.16, 0.85, 0.03, [0, 0, side * 0.12]); // banners
         cyl(M(0x8a6238), side * 0.42, 1.62, 0, 0.025, 0.4, [0, 0, Math.PI / 2]);
       }
       badgeY = 2.45;
       bubbleY = 1.0;
       bubbleScale = [0.8, 1.1, 0.8];
-    } else if (kind === 'struttura') {
+    } else if (kind === 'structure') {
       structureBase(0xcbb894, pal.accent);
       cone(M(pal.body), 0, 1.32, 0, 0.52, 0.62);
       noOl(ball(glowMat, 0, 1.72, 0, 0.11));
       badgeY = 2.05;
-    } else if (kind === 'volatile') {
+    } else if (kind === 'winged') {
       bird(bodyMat, darkMat, lightMat, { crest: pal.glow });
-    } else if (kind === 'quadrupede') {
+    } else if (kind === 'quadruped') {
       quadruped(bodyMat, darkMat, lightMat, { belly: pal.light, bulky: taunt || def.hp >= 7 ? 1.15 : 1 });
       pointyAnimalEars(darkMat);
       tailCone(accentMat);
@@ -3729,28 +3728,28 @@ export function createBoardScene(
       else staff(0.5, pal.glow, 1.3);
     }
 
-    if (taunt && kind !== 'struttura' && !hasShield) {
-      // scudo frontale ben visibile per Provocazione (se la figurina non ne ha già uno)
+    if (taunt && kind !== 'structure' && !hasShield) {
+      // front shield, visible for Taunt (if the figure does not already have one)
       shieldKite(0, pal.accent, pal.glow);
     }
 
-    // Leggendaria: scintille dorate orbitanti; Ultimo Respiro: fiammella-anima
-    // violetta dietro la spalla. Lettura immediata senza toccare base/badge.
+    // Legendary: orbiting gold sparks; Last Breath: a purple soul-flame
+    // behind the shoulder. Instantly readable without touching base or badge.
     const defAny = def as { legendary?: boolean; onDeath?: unknown };
-    if (defAny.legendary === true || (def.keywords as string[]).includes('leggendaria')) {
+    if (defAny.legendary === true || (def.keywords as string[]).includes('legendary')) {
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI * 2 + 0.6;
         noOl(octa(M(0xffd98a, 0xffc93c, 1.1), Math.cos(a) * 0.52, 0.75 + i * 0.34, Math.sin(a) * 0.52, 0.055, 0.1, 0.055));
       }
     }
-    if (defAny.onDeath !== undefined || (def.keywords as string[]).includes('ultimo-respiro')) {
+    if (defAny.onDeath !== undefined || (def.keywords as string[]).includes('last-breath')) {
       noOl(ball(M(0xb48ce8, 0x9a6ae0, 0.95, 0.92), -0.48, 1.28, 0.12, 0.085, 0.11, 0.085));
       noOl(cone(M(0xd8c2f2, 0xb48ce8, 0.9, 0.92), -0.48, 1.46, 0.12, 0.05, 0.18, [0.2, 0, 0.15]));
     }
 
-    // Contorno scuro sottile: guscio invertito (BackSide) sulle forme
-    // principali, spessore ~costante in mondo. Materiale condiviso, niente
-    // ombre; i dettagli minuti/occhi/glow sono marcati noOutline.
+    // Thin dark outline: inverted shell (BackSide) on the main shapes,
+    // roughly constant thickness in world space. Shared material, no
+    // shadows; fine details, eyes and glow are marked noOutline.
     {
       const targets: THREE.Mesh[] = [];
       body.traverse((obj) => {
@@ -3796,7 +3795,7 @@ export function createBoardScene(
     const power = def.atk + def.hp;
     const baseScale = specialFigure
       ? clamp(0.88 + power * 0.01, 0.9, 1.02) * scaleBoost
-      : kind === 'struttura'
+      : kind === 'structure'
         ? 0.92
         : clamp(0.82 + power * 0.022, 0.85, 1.14);
     group.scale.setScalar(baseScale);
@@ -3804,12 +3803,12 @@ export function createBoardScene(
     return { group, body, badge, bubble, mats, wings, tail, hover, baseScale, idleAmp };
   }
 
-  // ----- stato della scena (diff) -----
+  // ----- scene state (diff) -----
   const lands = new Map<string, LandRec>();
   const creatures = new Map<number, CreatureRec>();
   const dying: CreatureRec[] = [];
   const highlights = new Map<string, HighlightRec>();
-  const wellActive = new Map<string, number | null>(); // proprietario adiacente, -1 = entrambi
+  const wellActive = new Map<string, number | null>(); // adjacent owner, -1 = both
   const sharedGeos = new Set<THREE.BufferGeometry>([...Object.values(GEO), hexDiscGeo, hexRingGeo, hexLineGeo, grassGeo, dryGrassGeo, reedGeo]);
 
   function disposeGroupExtras(group: THREE.Object3D): void {
@@ -3825,7 +3824,7 @@ export function createBoardScene(
     });
   }
 
-  // isole speciali: pozzi e dèi, sempre presenti
+  // special tiles: wells and gods, always present
   for (const well of WELLS) {
     const { group, crystals, elixir, elixirHaloMat, glow, crystalMat } = buildWellGroup(well.col, well.row);
     const pos = cellPos(well.col, well.row);
@@ -3941,7 +3940,7 @@ export function createBoardScene(
     });
   }
 
-  // ----- update diff-based -----
+  // ----- diff-based update -----
   function update(
     state: GameState,
     opts: { highlights: SceneHighlight[]; flipped: boolean; animations: boolean },
@@ -3964,7 +3963,7 @@ export function createBoardScene(
     let stagger = 0;
     const nextDelay = (): number => (firstUpdate && animate ? Math.min(0.55, stagger++ * 0.035) : 0);
 
-    // --- terre ---
+    // --- lands ---
     const seenLands = new Set<string>();
     for (const cell of state.cells) {
       if (cell.land === null || cell.well || cell.god !== null) continue;
@@ -4029,7 +4028,7 @@ export function createBoardScene(
       }
     }
 
-    // --- snapshot occupanti, attaccanti e bersagli danneggiati ---
+    // --- snapshot of occupants, attackers and damaged targets ---
     interface OccupantInfo {
       creature: Creature;
       col: number;
@@ -4057,7 +4056,7 @@ export function createBoardScene(
     }
     const movedUids = new Set<number>();
 
-    // --- creature: creazione / spostamento / aggiornamento ---
+    // --- creatures: creation, move, update ---
     for (const [uid, info] of occupants) {
       const { creature, col, row } = info;
       const def = CARD_BY_ID[creature.defId] ?? FALLBACK_DEF;
@@ -4106,7 +4105,7 @@ export function createBoardScene(
           dead: false,
         };
         creatures.set(uid, rec);
-        rec.badge.draw(atkEff, creature.hp, creature.maxHp, def.type === 'struttura', atkEff > def.atk);
+        rec.badge.draw(atkEff, creature.hp, creature.maxHp, def.type === 'structure', atkEff > def.atk);
         if (animate) {
           const target = rec;
           const baseY = y;
@@ -4131,7 +4130,7 @@ export function createBoardScene(
         continue;
       }
 
-      // spostamento dello stesso uid
+      // move of the same uid
       if (rec.col !== col || rec.row !== row) {
         movedUids.add(uid);
         rec.col = col;
@@ -4175,7 +4174,7 @@ export function createBoardScene(
         }
       }
 
-      // danni / cure / badge
+      // damage, heals, badge
       if (creature.hp < rec.hp) damageFx(rec, rec.hp - creature.hp, false);
       else if (creature.hp > rec.hp) damageFx(rec, creature.hp - rec.hp, true);
       if (
@@ -4184,7 +4183,7 @@ export function createBoardScene(
         creature.maxHp !== rec.maxHp ||
         creature.shieldUp !== rec.shieldUp
       ) {
-        rec.badge.draw(atkEff, creature.hp, creature.maxHp, def.type === 'struttura', atkEff > def.atk);
+        rec.badge.draw(atkEff, creature.hp, creature.maxHp, def.type === 'structure', atkEff > def.atk);
       }
       rec.bubble.visible = creature.shieldUp;
       rec.atkShown = atkEff;
@@ -4194,7 +4193,7 @@ export function createBoardScene(
       rec.attacksLeft = creature.attacksLeft;
     }
 
-    // --- morti ---
+    // --- deaths ---
     let deathsThisUpdate = 0;
     for (const [uid, rec] of [...creatures]) {
       if (occupants.has(uid)) continue;
@@ -4238,7 +4237,7 @@ export function createBoardScene(
       shakeCamera(0.04);
     }
 
-    // --- dèi: vita, danni ---
+    // --- gods: life, damage ---
     GOD_POS.forEach((godPos, owner) => {
       const rec = lands.get(cellKey(godPos.col, godPos.row));
       const hp = state.players[owner].hp;
@@ -4276,7 +4275,7 @@ export function createBoardScene(
     }
     prevWinner = state.winner;
 
-    // --- affondo dell'attaccante verso il bersaglio danneggiato più vicino ---
+    // --- attacker lunge toward the nearest damaged target ---
     if (animate) {
       for (const rec of attackers) {
         if (rec.dead || movedUids.has(rec.uid) || !creatures.has(rec.uid)) continue;
@@ -4303,7 +4302,7 @@ export function createBoardScene(
           `c${rec.uid}`,
           0.52,
           (k) => {
-            // carica indietro (anticipazione), scatto secco, ritorno morbido
+            // wind-up (anticipation), sharp snap, soft return
             let along: number;
             let lift: number;
             if (k < 0.3) {
@@ -4339,14 +4338,14 @@ export function createBoardScene(
       }
     }
 
-    // --- pozzi presidiati (creatura adiacente) + carica di elisir ---
+    // --- wells occupied (adjacent creature) and elixir charge ---
     wellActive.clear();
     for (const well of WELLS) {
       const owners = new Set<number>();
       let collector: { col: number; row: number; owner: number } | null = null;
       for (const n of neighbors(well.col, well.row)) {
         const occ = state.cells[n.row * COLS + n.col]?.occupant;
-        if (occ && (CARD_BY_ID[occ.defId]?.type ?? 'creatura') === 'creatura') {
+        if (occ && (CARD_BY_ID[occ.defId]?.type ?? 'creature') === 'creature') {
           owners.add(occ.owner);
           if (!collector) collector = { col: n.col, row: n.row, owner: occ.owner };
         }
@@ -4356,37 +4355,8 @@ export function createBoardScene(
         owners.size === 0 ? null : owners.size > 1 ? -1 : [...owners][0],
       );
 
-      // Carica elisir: campo del motore in arrivo, letto in modo difensivo
-      // (cella, array o mappa con nomi plausibili); assente = carico.
-      const charged = ((): boolean => {
-        const cell = state.cells[well.row * COLS + well.col] as unknown as Record<string, unknown> | undefined;
-        if (cell) {
-          for (const key of ['wellCharged', 'charged', 'elisir', 'elixir', 'charge', 'carica']) {
-            if (typeof cell[key] === 'boolean') return cell[key] as boolean;
-          }
-        }
-        const st = state as unknown as Record<string, unknown>;
-        for (const key of ['wellCharges', 'wells', 'elixirCharges', 'wellCharged']) {
-          const v = st[key];
-          if (Array.isArray(v)) {
-            for (const entry of v as unknown[]) {
-              if (typeof entry === 'boolean') continue;
-              const e = entry as Record<string, unknown> | null;
-              if (e && e.col === well.col && e.row === well.row) {
-                for (const k of ['charged', 'carica', 'elisir', 'elixir', 'charge']) {
-                  if (typeof e[k] === 'boolean') return e[k] as boolean;
-                }
-              }
-            }
-            const idx = WELLS.findIndex((w) => w.col === well.col && w.row === well.row);
-            if (idx >= 0 && typeof v[idx] === 'boolean') return v[idx] as boolean;
-          } else if (v && typeof v === 'object') {
-            const recV = (v as Record<string, unknown>)[cellKey(well.col, well.row)];
-            if (typeof recV === 'boolean') return recV;
-          }
-        }
-        return true;
-      })();
+      // Elixir charge as stored by the engine.
+      const charged = wellCharged(state, well.col, well.row);
 
       const rec = lands.get(cellKey(well.col, well.row));
       if (!rec || !rec.elixir) continue;
@@ -4411,8 +4381,8 @@ export function createBoardScene(
       const orbWorld = wellPos.clone();
       orbWorld.y = TOP_Y + 1.92;
       if (!charged) {
-        // Raccolta: la sfera vola alla creatura adiacente, poi sale verso
-        // l'HUD (fuori scena) dissolvendosi con scia di particelle; +1.
+        // Harvest: the orb flies to the adjacent creature, then rises toward
+        // the HUD (off-scene), dissolving with a particle trail; +1.
         applyChargeVisual(false);
         const targetCell = collector ?? { col: well.col, row: well.row, owner: state.turn };
         const target = cellPos(targetCell.col, targetCell.row);
@@ -4463,7 +4433,7 @@ export function createBoardScene(
           }
         }
       } else {
-        // Ricarica a inizio turno: la sfera si forma con pulse e particelle.
+        // Recharge at the start of the turn: the orb forms with a pulse and particles.
         applyChargeVisual(true);
         if (animate) {
           rec.elixir.scale.setScalar(0.01);
@@ -4484,7 +4454,7 @@ export function createBoardScene(
       }
     }
 
-    // --- evidenziazioni ---
+    // --- highlights ---
     const desired = new Map<string, SceneHighlight>();
     for (const h of opts.highlights) {
       if (h.col < 0 || h.col >= COLS || h.row < 0 || h.row >= ROWS) continue;
@@ -4543,7 +4513,7 @@ export function createBoardScene(
     firstUpdate = false;
   }
 
-  // ----- input: tap per selezionare, drag per orbitare -----
+  // ----- input: tap to select, drag to orbit -----
   const raycaster = new THREE.Raycaster();
   function cellAncestor(obj: THREE.Object3D): { col: number; row: number } | null {
     let cur: THREE.Object3D | null = obj;
@@ -4563,7 +4533,7 @@ export function createBoardScene(
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     raycaster.setFromCamera(ndc, camera);
-    // prima creature/terre/dèi/pozzi visibili, poi le celle vuote
+    // first visible creatures, lands, gods, wells; then the empty cells
     for (const hit of raycaster.intersectObjects([creatureLayer, landLayer], true)) {
       const cell = cellAncestor(hit.object);
       if (cell) return cell;
@@ -4587,7 +4557,7 @@ export function createBoardScene(
   const onPointerDown = (e: PointerEvent): void => {
     activePointers.add(e.pointerId);
     if (activePointers.size > 1) {
-      // secondo dito: annulla tap/drag (pinch non supportato)
+      // second finger: cancels tap or drag (pinch not supported)
       pointerId = null;
       dragging = false;
       return;
@@ -4602,7 +4572,7 @@ export function createBoardScene(
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
-      // capture non disponibile: il drag funziona comunque entro il canvas
+      // capture unavailable: drag still works within the canvas
     }
   };
   let lastHoverX = -999;
@@ -4652,7 +4622,7 @@ export function createBoardScene(
   canvas.addEventListener('pointercancel', onPointerCancel);
   canvas.addEventListener('contextmenu', onContextMenu);
 
-  // ----- resize / qualità -----
+  // ----- resize and quality -----
   function resize(): void {
     if (disposed) return;
     const w = Math.max(1, container.clientWidth || 800);
@@ -4698,7 +4668,7 @@ export function createBoardScene(
     resize();
   }
 
-  // ----- loop di rendering -----
+  // ----- render loop -----
   let raf = 0;
   let lastTime = performance.now();
   let elapsed = 0;
@@ -4718,7 +4688,7 @@ export function createBoardScene(
       ? idle * (0.16 + Math.sin(t * 2.6 + rec.phase) * 0.07)
       : idle * Math.max(0, Math.sin(t * 2.1 + rec.phase)) * 0.018;
     rec.body.position.set(shakeX + rec.lunge.x, 0.09 + bob + rec.lunge.y, rec.lunge.z);
-    // respiro: scala Y/X in controfase, più un lieve dondolio laterale
+    // breathing: Y/X scale in counter-phase, plus a slight side sway
     const breath = idle * Math.sin(t * 2.3 + rec.phase) * 0.016;
     rec.body.scale.set(1 - breath * 0.6, 1 + breath, 1 - breath * 0.6);
     rec.body.rotation.z = idle * Math.sin(t * 1.7 + rec.phase) * 0.022;
@@ -4752,7 +4722,7 @@ export function createBoardScene(
 
     stepTweens(dt);
 
-    // camera morbida verso azimut/polare/distanza target
+    // smooth camera toward the target azimuth, polar and distance
     const damp = 1 - Math.exp(-dt * 5.5);
     azimuthCurrent = lerp(azimuthCurrent, azimuthBase + userYaw, damp);
     polarCurrent = lerp(polarCurrent, 0.85 + userPitch, damp);
@@ -4777,8 +4747,8 @@ export function createBoardScene(
     } else {
       cameraShake = 0;
     }
-    // lo stadio ruota col ribaltamento del giocatore 2: il lato basso degli
-    // spalti resta sempre quello vicino alla camera
+    // the stadium rotates with player 2's flip: the near side of the stands
+    // always stays the one nearest the camera
     stadiumYawCurrent = lerp(stadiumYawCurrent, azimuthBase, damp);
     stadium.rotation.y = stadiumYawCurrent;
 
@@ -4808,8 +4778,8 @@ export function createBoardScene(
       }
 
       for (const cloud of clouds) {
-        // deriva lenta intorno alla posizione di partenza: le nuvole restano
-        // lontane e alte, non attraversano mai la plancia o i dèi
+        // slow drift around the starting position: clouds stay distant and high,
+        // never crossing the board or the gods
         cloud.position.x =
           (cloud.userData.baseX as number) +
           Math.sin(envTime * (cloud.userData.speed as number) + (cloud.userData.phase as number)) * 2.4;
@@ -4848,7 +4818,7 @@ export function createBoardScene(
         bf.left.rotation.z = flap;
         bf.right.rotation.z = -flap;
       }
-      // schiuma, increspature e materiali pulsanti (lava, laghetti, fiamme)
+      // foam, ripples and pulsing materials (lava, ponds, flames)
       for (let i = foamFx.length - 1; i >= 0; i--) {
         const fx = foamFx[i];
         if (!inScene(fx.root)) {
@@ -4878,7 +4848,7 @@ export function createBoardScene(
         }
         fx.mat.emissiveIntensity = (fx.base + Math.sin(envTime * 3.1 + fx.phase) * fx.amp) * ((fx.root.userData.pulseDim as number | undefined) ?? 1);
       }
-      // braci che salgono dalle terre di fuoco
+      // embers rising from the fire lands
       emberTimer += dt;
       if (emberTimer >= 0.16) {
         emberTimer = 0;
@@ -4894,7 +4864,7 @@ export function createBoardScene(
           }
         }
       }
-      // potatura periodica dei registri instanced
+      // periodic pruning of the instanced registries
       pruneTimer += dt;
       if (pruneTimer >= 4) {
         pruneTimer = 0;
@@ -4904,7 +4874,7 @@ export function createBoardScene(
       }
     }
 
-    // isole: galleggiamento, cristalli dei pozzi, dèi
+    // islets: floating, well crystals, gods
     for (const rec of lands.values()) {
       const pos = cellPos(rec.col, rec.row);
       rec.shake = Math.max(0, rec.shake - dt * 2.4);
@@ -4936,7 +4906,7 @@ export function createBoardScene(
       if (rec.halo && animationsEnabled) rec.halo.rotation.y += dt * 0.8;
     }
 
-    // scintille periodiche sui pozzi presidiati
+    // periodic sparks on the occupied wells
     if (animationsEnabled) {
       wellTimer += dt;
       if (wellTimer >= 0.45) {
@@ -4957,7 +4927,7 @@ export function createBoardScene(
     for (const rec of creatures.values()) applyCreatureVisual(rec, t, dt);
     for (const rec of dying) applyCreatureVisual(rec, t, dt);
 
-    // evidenziazioni pulsanti
+    // pulsing highlights
     for (const rec of highlights.values()) {
       const phase = rec.group.position.x * 0.8 + rec.group.position.z * 0.6;
       const s = (rec.kind === 'selected' ? 1.03 : 1) + (animationsEnabled ? Math.sin(t * 4.2 + phase) * 0.035 : 0);
@@ -4966,7 +4936,7 @@ export function createBoardScene(
       rec.discMat.opacity = animationsEnabled ? 0.15 + Math.sin(t * 4.2 + phase) * 0.07 : 0.16;
     }
 
-    // particelle e testi flottanti
+    // particles and floating texts
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life += dt;

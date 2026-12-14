@@ -1,5 +1,5 @@
-// Logica pura di deckbuilder e collezione di Terre Vive.
-// Nessuna dipendenza da UI o storage: tutto è testabile in isolamento.
+// Pure logic for the deckbuilder and the collection of Terre Vive.
+// No dependency on the UI or on storage: everything is testable in isolation.
 import {
   CARDS,
   CARD_BY_ID,
@@ -29,10 +29,10 @@ export interface SavedDeck {
 
 export const DECK_SIZE = 28;
 export const MAX_COPIES = 3;
-/** Le carte leggendarie possono stare nel mazzo in al massimo 1 copia. */
+/** Legendary cards can be in a deck in at most 1 copy. */
 export const MAX_LEGENDARY_COPIES = 1;
 
-/** Copie massime di una carta nel mazzo (1 per le leggendarie, 3 per le altre). */
+/** Maximum copies of a card in a deck (1 for legendaries, 3 for the others). */
 export function maxCopiesOf(card: CardDef): number {
   return card.legendary ? MAX_LEGENDARY_COPIES : MAX_COPIES;
 }
@@ -42,24 +42,24 @@ const ELEMENTS: Element[] = ['fuoco', 'acqua', 'natura', 'deserto'];
 const isElement = (value: unknown): value is Element =>
   typeof value === 'string' && (ELEMENTS as string[]).includes(value);
 
-/** Genera un id univoco per un mazzo personalizzato nuovo. */
+/** Generates a unique id for a new custom deck. The "mazzo-" prefix is persisted, so it is kept. */
 export function newDeckId(): string {
   return `mazzo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// ---------- validazione ----------
+// ---------- validation ----------
 
 export interface DeckValidation {
   ok: boolean;
-  /** Errori come messaggi {key, params}: la UI li rende nella lingua corrente. */
+  /** Errors as {key, params} messages: the UI renders them in the current language. */
   errors: Message[];
 }
 
 /**
- * Regole di costruzione: esattamente 28 carte, al massimo 3 copie della
- * stessa carta (1 per le leggendarie), solo carte esistenti, solo carte
- * neutre o dell'elemento del mazzo. Gli errori sono messaggi
- * localizzabili (vedi i18n.ts).
+ * Construction rules: exactly 28 cards, at most 3 copies of the same card
+ * (1 for legendaries), only existing cards, only neutral cards or cards of
+ * the deck's element. Errors are localizable messages
+ * (see i18n.ts).
  */
 export function validateDeck(deck: { element: Element; cards: string[] }): DeckValidation {
   const errors: Message[] = [];
@@ -110,15 +110,15 @@ export function validateDeck(deck: { element: Element; cards: string[] }): DeckV
   return { ok: errors.length === 0, errors };
 }
 
-// ---------- statistiche del mazzo ----------
+// ---------- deck statistics ----------
 
 export interface DeckStats {
   total: number;
   byElement: Record<CardElement, number>;
   byType: Record<CardDef['type'], number>;
-  /** Conteggio per costo: indici 0..6 per i costi esatti, indice 7 per costo 7+. */
+  /** Count per cost: indexes 0..6 for exact costs, index 7 for cost 7+. */
   curve: number[];
-  /** Costo medio delle carte conosciute (0 se il mazzo è vuoto). */
+  /** Average cost of the known cards (0 if the deck is empty). */
   avgCost: number;
 }
 
@@ -130,14 +130,14 @@ export function deckStats(cards: string[]): DeckStats {
     deserto: 0,
     neutra: 0,
   };
-  const byType: Record<CardDef['type'], number> = { creatura: 0, evento: 0, struttura: 0 };
+  const byType: Record<CardDef['type'], number> = { creature: 0, event: 0, structure: 0 };
   const curve = new Array<number>(8).fill(0);
   let known = 0;
   let costSum = 0;
 
   for (const id of cards) {
     const def = CARD_BY_ID[id];
-    if (!def) continue; // le carte sconosciute contano in total, non nelle statistiche
+    if (!def) continue; // unknown cards count in total, not in the statistics
     known += 1;
     costSum += def.cost;
     byElement[def.element] += 1;
@@ -154,9 +154,9 @@ export function deckStats(cards: string[]): DeckStats {
   };
 }
 
-// ---------- codice mazzo condivisibile ----------
-// Formato: "TV1." + base64url(JSON { n: nome, e: elemento, c: [id carta...] }).
-// Codifica/decodifica base64url e UTF-8 fatte a mano: identiche in browser e Node.
+// ---------- shareable deck code ----------
+// Format: "TV1." + base64url(JSON { n: name, e: element, c: [card ids...] }).
+// Base64url and UTF-8 encoding/decoding written by hand: identical in browser and Node.
 
 const DECK_CODE_PREFIX = 'TV1.';
 const B64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -193,16 +193,16 @@ function base64UrlToBytes(text: string): Uint8Array {
   return new Uint8Array(bytes);
 }
 
-/** Esporta un mazzo come codice testuale copiabile (es. "TV1.eyJuIjoi..."). */
+/** Exports a deck as a copyable text code (e.g. "TV1.eyJuIjoi..."). */
 export function exportDeckCode(deck: Pick<SavedDeck, 'name' | 'element' | 'cards'>): string {
   const payload = JSON.stringify({ n: deck.name, e: deck.element, c: deck.cards });
   return DECK_CODE_PREFIX + bytesToBase64Url(new TextEncoder().encode(payload));
 }
 
 /**
- * Importa un codice mazzo. Il mazzo importato riceve un id nuovo.
- * Lancia un LocalizedError se il codice è malformato o se il mazzo non
- * rispetta le regole di costruzione.
+ * Imports a deck code. The imported deck receives a new id.
+ * Throws a LocalizedError if the code is malformed or the deck does not
+ * follow the construction rules.
  */
 export function importDeckCode(code: string): SavedDeck {
   const trimmed = typeof code === 'string' ? code.trim() : '';
@@ -246,11 +246,11 @@ export function importDeckCode(code: string): SavedDeck {
   return deck;
 }
 
-// ---------- mazzi pre-costruiti ----------
+// ---------- prebuilt decks ----------
 
 /**
- * I 4 mazzi pre-costruiti, uno per elemento. updatedAt è 0: sono preset,
- * non vanno salvati nello storage (vedi storage.ts).
+ * The 4 prebuilt decks, one per element. updatedAt is 0: they are presets and
+ * must not be saved in storage (see storage.ts).
  */
 export function presetDecks(): SavedDeck[] {
   return ELEMENTS.map((element) => ({
@@ -262,17 +262,17 @@ export function presetDecks(): SavedDeck[] {
   }));
 }
 
-// ---------- collezione: filtri, ordinamento, rarità ----------
+// ---------- collection: filters, sorting, rarity ----------
 
 export interface CardFilter {
-  /** Testo libero cercato in nome/testo (inglese e italiano) e id (ignora maiuscole e accenti). */
+  /** Free text searched in name/text (English and Italian) and in the id (ignores case and accents). */
   query?: string;
   element?: CardElement;
   type?: CardDef['type'];
-  /** Costo massimo incluso. */
+  /** Maximum cost, included. */
   maxCost?: number;
   keyword?: Keyword;
-  /** true = solo leggendarie, false = solo non leggendarie. */
+  /** true = only legendaries, false = only non-legendaries. */
   legendary?: boolean;
 }
 
@@ -282,7 +282,7 @@ const normalize = (text: string): string =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
-/** Filtra la collezione completa (CARDS). I criteri assenti non filtrano. */
+/** Filters the full collection (CARDS). Absent criteria do not filter. */
 export function filterCards(filter: CardFilter = {}): CardDef[] {
   const query = filter.query ? normalize(filter.query.trim()) : '';
   return CARDS.filter((card) => {
@@ -303,35 +303,35 @@ export function filterCards(filter: CardFilter = {}): CardDef[] {
   });
 }
 
-export type CardSort = 'costo' | 'nome' | 'attacco' | 'vita';
+export type CardSort = 'cost' | 'name' | 'attack' | 'health';
 
 /**
- * Ordina una copia dell'elenco (l'originale non viene toccato).
- * costo: crescente; nome: alfabetico; attacco/vita: decrescente
- * (le carte più forti prima). A parità, ordine alfabetico.
+ * Sorts a copy of the list (the original is not touched).
+ * cost: ascending; name: alphabetical; attack/health: descending
+ * (the strongest cards first). Ties: alphabetical order.
  */
 export function sortCards(cards: CardDef[], sort: CardSort): CardDef[] {
   const byName = (a: CardDef, b: CardDef) => cardName(a).localeCompare(cardName(b), dateLocale());
   const comparators: Record<CardSort, (a: CardDef, b: CardDef) => number> = {
-    costo: (a, b) => a.cost - b.cost || byName(a, b),
-    nome: byName,
-    attacco: (a, b) => b.atk - a.atk || b.hp - a.hp || byName(a, b),
-    vita: (a, b) => b.hp - a.hp || b.atk - a.atk || byName(a, b),
+    cost: (a, b) => a.cost - b.cost || byName(a, b),
+    name: byName,
+    attack: (a, b) => b.atk - a.atk || b.hp - a.hp || byName(a, b),
+    health: (a, b) => b.hp - a.hp || b.atk - a.atk || byName(a, b),
   };
   return [...cards].sort(comparators[sort]);
 }
 
-export type Rarity = 'comune' | 'rara' | 'epica' | 'leggendaria';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 /**
- * Rarità puramente cosmetica per la collezione: leggendaria per le carte
- * leggendarie, altrimenti deterministica da costo e requisito di terre
- * (epica per le più costose/impegnative, rara per la fascia media, comune
- * per le altre). Nessun effetto sul gameplay: la collezione è completa.
+ * Purely cosmetic rarity for the collection: legendary for legendary cards,
+ * otherwise deterministic from cost and land requirement (epic for the most
+ * expensive/demanding, rare for the mid range, common for the rest). No gameplay
+ * effect: the collection is complete.
  */
 export function rarityOf(card: CardDef): Rarity {
-  if (card.legendary) return 'leggendaria';
-  if (card.cost >= 6 || (card.cost >= 5 && card.req >= 2)) return 'epica';
-  if (card.cost >= 4 || card.req >= 2) return 'rara';
-  return 'comune';
+  if (card.legendary) return 'legendary';
+  if (card.cost >= 6 || (card.cost >= 5 && card.req >= 2)) return 'epic';
+  if (card.cost >= 4 || card.req >= 2) return 'rare';
+  return 'common';
 }

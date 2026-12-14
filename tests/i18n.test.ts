@@ -17,7 +17,7 @@ import {
 } from '../src/i18n';
 import { __resetStorageForTests, loadSettings } from '../src/storage';
 
-/** localStorage in memoria, per simulare prima apertura e ricariche. */
+/** In-memory localStorage, to simulate a first launch and reloads. */
 function mockLocalStorage(): Map<string, string> {
   const store = new Map<string, string>();
   vi.stubGlobal('localStorage', {
@@ -40,15 +40,15 @@ afterEach(() => {
   setLang('en');
 });
 
-describe('lingua: default, persistenza, ricarica', () => {
-  it('alla prima apertura la lingua è inglese', () => {
+describe('language: default, persistence, reload', () => {
+  it('on first launch the language is English', () => {
     expect(initI18n()).toBe('en');
     expect(getLang()).toBe('en');
     expect(t('home.playVsAi')).toBe('Play against the AI');
     expect(loadSettings().language).toBe('en');
   });
 
-  it('la scelta è salvata in localStorage e ricordata alla riapertura', () => {
+  it('the choice is saved in localStorage and remembered on reopen', () => {
     const store = mockLocalStorage();
     __resetStorageForTests();
     expect(initI18n()).toBe('en');
@@ -60,7 +60,7 @@ describe('lingua: default, persistenza, ricarica', () => {
     expect(raw).toBeDefined();
     expect(JSON.parse(raw!).language).toBe('it');
 
-    // Riapertura: initI18n rilegge le impostazioni salvate.
+    // Reopen: initI18n reads the saved settings again.
     expect(initI18n()).toBe('it');
     expect(getLang()).toBe('it');
 
@@ -69,7 +69,7 @@ describe('lingua: default, persistenza, ricarica', () => {
     expect(initI18n()).toBe('en');
   });
 
-  it('impostazioni vecchie senza campo language: default inglese', () => {
+  it('old settings without a language field: English default', () => {
     const store = mockLocalStorage();
     store.set(
       'terre-vive:settings',
@@ -79,15 +79,15 @@ describe('lingua: default, persistenza, ricarica', () => {
     expect(loadSettings()).toMatchObject({ language: 'en', quality: 'alta' });
   });
 
-  it('valori di lingua non validi ricadono sull’inglese', () => {
+  it('invalid language values fall back to English', () => {
     const store = mockLocalStorage();
     store.set('terre-vive:settings', JSON.stringify({ language: 'fr' }));
     expect(initI18n()).toBe('en');
   });
 });
 
-describe('carte localizzate', () => {
-  it('tutte le 69 carte hanno nome e testo in entrambe le lingue, senza extra', () => {
+describe('localized cards', () => {
+  it('all 69 cards have a name and text in both languages, with no extras', () => {
     expect(CARDS).toHaveLength(69);
     for (const lang of ['en', 'it'] as const) {
       expect(Object.keys(CARD_TEXT[lang]).sort()).toEqual(CARDS.map((c) => c.id).sort());
@@ -100,7 +100,7 @@ describe('carte localizzate', () => {
     }
   });
 
-  it('nomi inglesi naturali, energia mai "faeria"', () => {
+  it('natural English names; the placeholder name "faeria" never appears', () => {
     setLang('en');
     expect(cardName('f-fenice')).toBe('Young Phoenix');
     expect(cardName('n-torre')).toBe('Watchtower');
@@ -111,42 +111,42 @@ describe('carte localizzate', () => {
     expect(cardText('n-mercato')).toBe('Ottieni 2 energia.');
   });
 
-  it('elementi e parole chiave localizzati', () => {
+  it('elements and keywords are localized', () => {
     setLang('en');
     expect(elementName('fuoco')).toBe('Fire');
     expect(elementName('neutra')).toBe('Neutral');
-    expect(keywordInfo('scatto')).toMatch(/^Haste: /);
-    expect(keywordInfo('provocazione')).toMatch(/^Taunt: /);
+    expect(keywordInfo('haste')).toMatch(/^Haste: /);
+    expect(keywordInfo('taunt')).toMatch(/^Taunt: /);
     setLang('it');
     expect(elementName('fuoco')).toBe('Fuoco');
-    expect(keywordInfo('scatto')).toMatch(/^Scatto: /);
+    expect(keywordInfo('haste')).toMatch(/^Scatto: /);
     for (const keyword of ALL_KEYWORDS) {
       expect(keywordInfo(keyword)).toContain(': ');
     }
-    // Glossario espansione: Ultimo Respiro / Last Breath e Leggendaria.
+    // Expansion glossary: Ultimo Respiro / Last Breath and Leggendaria.
     setLang('en');
-    expect(keywordInfo('ultimo-respiro')).toMatch(/^Last Breath: /);
-    expect(keywordInfo('leggendaria')).toMatch(/^Legendary: /);
+    expect(keywordInfo('last-breath')).toMatch(/^Last Breath: /);
+    expect(keywordInfo('legendary')).toMatch(/^Legendary: /);
     expect(cardName('n-regina')).toBe('Queen of the Isles');
     expect(cardText('a-ondata')).toContain('hand is full');
     setLang('it');
-    expect(keywordInfo('ultimo-respiro')).toMatch(/^Ultimo Respiro: /);
-    expect(keywordInfo('leggendaria')).toMatch(/^Leggendaria: /);
+    expect(keywordInfo('last-breath')).toMatch(/^Ultimo Respiro: /);
+    expect(keywordInfo('legendary')).toMatch(/^Leggendaria: /);
     expect(cardName('n-regina')).toBe('Regina delle Isole');
     expect(cardText('f-fenice-antica')).toContain('Ultimo Respiro');
   });
 
-  it('ricerca collezione in entrambe le lingue, ordinamento per nome localizzato', () => {
+  it('collection search in both languages, sorting by localized name', () => {
     setLang('en');
     expect(filterCards({ query: 'phoenix' }).map((c) => c.id)).toEqual(['f-fenice', 'f-fenice-antica']);
     expect(filterCards({ query: 'fenice' }).map((c) => c.id)).toEqual(['f-fenice', 'f-fenice-antica']);
-    const byName = sortCards(CARDS, 'nome');
+    const byName = sortCards(CARDS, 'name');
     expect(byName.map((c) => cardName(c))).toEqual(
       [...CARDS.map((c) => cardName(c))].sort((a, b) => a.localeCompare(b, 'en-GB')),
     );
   });
 
-  it('nomi dei mazzi predefiniti seguono la lingua', () => {
+  it('preset deck names follow the language', () => {
     setLang('en');
     expect(presetDecks().map((d) => d.name)).toEqual([
       'Fire Deck',
@@ -164,8 +164,8 @@ describe('carte localizzate', () => {
   });
 });
 
-describe('log e validazione localizzati', () => {
-  it('il log del motore si rende in entrambe le lingue senza rigiocare', () => {
+describe('localized log and validation', () => {
+  it('the engine log renders in both languages without replaying', () => {
     const state = createGame(
       [
         { name: 'Luca', element: 'fuoco' },
@@ -183,7 +183,7 @@ describe('log e validazione localizzati', () => {
     expect(state.log.map(formatMessage).join(' ').toLowerCase()).not.toContain('faeria');
   });
 
-  it('nomi carta nei messaggi di log seguono la lingua', () => {
+  it('card names in log messages follow the language', () => {
     const entry = { key: 'log.summon' as const, params: { player: 'Luca', card: 'f-fenice', atk: 4, hp: 2 } };
     setLang('en');
     expect(formatMessage(entry)).toBe('Luca summons Young Phoenix (4/2).');
@@ -191,7 +191,7 @@ describe('log e validazione localizzati', () => {
     expect(formatMessage(entry)).toBe('Luca evoca Fenice Giovane (4/2).');
   });
 
-  it('errori di validazione mazzo in entrambe le lingue', () => {
+  it('deck validation errors in both languages', () => {
     const cards = [...presetDecks()[0].cards];
     cards[0] = 'a-ondina';
     const { errors } = validateDeck({ element: 'fuoco', cards });
@@ -201,7 +201,7 @@ describe('log e validazione localizzati', () => {
     expect(errors.map(formatMessage).join(' ')).toMatch(/Ondina è una carta Acqua.*mazzo Fuoco/);
   });
 
-  it('log delle nuove meccaniche in entrambe le lingue', () => {
+  it('log of the new mechanics in both languages', () => {
     const lastBreath = { key: 'log.lastBreath' as const, params: { card: 'n-alchimista' } };
     const harvest = {
       key: 'log.harvestWell' as const,
@@ -217,7 +217,7 @@ describe('log e validazione localizzati', () => {
     expect(t('log.bounce', { player: 'Anna', card: 'n-bruto' })).toContain('torna in mano');
   });
 
-  it('interpolazione parametri e chiavi UI principali', () => {
+  it('parameter interpolation and the main UI keys', () => {
     setLang('en');
     expect(t('game.winner', { player: 'Luca' })).toBe('Luca wins!');
     expect(t('land.oneElement', { element: 'fuoco' })).toBe('1 Fire land');

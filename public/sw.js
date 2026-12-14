@@ -1,32 +1,31 @@
-// Service worker di Terre Vive: gioco offline, nessun dato lascia il dispositivo.
+// Terre Vive service worker: offline play, and no data leaves the device.
 //
-// Strategia, volutamente semplice e prudente:
-// - Solo richieste GET same-origin vengono intercettate e messe in cache.
-//   Richieste cross-origin, non-GET o con header Range passano intatte
-//   alla rete: niente risposte opache in cache, niente sorprese.
-// - Navigazioni: network-first (la index aggiornata arriva subito quando
-//   c'è rete), con fallback alla index in cache quando si è offline.
-//   Gli asset Vite hanno nomi con hash, quindi una index nuova punta
-//   sempre ad asset coerenti.
-// - Asset statici same-origin: cache-first, con salvataggio in cache
-//   delle risposte 200 "basic" (same-origin, leggibili) al primo uso.
-// - Cache versionata: a ogni rilascio con asset nuovi va incrementata
-//   VERSION; le cache vecchie vengono eliminate all'attivazione.
+// Strategy, deliberately simple and cautious:
+// - Only same-origin GET requests are intercepted and cached. Cross-origin,
+//   non-GET or Range requests pass straight through to the network: no opaque
+//   responses in the cache, no surprises.
+// - Navigations: network-first (the up-to-date index arrives immediately when
+//   online), with a fallback to the cached index when offline. Vite asset names
+//   carry content hashes, so a new index always points to consistent assets.
+// - Same-origin static assets: cache-first, saving 200 "basic" responses
+//   (same-origin, readable) on first use.
+// - Versioned cache: VERSION is a placeholder in this source file. The build
+//   (vite.config.ts, serviceWorkerVersion plugin) replaces it with a hash of the
+//   built files, so every release gets a fresh cache automatically. Old caches
+//   are deleted on activation.
 //
-// Aggiornamenti: il nuovo service worker NON si attiva da solo a metà
-// partita (niente skipWaiting automatico): aspetta che le pagine vecchie
-// si chiudano, oppure che la pagina gli invii il messaggio
-// { type: 'SKIP_WAITING' } dopo averlo proposto all'utente. All'attivazione
-// clients.claim() fa sì che le pagine aperte usino subito la nuova versione
-// per le richieste successive, senza bisogno di ricaricare due volte.
+// Updates: a new service worker does NOT activate by itself in the middle of a
+// game (no automatic skipWaiting): it waits until the old pages close, or until
+// the page sends it the { type: 'SKIP_WAITING' } message after offering it to the
+// user. On activation, clients.claim() makes open pages use the new version for
+// subsequent requests, without reloading twice.
 
-const VERSION = 'v1';
+const VERSION = 'dev';
 const CACHE_NAME = `terre-vive-${VERSION}`;
 const CACHE_PREFIX = 'terre-vive-';
 
-// Asset minimi per partire offline. I percorsi sono relativi alla
-// posizione di questo file, così funzionano anche sotto un sottopercorso
-// (es. GitHub Pages: /<repo>/sw.js).
+// Minimal assets to start offline. Paths are relative to this file's location,
+// so they also work under a subpath (e.g. GitHub Pages: /<repo>/sw.js).
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -39,11 +38,11 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      // Un asset mancante non deve far fallire l'intera installazione.
+      // A missing asset must not make the whole installation fail.
       Promise.allSettled(PRECACHE_URLS.map((url) => cache.add(url))),
     ),
   );
-  // Niente self.skipWaiting() qui: vedi nota sugli aggiornamenti sopra.
+  // No self.skipWaiting() here: see the update note above.
 });
 
 self.addEventListener('message', (event) => {
@@ -68,7 +67,7 @@ self.addEventListener('activate', (event) => {
 });
 
 function isCacheable(response) {
-  // Solo risposte same-origin leggibili e riuscite: mai opache/cross-origin.
+  // Only readable, successful same-origin responses: never opaque or cross-origin.
   return response && response.status === 200 && response.type === 'basic';
 }
 
@@ -77,14 +76,14 @@ async function handleNavigation(request) {
   try {
     const response = await fetch(request);
     if (isCacheable(response)) {
-      // Aggiorna la copia offline della index per il prossimo avvio.
+      // Refresh the offline copy of the index for the next launch.
       cache.put('./index.html', response.clone());
     }
     return response;
   } catch {
     const cached = (await cache.match('./index.html')) || (await cache.match('./'));
     if (cached) return cached;
-    return new Response('Terre Vive non è ancora disponibile offline.', {
+    return new Response('Terre Vive is not available offline yet.', {
       status: 503,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
@@ -105,13 +104,13 @@ async function handleAsset(request) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
-  // Solo GET same-origin: tutto il resto va dritto in rete, non intercettato.
+  // Only same-origin GET: everything else goes straight to the network, untouched.
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (request.headers.has('range')) return;
-  // Mai servire il service worker stesso dalla cache: gli aggiornamenti
-  // devono poter essere rilevati dal browser.
+  // Never serve the service worker itself from the cache: updates must be
+  // detectable by the browser.
   if (url.pathname.endsWith('/sw.js')) return;
 
   if (request.mode === 'navigate') {

@@ -1,35 +1,30 @@
-// AI di Terre Vive: valutazione di posizione + sguardo avanti (lookahead).
+// Terre Vive AI: position evaluation plus a short lookahead.
 //
-// Architettura:
-// - evaluatePosition(): punteggio statico dal punto di vista di un giocatore
-//   (vita dèi con peso crescente a bassa vita, board attacco/vita/keyword/
-//   effetti residui, energia, carte in mano, terre, pozzi di elisir carichi
-//   controllati, minaccia di lethal in entrambe le direzioni). Non guarda
-//   MAI il contenuto della mano avversaria: solo il numero di carte, che è
-//   informazione pubblica.
-// - Le mosse candidate (attacchi, movimenti, carte giocate con bersagli) sono
-//   generate in modo generico dai dati carta (kind dell'effetto, keyword,
-//   onSummon/onDeath/onTurnStart/aure letti come dati, nessun id hardcoded),
-//   applicate su un clone dello stato con le funzioni pure del motore e
-//   ordinate per valutazione immediata.
-// - Difficile/Normale: per le candidate principali si simula il resto del
-//   proprio turno (completamento greedy) e poi l'intero turno di risposta
-//   avversario (1 ply), e si sceglie la mossa con la posizione migliore DOPO
-//   la risposta: così si evitano scambi che regalano vantaggio o lethal.
-//   La risposta è simulata SENZA barare: la mano reale avversaria viene
-//   sostituita da carte generiche (creature neutre di costo medio, in numero
-//   pari alle carte che l'avversario tiene in mano, dato pubblico) e i mazzi
-//   da carte generiche, così non si conosce né la mano né la prossima pesca
-//   di nessuno. Si usano solo board, energia e terre pubbliche.
-// - Facile: vecchia euristica con errori casuali.
-// - Budget di tempo per turno: oltre il budget si ripiega sul greedy, così
-//   su mobile il turno AI resta breve anche con board piena.
+// Architecture:
+// - evaluatePosition(): static score from one player's point of view: god HP
+//   (with rising weight at low HP), board attack/HP/keywords/residual effects,
+//   energy, cards in hand, lands, charged wells, lethal threats in both
+//   directions. It NEVER reads the contents of the opponent's hand, only its
+//   size (public information).
+// - Candidate moves (attacks, moves, card plays with targets) are generated
+//   generically from card data (effect kind, keywords, onSummon/onDeath/
+//   onTurnStart/aura fields read as data, no hardcoded ids), applied to a clone
+//   of the state with the pure engine functions, and sorted by immediate score.
+// - Hard/Normal: for the main candidates, the rest of the AI's own turn is
+//   simulated (greedy completion) followed by the whole opponent reply turn
+//   (1 ply), and the move with the best position AFTER the reply is chosen. This
+//   avoids trades that give the opponent an advantage or lethal.
+//   The reply is simulated WITHOUT cheating: the opponent's real hand is replaced
+//   by generic cards (neutral mid-cost creatures, as many as the cards it holds,
+//   a public number) and decks by generic cards, so neither its hand nor its next
+//   draw is known. Only public board, energy and lands are used.
+// - Easy: the old heuristic with random mistakes.
+// - Time budget per turn: beyond the budget it falls back to greedy, so the AI
+//   turn stays short on mobile even with a full board.
 //
-// Compatibilità con meccaniche nuove/future: i campi carta/stato aggiuntivi
-// (onDeath, auraHp, legendary, carica dei pozzi...) sono letti in modo
-// difensivo tramite cast strutturali: se un campo manca (motore più vecchio)
-// l'AI funziona comunque; per i pozzi, campo assente = pozzo carico.
-import { CARD_BY_ID, CARDS, type CardDef } from './cards';
+// The engine state is read through its typed fields (wells via wellCharged()
+// from engine.ts). No defensive field guessing.
+import { CARD_BY_ID, CARDS, type CardDef, type DeathEffect, type Effect, type SummonEffect, type TurnEffect } from './cards';
 import {
   COLS,
   GOD_HP,
@@ -55,147 +50,95 @@ import {
   playCard,
   rand,
   summonCells,
+  wellCharged,
   type Cell,
   type Creature,
   type GameState,
   type LandAction,
+  type PlayerState,
 } from './engine';
 
-export type Difficulty = 'facile' | 'normale' | 'difficile';
+export type Difficulty = 'easy' | 'normal' | 'hard';
 
 interface Params {
-  mistake: number; // facile: probabilità di saltare una buona mossa
-  tradeBar: number; // facile: soglia euristica per attaccare creature
-  faceBar: number; // facile: soglia vita nemica per burn in faccia
-  lookahead: number; // candidate principali simulate con risposta avversaria
-  lookaheadDecisions: number; // decisioni per turno con lookahead (poi greedy)
-  noise: number; // rumore aggiunto ai punteggi (normale)
-  budgetMs: number; // budget di tempo per turno prima di ripiegare sul greedy
+  mistake: number; // easy: probability of skipping a good move
+  tradeBar: number; // easy: heuristic threshold for attacking creatures
+  faceBar: number; // easy: enemy HP threshold for face burn
+  lookahead: number; // main candidates simulated with the opponent's reply
+  lookaheadDecisions: number; // decisions per turn with lookahead (then greedy)
+  noise: number; // noise added to scores (normal)
+  budgetMs: number; // time budget per turn before falling back to greedy
 }
 
 const PARAMS: Record<Difficulty, Params> = {
-  facile: { mistake: 0.35, tradeBar: 26, faceBar: 99, lookahead: 0, lookaheadDecisions: 0, noise: 0, budgetMs: 0 },
-  normale: { mistake: 0, tradeBar: 14, faceBar: 12, lookahead: 2, lookaheadDecisions: 3, noise: 14, budgetMs: 120 },
-  difficile: { mistake: 0, tradeBar: 8, faceBar: 16, lookahead: 3, lookaheadDecisions: 5, noise: 0, budgetMs: 260 },
+  easy: { mistake: 0.35, tradeBar: 26, faceBar: 99, lookahead: 0, lookaheadDecisions: 0, noise: 0, budgetMs: 0 },
+  normal: { mistake: 0, tradeBar: 14, faceBar: 12, lookahead: 2, lookaheadDecisions: 3, noise: 14, budgetMs: 120 },
+  hard: { mistake: 0, tradeBar: 8, faceBar: 16, lookahead: 3, lookaheadDecisions: 5, noise: 0, budgetMs: 260 },
 };
 
-// ---------- accesso difensivo a campi carta/stato nuovi ----------
+/** Any card effect (one-shot, summon, death or turn-start), read as data. */
+type AnyEffect = Effect | SummonEffect | DeathEffect | TurnEffect;
 
-/** Effetto generico letto dai dati carta, senza assumere kind specifici. */
-interface AnyEffect {
-  kind?: string;
-  amount?: number;
-  atk?: number;
-  hp?: number;
-  draw?: number;
-  shield?: boolean;
-  onlyCreature?: boolean;
-  cardId?: string;
+// ---------- fast typed state clone ----------
+
+function cloneCreature(c: Creature): Creature {
+  return {
+    uid: c.uid,
+    defId: c.defId,
+    owner: c.owner,
+    atk: c.atk,
+    hp: c.hp,
+    maxHp: c.maxHp,
+    keywords: [...c.keywords],
+    movesLeft: c.movesLeft,
+    attacksLeft: c.attacksLeft,
+    shieldUp: c.shieldUp,
+    auraHpApplied: c.auraHpApplied,
+  };
 }
 
-interface DefExtras {
-  onDeath?: AnyEffect;
-  auraHp?: number;
-  legendary?: boolean;
-  effect?: AnyEffect;
-  onSummon?: AnyEffect;
-  onTurnStart?: AnyEffect | AnyEffect[];
+function cloneCell(c: Cell): Cell {
+  return {
+    col: c.col,
+    row: c.row,
+    land: c.land,
+    landOwner: c.landOwner,
+    occupant: c.occupant ? cloneCreature(c.occupant) : null,
+    well: c.well,
+    god: c.god,
+  };
 }
 
-const extras = (def: CardDef): DefExtras => def as unknown as DefExtras;
-
-/**
- * True se il pozzo è carico di elisir. Legge in modo difensivo i possibili
- * campi di stato (state.wells[].charged nel motore attuale; alternative
- * tollerate); se nessun campo esiste (motore senza cariche) il pozzo è
- * considerato carico, come nel vecchio comportamento.
- */
-function wellIsCharged(state: GameState, well: { col: number; row: number }): boolean {
-  const s = state as unknown as Record<string, unknown>;
-  const wells = s.wells;
-  if (Array.isArray(wells)) {
-    const wi = WELLS.findIndex((w) => w.col === well.col && w.row === well.row);
-    const byIndex = wi >= 0 ? wells[wi] : undefined;
-    const w = (byIndex && typeof byIndex === 'object' && (byIndex as { col?: number }).col === well.col
-      ? byIndex
-      : wells.find(
-          (x) => x && typeof x === 'object' && (x as { col?: number }).col === well.col && (x as { row?: number }).row === well.row,
-        )) as Record<string, unknown> | undefined;
-    if (w) {
-      for (const k of ['charged', 'charge', 'full', 'ready', 'elixir', 'hasElixir']) {
-        if (k in w) return typeof w[k] === 'number' ? (w[k] as number) > 0 : !!w[k];
-      }
-      return true;
-    }
-  }
-  for (const k of ['wellCharges', 'chargedWells', 'wellsCharged']) {
-    const arr = s[k];
-    if (Array.isArray(arr)) {
-      const i = WELLS.findIndex((w) => w.col === well.col && w.row === well.row);
-      if (i >= 0 && i < arr.length) return typeof arr[i] === 'number' ? (arr[i] as number) > 0 : !!arr[i];
-    }
-  }
-  const cell = cellAt(state, well.col, well.row) as unknown as Record<string, unknown>;
-  for (const k of ['wellCharged', 'charged', 'charge', 'wellCharge', 'elixir', 'hasElixir', 'ready']) {
-    if (k in cell) return typeof cell[k] === 'number' ? (cell[k] as number) > 0 : !!cell[k];
-  }
-  return true; // campo assente: compatibilità, pozzo carico
-}
-
-// ---------- clone veloce dello stato ----------
-
-const KNOWN_STATE_KEYS = new Set([
-  'cells', 'players', 'turn', 'turnCount', 'landActionUsed', 'pendingLand',
-  'winner', 'log', 'rngState', 'nextUid', 'wells',
-]);
-
-function cloneNestedUnknown<T extends object>(obj: T, known: Set<string>): T {
-  const out = { ...obj } as Record<string, unknown>;
-  if (Object.keys(out).length <= known.size) return out as T;
-  for (const k of Object.keys(out)) {
-    if (known.has(k)) continue;
-    const v = out[k];
-    if (v !== null && typeof v === 'object') out[k] = structuredClone(v);
-  }
-  return out as T;
-}
-
-const CELL_KEYS = new Set(['col', 'row', 'land', 'landOwner', 'occupant', 'well', 'god']);
-const CREATURE_KEYS = new Set([
-  'uid', 'defId', 'owner', 'atk', 'hp', 'maxHp', 'keywords', 'movesLeft',
-  'attacksLeft', 'shieldUp', 'auraHpApplied',
-]);
-const PLAYER_KEYS = new Set(['name', 'element', 'hp', 'faeria', 'deck', 'hand', 'fatigue']);
-
-/** Clone profondo ma veloce: copia esplicita dei campi noti, deep-copy difensiva del resto. */
-function cloneState(state: GameState): GameState {
-  const cells = state.cells.map((c) => {
-    const copy = cloneNestedUnknown(c, CELL_KEYS);
-    copy.occupant = c.occupant
-      ? { ...cloneNestedUnknown(c.occupant, CREATURE_KEYS), keywords: [...c.occupant.keywords] }
-      : null;
-    return copy;
-  });
-  const players = state.players.map((p) => ({
-    ...cloneNestedUnknown(p, PLAYER_KEYS),
+function clonePlayer(p: PlayerState): PlayerState {
+  return {
+    name: p.name,
+    element: p.element,
+    hp: p.hp,
+    energy: p.energy,
     deck: [...p.deck],
-    hand: p.hand.map((h) => ({ ...h })),
-  })) as GameState['players'];
-  const out = cloneNestedUnknown(state, KNOWN_STATE_KEYS) as GameState;
-  out.cells = cells;
-  out.players = players;
-  out.log = [];
-  out.pendingLand = state.pendingLand ? { ...state.pendingLand } : null;
-  const wells = (state as unknown as Record<string, unknown>).wells;
-  if (Array.isArray(wells)) {
-    (out as unknown as Record<string, unknown>).wells = wells.map((w) =>
-      w && typeof w === 'object' ? { ...(w as object) } : w,
-    );
-  }
-  return out;
+    hand: p.hand.map((h) => ({ uid: h.uid, defId: h.defId })),
+    fatigue: p.fatigue,
+  };
 }
 
-// ---------- tabelle precalcolate sulla griglia ----------
+/** Explicit clone of every GameState field; the log starts empty. */
+function cloneState(state: GameState): GameState {
+  return {
+    cells: state.cells.map(cloneCell),
+    players: [clonePlayer(state.players[0]), clonePlayer(state.players[1])],
+    turn: state.turn,
+    turnCount: state.turnCount,
+    landActionUsed: state.landActionUsed,
+    pendingLand: state.pendingLand ? { ...state.pendingLand } : null,
+    winner: state.winner,
+    wells: state.wells.map((w) => ({ ...w })),
+    log: [],
+    rngState: state.rngState,
+    nextUid: state.nextUid,
+  };
+}
+
+// ---------- precomputed tables on the grid ----------
 
 const idx = (col: number, row: number): number => row * COLS + col;
 const DIST: number[][] = [];
@@ -213,65 +156,60 @@ const NEIGHBOR_IDX: number[][] = [];
 for (let r = 0; r < ROWS; r++)
   for (let c = 0; c < COLS; c++) NEIGHBOR_IDX.push(neighbors(c, r).map((n) => idx(n.col, n.row)));
 
-// ---------- valutazione di posizione ----------
+// ---------- position evaluation ----------
 
-/** Valore della vita di un dio: marginale crescente man mano che scende. */
+/** Value of a god's HP: marginal and increasing as it drops. */
 function godScore(hp: number): number {
   const low = Math.max(0, 9 - hp);
   return 11 * hp - low * low * 1.7;
 }
 
-const FAERIA_VALUE = 5;
-function faeriaScore(faeria: number): number {
-  return Math.min(faeria, 10) * FAERIA_VALUE + Math.max(0, faeria - 10) * 2.5;
+const ENERGY_VALUE = 5;
+function energyScore(energy: number): number {
+  return Math.min(energy, 10) * ENERGY_VALUE + Math.max(0, energy - 10) * 2.5;
 }
 
-/** Valore intrinseco stimato di un effetto letto dai dati carta (generico per kind). */
+/** Estimated intrinsic value of an effect, read from card data (exhaustive over effect kinds). */
 function effectValue(eff: AnyEffect | undefined, ctx: { ownCreatures: number; enemyCreatures: number }): number {
-  if (!eff || !eff.kind) return 0;
-  const amount = eff.amount ?? 0;
+  if (!eff) return 0;
   switch (eff.kind) {
-    case 'pesca':
-      return amount * 14;
-    case 'faeria':
-      return amount * FAERIA_VALUE;
-    case 'cura-dio':
-    case 'cura-e-pesca':
-      return amount * 8 + (eff.kind === 'cura-e-pesca' ? 14 : 0);
-    case 'cura':
-      return amount * 6;
-    case 'danno':
-    case 'danno-dio':
-      return amount * 9 + (eff.draw ?? 0) * 14;
-    case 'danno-creatura-piu-forte':
-      return amount * 7;
-    case 'danno-area-nemici':
-    case 'area-nemici':
-      return amount * Math.max(1, ctx.enemyCreatures) * 5;
-    case 'area-tutti':
-      return amount * Math.max(1, ctx.enemyCreatures) * 4;
-    case 'potenzia':
-    case 'potenzia-altre':
-    case 'potenzia-creature': {
-      const per = (eff.atk ?? 0) * 7.5 + (eff.hp ?? 0) * 5.5;
-      const targets = eff.kind === 'potenzia' ? 1 : Math.max(1, ctx.ownCreatures);
-      return per * targets + (eff.draw ?? 0) * 14 + (eff.shield ? 10 : 0);
-    }
-    case 'cura-creature':
-      return amount * Math.max(1, ctx.ownCreatures) * 3;
-    case 'rimbalzo':
+    case 'draw':
+      return eff.amount * 14;
+    case 'energy':
+      return eff.amount * ENERGY_VALUE;
+    case 'heal-god':
+      return eff.amount * 8;
+    case 'heal-and-draw':
+      return eff.amount * 8 + 14;
+    case 'heal':
+      return eff.amount * 6;
+    case 'damage':
+      return eff.amount * 9 + (eff.draw ?? 0) * 14;
+    case 'damage-god':
+      return eff.amount * 9;
+    case 'damage-strongest-creature':
+      return eff.amount * 7;
+    case 'damage-area-enemies':
+    case 'area-enemies':
+      return eff.amount * Math.max(1, ctx.enemyCreatures) * 5;
+    case 'area-all':
+      return eff.amount * Math.max(1, ctx.enemyCreatures) * 4;
+    case 'empower':
+      return (eff.atk * 7.5 + eff.hp * 5.5) + (eff.draw ?? 0) * 14 + (eff.shield ? 10 : 0);
+    case 'empower-others':
+    case 'empower-creatures':
+      return (eff.atk * 7.5 + eff.hp * 5.5) * Math.max(1, ctx.ownCreatures);
+    case 'heal-creatures':
+      return eff.amount * Math.max(1, ctx.ownCreatures) * 3;
+    case 'bounce':
       return 38;
-    case 'evoca-adiacenti': {
-      const token = eff.cardId ? CARD_BY_ID[eff.cardId] : undefined;
-      return (token ? token.atk * 7.5 + token.hp * 5.5 : 30) * amount;
+    case 'summon-adjacent': {
+      const token: CardDef | undefined = CARD_BY_ID[eff.cardId];
+      return (token ? token.atk * 7.5 + token.hp * 5.5 : 30) * eff.amount;
     }
-    case 'evoca-rinascita': {
-      const token = eff.cardId ? CARD_BY_ID[eff.cardId] : undefined;
+    case 'summon-rebirth': {
+      const token: CardDef | undefined = CARD_BY_ID[eff.cardId];
       return token ? token.atk * 7.5 + token.hp * 5.5 : 30;
-    }
-    default: {
-      // Kind sconosciuto/futuro: stima dai campi numerici presenti.
-      return amount * 6 + (eff.atk ?? 0) * 7 + (eff.hp ?? 0) * 5 + (eff.draw ?? 0) * 14;
     }
   }
 }
@@ -293,52 +231,51 @@ function boardInfo(state: GameState): BoardInfo {
     if (!def) continue;
     occupants.push({ cell, creature: occ, def });
     auraAtk[occ.owner] += def.auraAtk ?? 0;
-    if (def.type === 'creatura') creatures[occ.owner]++;
+    if (def.type === 'creature') creatures[occ.owner]++;
   }
   return { occupants, auraAtk, creatures };
 }
 
 const effAtk = (info: BoardInfo, c: Creature, def: CardDef): number =>
-  def.type === 'creatura' ? c.atk + info.auraAtk[c.owner] : 0;
+  def.type === 'creature' ? c.atk + info.auraAtk[c.owner] : 0;
 
-/** Valore di un'unità in campo: statistiche, keyword, effetti residui, posizione. */
+/** Value of a unit on the board: stats, keywords, residual effects, position. */
 function unitValue(state: GameState, info: BoardInfo, cell: Cell, c: Creature, def: CardDef): number {
-  const ex = extras(def);
   const atk = effAtk(info, c, def);
   const ctx = { ownCreatures: info.creatures[c.owner], enemyCreatures: info.creatures[1 - c.owner] };
   let v: number;
-  if (def.type === 'struttura') {
+  if (def.type === 'structure') {
     v = c.hp * 3.5 + 8;
-    const turnEffects = ex.onTurnStart ? (Array.isArray(ex.onTurnStart) ? ex.onTurnStart : [ex.onTurnStart]) : [];
-    // Effetto ricorrente: vale circa 2.6 attivazioni future.
+    const turnEffects = def.onTurnStart ? (Array.isArray(def.onTurnStart) ? def.onTurnStart : [def.onTurnStart]) : [];
+    // Recurring effect: worth about 2.6 future activations.
     for (const eff of turnEffects) v += effectValue(eff, ctx) * 2.6;
   } else {
     v = atk * 7.5 + c.hp * 5.5;
-    if (c.keywords.includes('provocazione')) v += 4 + c.hp * 0.8;
-    if (c.keywords.includes('distanza')) v += 9;
-    if (c.keywords.includes('volo')) v += 5;
-    if (c.keywords.includes('carica')) v += 5;
-    if (c.keywords.includes('scatto')) v += 3;
-    // Pressione sul dio nemico: più è vicina, più minaccia.
+    if (c.keywords.includes('taunt')) v += 4 + c.hp * 0.8;
+    if (c.keywords.includes('ranged')) v += 9;
+    if (c.keywords.includes('flying')) v += 5;
+    if (c.keywords.includes('charge')) v += 5;
+    if (c.keywords.includes('haste')) v += 3;
+    // Pressure on the enemy god: the closer it is, the bigger the threat.
     const dGod = distIdx(idx(cell.col, cell.row), GOD_IDX[1 - c.owner]);
     v += atk * Math.max(0, 6 - dGod) * 1.1;
-    if (c.keywords.includes('provocazione')) {
+    if (c.keywords.includes('taunt')) {
       const dOwn = distIdx(idx(cell.col, cell.row), GOD_IDX[c.owner]);
       v += Math.max(0, 4 - dOwn) * 2;
     }
   }
   if (c.shieldUp) v += 10;
-  else if (c.keywords.includes('scudo')) v += 2;
-  if (ex.legendary || c.keywords.includes('leggendaria')) v += 5;
-  // Aure: l'effetto corrente è già nelle statistiche altrui; qui il valore
-  // per le evocazioni future finché la sorgente resta in campo.
+  else if (c.keywords.includes('shield')) v += 2;
+  if (def.legendary) v += 5;
+  // Auras: the current effect is already in the other side's stats; here is the value
+  // for future summons as long as the source stays on the board.
   if (def.auraAtk) v += def.auraAtk * 5;
-  if (ex.auraHp) v += ex.auraHp * 4;
-  // Ultimo Respiro: valore atteso alla morte, scontato.
-  if (ex.onDeath) v += effectValue(ex.onDeath, ctx) * 0.55;
-  else if (c.keywords.includes('ultimo-respiro')) v += 6;
-  // Esposizione: adiacente a nemici che possono ucciderla il prossimo turno.
-  if (!c.shieldUp && def.type === 'creatura') {
+  if (def.auraHp) v += def.auraHp * 4;
+  // Last Breath: expected value on death, discounted.
+  if (def.onDeath) v += effectValue(def.onDeath, ctx) * 0.55;
+  else if (c.keywords.includes('last-breath')) v += 6;
+  // Exposure: adjacent to enemies that can kill it next turn.
+  if (!c.shieldUp && def.type === 'creature') {
     let danger = 0;
     for (const n of NEIGHBOR_IDX[idx(cell.col, cell.row)]) {
       const occ = state.cells[n].occupant;
@@ -352,23 +289,23 @@ function unitValue(state: GameState, info: BoardInfo, cell: Cell, c: Creature, d
   return v;
 }
 
-/** Danni in faccia che `attacker` potrebbe infliggere il prossimo turno (stima). */
+/** Face damage that `attacker` could deal next turn (estimate). */
 function facePotential(info: BoardInfo, attacker: number): number {
   let total = 0;
   let tauntGuard = false;
   for (const { cell, creature: c, def } of info.occupants) {
     const cellIdx = idx(cell.col, cell.row);
-    if (c.owner === attacker && def.type === 'creatura') {
+    if (c.owner === attacker && def.type === 'creature') {
       const atk = effAtk(info, c, def);
       if (atk <= 0) continue;
-      const range = c.keywords.includes('distanza') ? 3 : 1;
-      const moves = c.keywords.includes('carica') ? 2 : 1;
+      const range = c.keywords.includes('ranged') ? 3 : 1;
+      const moves = c.keywords.includes('charge') ? 2 : 1;
       const d = distIdx(cellIdx, GOD_IDX[1 - attacker]);
       if (d <= range) total += atk;
-      else if (d <= range + moves) total += atk * (c.keywords.includes('volo') ? 0.95 : 0.8);
+      else if (d <= range + moves) total += atk * (c.keywords.includes('flying') ? 0.95 : 0.8);
       else if (d === range + moves + 1) total += atk * 0.35;
     }
-    if (c.owner !== attacker && c.keywords.includes('provocazione')) {
+    if (c.owner !== attacker && c.keywords.includes('taunt')) {
       if (distIdx(cellIdx, GOD_IDX[1 - attacker]) <= 2) tauntGuard = true;
     }
   }
@@ -381,22 +318,21 @@ function threatScore(potential: number, defenderHp: number): number {
   return 0;
 }
 
-/** Valore di una carta in mano propria (contenuto noto solo per sé). */
+/** Value of a card in one's own hand (its contents are known only to oneself). */
 function handCardValue(state: GameState, owner: number, def: CardDef, elementalLands: number): number {
-  const ex = extras(def);
   let v = 7 + def.cost * 2.6;
   const ctx = { ownCreatures: 2, enemyCreatures: 2 };
-  if (def.type === 'evento') v += effectValue(ex.effect, ctx) * 0.18;
-  if (ex.onSummon) v += effectValue(ex.onSummon, ctx) * 0.25;
-  if (ex.onDeath) v += effectValue(ex.onDeath, ctx) * 0.2;
+  if (def.type === 'event') v += effectValue(def.effect, ctx) * 0.18;
+  if (def.onSummon) v += effectValue(def.onSummon, ctx) * 0.25;
+  if (def.onDeath) v += effectValue(def.onDeath, ctx) * 0.2;
   if (def.req > 0 && elementalLands < def.req) v *= 0.72;
-  if (def.cost > state.players[owner].faeria + 6) v *= 0.8;
+  if (def.cost > state.players[owner].energy + 6) v *= 0.8;
   return v;
 }
 
 /**
- * Valutazione statica dal punto di vista di `me`. Della mano avversaria usa
- * solo il numero di carte (pubblico), mai il contenuto.
+ * Static evaluation from the point of view of `me`. Of the opponent's hand it uses
+ * only the number of cards (public), never their contents.
  */
 export function evaluatePosition(state: GameState, me: number): number {
   const enemy = 1 - me;
@@ -412,11 +348,11 @@ export function evaluatePosition(state: GameState, me: number): number {
     score += creature.owner === me ? v : -v;
   }
 
-  // Minaccia di lethal / quasi-lethal in entrambe le direzioni (difesa pesa di più).
+  // Lethal / near-lethal threats in both directions (defense weighs more).
   score += threatScore(facePotential(info, me), state.players[enemy].hp);
   score -= threatScore(facePotential(info, enemy), state.players[me].hp) * 1.25;
 
-  // Terre: quantità, sblocco requisiti elementali, avanzamento verso pozzi/dio.
+  // Lands: quantity, unlocking element requirements, progress toward wells/god.
   const elementalSeen: [number, number] = [0, 0];
   const elementalLands: [number, number] = [0, 0];
   for (const cell of state.cells) {
@@ -438,30 +374,30 @@ export function evaluatePosition(state: GameState, me: number): number {
     score += owner === me ? v : -v;
   }
 
-  // Energia e mano.
-  score += faeriaScore(state.players[me].faeria) - faeriaScore(state.players[enemy].faeria);
+  // Energy and hand.
+  score += energyScore(state.players[me].energy) - energyScore(state.players[enemy].energy);
   for (const h of state.players[me].hand) {
     const def = CARD_BY_ID[h.defId];
     score += def ? handCardValue(state, me, def, elementalLands[me]) : 12;
   }
   const enemyHand = state.players[enemy].hand.length;
   score -= Math.min(enemyHand, 5) * 15 + Math.max(0, enemyHand - 5) * 8;
-  if (enemyHand >= 8) score += 6; // pescherà a vuoto / scarterà
+  if (enemyHand >= 8) score += 6; // will draw nothing / discard
 
-  // Mazzo e fatica.
+  // Deck and fatigue.
   for (const [p, sign] of [[me, 1], [enemy, -1]] as const) {
     const deckSize = state.players[p].deck.length;
     if (deckSize < 6) score += sign * -(6 - deckSize) * 7;
     score += sign * -state.players[p].fatigue * 25;
   }
 
-  // Pozzi di elisir: energia attesa dai pozzi CARICHI con una creatura
-  // adiacente (max 1 per pozzo; entrambi possono raccogliere a turno, il
-  // pozzo si ricarica). Su pozzo scarico il valore è molto minore: non vale
-  // sprecare movimenti per restarci se c'è di meglio.
+  // Energy wells: expected energy from CHARGED wells with an adjacent creature
+  // (max 1 per well; both sides can harvest in turn, the well recharges). An empty
+  // well is worth much less: not worth spending moves to stand on it when there is
+  // something better.
   const wellFlags = WELLS.map(() => ({ mine: false, enemy: false, mineNear: false, enemyNear: false }));
   for (const { cell, creature, def } of info.occupants) {
-    if (def.type !== 'creatura') continue;
+    if (def.type !== 'creature') continue;
     const cellIdx = idx(cell.col, cell.row);
     for (let wi = 0; wi < WELLS.length; wi++) {
       const d = distIdx(cellIdx, WELL_IDX[wi]);
@@ -479,14 +415,14 @@ export function evaluatePosition(state: GameState, me: number): number {
   const myTurn = state.turn === me;
   for (let wi = 0; wi < WELLS.length; wi++) {
     const f = wellFlags[wi];
-    if (wellIsCharged(state, WELLS[wi])) {
+    if (wellCharged(state, WELLS[wi].col, WELLS[wi].row)) {
       if (f.mine) score += myTurn ? 7 : 5.5;
       else if (f.mineNear) score += 1.6;
       if (f.enemy) score -= myTurn ? 5.5 : 7;
       else if (f.enemyNear) score -= 1.6;
     } else {
-      // Scarico: chi muove ora non raccoglie a fine turno; il valore residuo
-      // è solo posizionamento per i turni successivi / negazione.
+      // Empty: whoever moves now does not harvest at end of turn; the residual value
+      // is only positioning for later turns / denial.
       if (f.mine) score += 2.2;
       if (f.enemy) score -= myTurn ? 6 : 2.2;
     }
@@ -494,14 +430,14 @@ export function evaluatePosition(state: GameState, me: number): number {
   return score;
 }
 
-// ---------- punteggi di posizionamento (condivisi) ----------
+// ---------- placement scores (shared) ----------
 
 function landCellScore(state: GameState, owner: number, cell: Cell): number {
   const enemyGod = GOD_POS[1 - owner];
   let score = -hexDistance(cell, enemyGod) * 1.1;
   WELLS.forEach((well) => {
     const d = hexDistance(cell, well);
-    const charged = wellIsCharged(state, well);
+    const charged = wellCharged(state, well.col, well.row);
     score -= d * (charged ? 2.2 : 1.1);
     if (d === 1) score += charged ? 13 : 5;
   });
@@ -516,32 +452,32 @@ function summonScore(state: GameState, owner: number, cell: Cell, defId: string)
   const ownGod = GOD_POS[owner];
   let score = -hexDistance(cell, enemyGod) * 1.4;
   WELLS.forEach((well) => {
-    if (hexDistance(cell, well) === 1) score += wellIsCharged(state, well) ? 9 : 3;
+    if (hexDistance(cell, well) === 1) score += wellCharged(state, well.col, well.row) ? 9 : 3;
   });
-  if (def.keywords.includes('scatto') && hexDistance(cell, enemyGod) === 1) score += 22;
-  if (def.keywords.includes('provocazione')) score += -hexDistance(cell, ownGod) * 1.6 + 6;
-  if (def.keywords.includes('distanza')) score += hexDistance(cell, enemyGod) * 0.5;
-  if (def.type === 'struttura') score += -hexDistance(cell, ownGod) * 2 + 4;
+  if (def.keywords.includes('haste') && hexDistance(cell, enemyGod) === 1) score += 22;
+  if (def.keywords.includes('taunt')) score += -hexDistance(cell, ownGod) * 1.6 + 6;
+  if (def.keywords.includes('ranged')) score += hexDistance(cell, enemyGod) * 0.5;
+  if (def.type === 'structure') score += -hexDistance(cell, ownGod) * 2 + 4;
   return score;
 }
 
 function positionScore(state: GameState, owner: number, cell: Cell, creature: Creature): number {
   const cellIdx = idx(cell.col, cell.row);
   let score = -distIdx(cellIdx, GOD_IDX[1 - owner]) * 2;
-  // Pozzi: carico adiacente è prezioso; scarico molto meno (non sprecare
-  // movimenti per restare su un pozzo scarico se c'è di meglio). Un pozzo
-  // già coperto da un'altra creatura propria non conta doppio.
+  // Wells: a charged adjacent well is valuable, an empty one far less (do not waste
+  // moves staying on an empty well if there is something better). A well already
+  // covered by another own creature does not count twice.
   for (let wi = 0; wi < WELLS.length; wi++) {
     if (distIdx(cellIdx, WELL_IDX[wi]) !== 1) continue;
     let coveredByOther = false;
     for (const n of NEIGHBOR_IDX[WELL_IDX[wi]]) {
       const occ = state.cells[n].occupant;
-      if (occ && occ.owner === owner && occ.uid !== creature.uid && CARD_BY_ID[occ.defId]?.type === 'creatura') {
+      if (occ && occ.owner === owner && occ.uid !== creature.uid && CARD_BY_ID[occ.defId]?.type === 'creature') {
         coveredByOther = true;
         break;
       }
     }
-    const charged = wellIsCharged(state, WELLS[wi]);
+    const charged = wellCharged(state, WELLS[wi].col, WELLS[wi].row);
     score += coveredByOther ? (charged ? 2 : 0.5) : charged ? 13 : 3;
   }
   if (distIdx(cellIdx, GOD_IDX[1 - owner]) === 1) score += 10;
@@ -556,23 +492,23 @@ function positionScore(state: GameState, owner: number, cell: Cell, creature: Cr
   }
   if (nearest !== 99) {
     score -= nearest * 0.6;
-    if (creature.keywords.includes('distanza')) {
+    if (creature.keywords.includes('ranged')) {
       if (nearest >= 2 && nearest <= 3) score += 6;
       if (nearest === 1) score -= 5;
     }
-    // Poter attaccare subito dopo il movimento vale.
+    // Being able to attack right after moving is worth something.
     if (creature.attacksLeft > 0 && nearest === 1) score += 4;
   }
   let danger = 0;
   for (const n of NEIGHBOR_IDX[cellIdx]) {
     const occ = state.cells[n].occupant;
-    if (occ && occ.owner !== owner && CARD_BY_ID[occ.defId]?.type === 'creatura') danger += occ.atk + enemyAuraAtk;
+    if (occ && occ.owner !== owner && CARD_BY_ID[occ.defId]?.type === 'creature') danger += occ.atk + enemyAuraAtk;
   }
   if (danger >= creature.hp && !creature.shieldUp) score -= 7;
   return score;
 }
 
-// ---------- azioni candidate ----------
+// ---------- candidate actions ----------
 
 type Action =
   | { kind: 'pass' }
@@ -627,7 +563,7 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
     .filter((o) => o.creature.owner === owner)
     .sort((a, b) => unitVal(b.cell) - unitVal(a.cell));
 
-  // Attacchi: tutti i bersagli legali.
+  // Attacks: all legal targets.
   for (const { cell, creature } of info.occupants) {
     if (creature.owner !== owner || creature.attacksLeft <= 0) continue;
     for (const target of attackTargets(state, cell.col, cell.row)) {
@@ -639,7 +575,7 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
     }
   }
 
-  // Movimenti: migliori destinazioni per creatura.
+  // Moves: best destinations per creature.
   for (const { cell, creature } of info.occupants) {
     if (creature.owner !== owner || creature.movesLeft <= 0) continue;
     const dests = moveTargets(state, cell.col, cell.row)
@@ -651,7 +587,7 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
     }
   }
 
-  // Carte in mano: una copia per defId, bersagli generici per kind di effetto.
+  // Cards in hand: one copy per defId, generic targets per effect kind.
   const seen = new Set<string>();
   const summonable = summonCells(state, owner);
   for (const hand of state.players[owner].hand) {
@@ -659,7 +595,7 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
     seen.add(hand.defId);
     const def = CARD_BY_ID[hand.defId];
     if (!def || !cardPlayable(state, owner, def)) continue;
-    if (def.type !== 'evento') {
+    if (def.type !== 'event') {
       const cells = [...summonable]
         .sort((a, b) => summonScore(state, owner, b, def.id) - summonScore(state, owner, a, def.id))
         .slice(0, opts.summonCellsPerCard);
@@ -668,52 +604,51 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
       }
       continue;
     }
-    const eff = extras(def).effect;
-    const kind = eff?.kind;
-    const push = (target?: { col: number; row: number }, prior = 0) =>
+    const eff = def.effect;
+      const push = (target?: { col: number; row: number }, prior = 0) =>
       actions.push({ kind: 'play', handUid: hand.uid, target, prior });
-    switch (kind) {
-      case 'danno': {
+    switch (eff?.kind) {
+      case 'damage': {
         for (const t of enemyUnits.slice(0, opts.targetsPerEvent)) push({ col: t.cell.col, row: t.cell.row });
         if (!eff?.onlyCreature) push({ ...GOD_POS[1 - owner] });
         break;
       }
-      case 'rimbalzo': {
-        // Preferire bersagli costosi/potenziati: ordina per valore + costo.
+      case 'bounce': {
+        // Prefer expensive/buffed targets: sort by value + cost.
         const targets = [...enemyUnits]
-          .filter((o) => o.def.type === 'creatura')
+          .filter((o) => o.def.type === 'creature')
           .sort((a, b) => unitVal(b.cell) + b.def.cost * 6 - (unitVal(a.cell) + a.def.cost * 6))
           .slice(0, opts.targetsPerEvent);
         for (const t of targets) push({ col: t.cell.col, row: t.cell.row });
         break;
       }
-      case 'cura': {
+      case 'heal': {
         if (state.players[owner].hp < GOD_HP) push({ ...GOD_POS[owner] });
         for (const t of ownUnits.filter((o) => o.creature.hp < o.creature.maxHp).slice(0, opts.targetsPerEvent)) {
           push({ col: t.cell.col, row: t.cell.row });
         }
         break;
       }
-      case 'potenzia': {
-        for (const t of ownUnits.filter((o) => o.def.type === 'creatura').slice(0, opts.targetsPerEvent)) {
+      case 'empower': {
+        for (const t of ownUnits.filter((o) => o.def.type === 'creature').slice(0, opts.targetsPerEvent)) {
           push({ col: t.cell.col, row: t.cell.row });
         }
         break;
       }
-      case 'faeria':
-      case 'pesca':
-        push(undefined, 7); // prior: abilita altre giocate nel completamento
+      case 'energy':
+      case 'draw':
+        push(undefined, 7); // prior: enables other plays during completion
         break;
-      case 'cura-e-pesca':
+      case 'heal-and-draw':
         push(undefined, 4);
         break;
-      case 'area-nemici':
-      case 'area-tutti':
+      case 'area-enemies':
+      case 'area-all':
         push(undefined, 2);
         break;
       default:
-        // Effetto sconosciuto/futuro: prova senza bersaglio e sui bersagli
-        // più plausibili; le varianti illegali vengono scartate in simulazione.
+        // Unknown/future effect: try without a target and on the most plausible targets;
+        // illegal variants are discarded during simulation.
         push(undefined, 1);
         for (const t of enemyUnits.slice(0, 2)) push({ col: t.cell.col, row: t.cell.row }, 1);
         for (const t of ownUnits.slice(0, 2)) push({ col: t.cell.col, row: t.cell.row }, 1);
@@ -725,8 +660,8 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
 
 interface ScoredAction {
   action: Action;
-  immediate: number; // valutazione dopo la mossa (+ prior di ordinamento)
-  after: GameState | null; // clone dopo la mossa (null per pass)
+  immediate: number; // evaluation after the move (+ ordering prior)
+  after: GameState | null; // clone after the move (null for pass)
 }
 
 function scoreActions(state: GameState, owner: number, opts: GenOptions): ScoredAction[] {
@@ -748,7 +683,7 @@ function scoreActions(state: GameState, owner: number, opts: GenOptions): Scored
 const GREEDY_OPTS: GenOptions = { movesPerCreature: 1, summonCellsPerCard: 1, targetsPerEvent: 2 };
 const FULL_OPTS: GenOptions = { movesPerCreature: 2, summonCellsPerCard: 2, targetsPerEvent: 2 };
 
-/** Completa il turno corrente in modo greedy (1 passo, senza lookahead). */
+/** Completes the current turn greedily (1 step, no lookahead). */
 function greedyCompleteTurn(state: GameState, maxSteps = 12): void {
   const owner = state.turn;
   for (let step = 0; step < maxSteps && state.winner === null; step++) {
@@ -761,7 +696,7 @@ function greedyCompleteTurn(state: GameState, maxSteps = 12): void {
   }
 }
 
-// ---------- azione terra ----------
+// ---------- land action ----------
 
 function applyLandChoice(state: GameState, owner: number, action: LandAction): boolean {
   try {
@@ -791,19 +726,19 @@ function applyLandChoice(state: GameState, owner: number, action: LandAction): b
 }
 
 function evaluateLandPlacement(state: GameState, owner: number, cell: Cell): number {
-  // Bonus se la terra abilita subito un'evocazione vicino a pozzo carico/dio.
+  // Bonus if the land immediately enables a summon next to a charged well or god.
   let bonus = 0;
   if (neighbors(cell.col, cell.row).some((n) => {
     const nc = cellAt(state, n.col, n.row);
-    return nc.well && wellIsCharged(state, nc);
+    return nc.well && wellCharged(state, nc.col, nc.row);
   })) bonus += 4;
   void owner;
   return bonus;
 }
 
-/** Carte generiche per simulazioni senza barare (vedi intestazione). */
+/** Generic cards for simulations without cheating (see header). */
 function genericCreatureId(cost: number): string {
-  const pool = CARDS.filter((c) => c.element === 'neutra' && c.type === 'creatura');
+  const pool = CARDS.filter((c) => c.element === 'neutra' && c.type === 'creature');
   const sorted = [...pool].sort((a, b) => Math.abs(a.cost - cost) - Math.abs(b.cost - cost) || a.cost - b.cost);
   return (sorted[0] ?? CARDS[0]).id;
 }
@@ -813,44 +748,44 @@ function genericDeck(size: number): string[] {
 }
 
 /**
- * Scelta dell'azione terra per Normale/Difficile: simula ogni opzione su
- * clone (mazzo generico, così l'opzione "pesca" non sbircia la carta vera)
- * e sceglie la valutazione migliore, con aggiustamenti per requisiti.
+ * Land action choice for Normal/Hard: simulates each option on a clone (generic deck,
+ * so the "draw" option does not peek at the real card) and picks the best evaluation,
+ * with adjustments for requirements.
  */
 function chooseLandSmart(state: GameState, difficulty: Difficulty): void {
   const owner = state.turn;
   if (state.landActionUsed || state.winner !== null) return;
   const player = state.players[owner];
-  const options: LandAction[] = ['due-neutre', 'elementale', 'pesca', 'faeria'];
+  const options: LandAction[] = ['two-neutral', 'element', 'draw', 'energy'];
   let best: { action: LandAction; score: number } | null = null;
   for (const action of options) {
     const clone = cloneState(state);
     clone.players[owner].deck = genericDeck(player.deck.length);
     if (!applyLandChoice(clone, owner, action)) continue;
     let score = evaluatePosition(clone, owner);
-    // Sblocco requisiti: terra elementale che rende giocabile una carta in mano.
-    if (action === 'elementale') {
+    // Unlock requirements: an elemental land that makes a card in hand playable.
+    if (action === 'element') {
       const lands = landCount(state, owner, player.element);
       const unlocks = player.hand.some((h) => {
         const def = CARD_BY_ID[h.defId];
-        return def && def.req === lands + 1 && def.cost <= player.faeria + 4;
+        return def && def.req === lands + 1 && def.cost <= player.energy + 4;
       });
       if (unlocks) score += 16;
       else if (lands >= 3) score -= 10;
     }
-    if (action === 'due-neutre' && landCount(state, owner) >= 11) score -= 8;
-    if (action === 'pesca' && player.hand.length >= 7) score -= 14;
-    if (action === 'faeria') {
-      const enables = player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.faeria + 1);
+    if (action === 'two-neutral' && landCount(state, owner) >= 11) score -= 8;
+    if (action === 'draw' && player.hand.length >= 7) score -= 14;
+    if (action === 'energy') {
+      const enables = player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.energy + 1);
       score += enables ? 10 : -4;
     }
-    if (difficulty === 'normale') score += (rand(state) - 0.5) * 10;
+    if (difficulty === 'normal') score += (rand(state) - 0.5) * 10;
     if (!best || score > best.score) best = { action, score };
   }
   if (best) applyLandChoice(state, owner, best.action);
 }
 
-/** Azione terra euristica veloce, usata solo dentro le simulazioni. */
+/** Fast heuristic land action, used only inside simulations. */
 function chooseLandSimulated(state: GameState): void {
   const owner = state.turn;
   if (state.landActionUsed || state.winner !== null) return;
@@ -858,24 +793,24 @@ function chooseLandSimulated(state: GameState): void {
   const elementLands = landCount(state, owner, player.element);
   const needsElement = player.hand.some((h) => {
     const def = CARD_BY_ID[h.defId];
-    return def && def.req > elementLands && def.cost <= player.faeria + 3;
+    return def && def.req > elementLands && def.cost <= player.energy + 3;
   });
   let action: LandAction;
-  if (needsElement && elementLands < 3) action = 'elementale';
-  else if (player.hand.length <= 2) action = 'pesca';
-  else if (landCount(state, owner) < 9) action = 'due-neutre';
-  else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.faeria + 1)) action = 'faeria';
-  else action = 'pesca';
+  if (needsElement && elementLands < 3) action = 'element';
+  else if (player.hand.length <= 2) action = 'draw';
+  else if (landCount(state, owner) < 9) action = 'two-neutral';
+  else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.energy + 1)) action = 'energy';
+  else action = 'draw';
   applyLandChoice(state, owner, action);
 }
 
-// ---------- lookahead con risposta avversaria ----------
+// ---------- lookahead with opponent reply ----------
 
 /**
- * Punteggio di una mossa candidata dopo: completamento greedy del proprio
- * turno + intero turno di risposta avversario + inizio del proprio turno
- * successivo. Mano/mazzi avversari sostituiti da carte generiche (niente
- * conoscenza della mano reale; solo il numero di carte, pubblico).
+ * Score of a candidate move after: greedy completion of our own turn + the whole
+ * opponent reply turn + the start of our next turn. Opponent hand and decks are
+ * replaced by generic cards (no knowledge of the real hand; only the public card count).
+ * no knowledge of the real hand; only the public card count).
  */
 function lookaheadScore(afterMove: GameState, me: number, disposable = false): number {
   const sim = disposable ? afterMove : cloneState(afterMove);
@@ -884,9 +819,9 @@ function lookaheadScore(afterMove: GameState, me: number, disposable = false): n
   if (sim.winner !== null) return evaluatePosition(sim, me);
 
   const enemy = 1 - me;
-  // Senza barare: mano avversaria = carte generiche (creature neutre di
-  // costo medio) in numero pari a quelle tenute in mano; mazzi generici per
-  // entrambi, così nessuna pesca simulata rivela carte vere.
+  // No cheating: opponent hand = generic cards (neutral mid-cost creatures)
+  // equal in number to the cards it holds; generic decks for both sides, so no
+  // simulated draw reveals real cards.
   const enemyHandCount = sim.players[enemy].hand.length;
   const genericCosts = [3, 2, 4, 3, 5, 2, 3, 4];
   sim.players[enemy].hand = Array.from({ length: enemyHandCount }, (_, i) => ({
@@ -897,14 +832,14 @@ function lookaheadScore(afterMove: GameState, me: number, disposable = false): n
   sim.players[me].deck = genericDeck(sim.players[me].deck.length);
 
   try {
-    endTurn(sim); // raccoglie elisir dai pozzi carichi, poi turno avversario
+    endTurn(sim); // harvest energy from charged wells, then the opponent's turn
     if (sim.winner === null) {
       chooseLandSimulated(sim);
       greedyCompleteTurn(sim);
     }
-    if (sim.winner === null) endTurn(sim); // raccolta avversaria + nostro inizio turno
+    if (sim.winner === null) endTurn(sim); // opponent's harvest + our turn start
   } catch {
-    // Simulazione interrotta: valuta com'è.
+    // Simulation interrupted: evaluate as is.
   }
   return evaluatePosition(sim, me);
 }
@@ -921,15 +856,15 @@ function smartTurn(state: GameState, difficulty: Difficulty): void {
     const best = scored[0];
     if (!best || best.action.kind === 'pass') break;
 
-    // Lethal immediato: nessuna simulazione necessaria.
+    // Immediate lethal: no simulation needed.
     if (best.after && best.after.winner === me) {
       applyAction(state, best.action);
       break;
     }
 
-    // Oltre le prime decisioni, un semplice movimento non merita la
-    // simulazione completa: basta la valutazione greedy (che include già
-    // minacce e pozzi). Attacchi e carte invece sì.
+    // Beyond the first decisions, a simple move does not deserve the full simulation:
+    // greedy evaluation is enough (it already includes threats and wells).
+    // Attacks and cards do.
     const useLookahead =
       willLookahead && scored.length > 1 && !(best.action.kind === 'move' && decision >= 2);
     if (!useLookahead) {
@@ -939,8 +874,8 @@ function smartTurn(state: GameState, difficulty: Difficulty): void {
       continue;
     }
 
-    // Candidate principali per euristica immediata + sempre il pass, così
-    // "non fare niente" viene confrontato dopo la risposta avversaria.
+    // Main candidates by immediate heuristic, plus always the pass, so that "do nothing"
+    // is compared after the opponent's reply.
     const occupants = boardInfo(state).occupants.length;
     const n = Math.max(1, params.lookahead - (occupants > 10 ? 1 : 0));
     const candidates = scored.filter((s) => s.action.kind !== 'pass').slice(0, n);
@@ -964,23 +899,22 @@ function smartTurn(state: GameState, difficulty: Difficulty): void {
   }
 }
 
-// ---------- Facile: euristica originale con errori ----------
+// ---------- Easy: original heuristic with mistakes ----------
 
-function creatureValueFacile(state: GameState, c: Creature): number {
+function creatureValueEasy(state: GameState, c: Creature): number {
   const def = CARD_BY_ID[c.defId];
   if (!def) return 0;
-  const ex = extras(def);
   let v = def.cost * 2 + effectiveAtk(state, c) * 1.4 + c.hp + c.keywords.length * 1.5;
-  if (ex.onDeath) v += 3;
-  if (ex.auraHp) v += 2;
+  if (def.onDeath) v += 3;
+  if (def.auraHp) v += 2;
   return v;
 }
 
-function bestAttackFacile(
+function bestAttackEasy(
   state: GameState,
 ): { from: Cell; target: Cell; score: number } | null {
   const owner = state.turn;
-  const params = PARAMS.facile;
+  const params = PARAMS.easy;
   let best: { from: Cell; target: Cell; score: number } | null = null;
   for (const cell of state.cells) {
     const attacker = cell.occupant;
@@ -997,9 +931,9 @@ function bestAttackFacile(
         const retaliation = hexDistance(cell, target) === 1 ? effectiveAtk(state, defender) : 0;
         const dies = retaliation >= attacker.hp && !attacker.shieldUp;
         score =
-          (kills ? 26 + creatureValueFacile(state, defender) : atk * 3.2) -
-          (dies ? creatureValueFacile(state, attacker) * 0.95 : 0);
-        if (defender.keywords.includes('provocazione')) score += 4;
+          (kills ? 26 + creatureValueEasy(state, defender) : atk * 3.2) -
+          (dies ? creatureValueEasy(state, attacker) * 0.95 : 0);
+        if (defender.keywords.includes('taunt')) score += 4;
       }
       if (!best || score > best.score) best = { from: cell, target, score };
     }
@@ -1009,11 +943,11 @@ function bestAttackFacile(
   return best.score >= params.tradeBar ? best : null;
 }
 
-function creatureActionsFacile(state: GameState): void {
+function creatureActionsEasy(state: GameState): void {
   const owner = state.turn;
-  const params = PARAMS.facile;
+  const params = PARAMS.easy;
   for (let guard = 0; guard < 40 && state.winner === null; guard++) {
-    const atk = bestAttackFacile(state);
+    const atk = bestAttackEasy(state);
     if (atk && rand(state) >= params.mistake) {
       attack(state, atk.from, atk.target);
       continue;
@@ -1036,15 +970,15 @@ function creatureActionsFacile(state: GameState): void {
   }
 }
 
-function playCardsFacile(state: GameState): void {
+function playCardsEasy(state: GameState): void {
   const owner = state.turn;
-  const params = PARAMS.facile;
+  const params = PARAMS.easy;
   const player = state.players[owner];
   for (let guard = 0; guard < 20 && state.winner === null; guard++) {
     let acted = false;
     const summonable = player.hand
       .map((h) => ({ h, def: CARD_BY_ID[h.defId] }))
-      .filter(({ def }) => def && def.type !== 'evento' && cardPlayable(state, owner, def))
+      .filter(({ def }) => def && def.type !== 'event' && cardPlayable(state, owner, def))
       .sort((a, b) => b.def.cost - a.def.cost);
     if (summonable.length && summonCells(state, owner).length) {
       const { h, def } = summonable[0];
@@ -1052,7 +986,7 @@ function playCardsFacile(state: GameState): void {
       const cell = cells.reduce((best, c) =>
         summonScore(state, owner, c, def.id) > summonScore(state, owner, best, def.id) ? c : best,
       );
-      if (rand(state) >= params.mistake || player.faeria >= def.cost + 3) {
+      if (rand(state) >= params.mistake || player.energy >= def.cost + 3) {
         playCard(state, h.uid, cell);
         acted = true;
       }
@@ -1061,18 +995,17 @@ function playCardsFacile(state: GameState): void {
 
     for (const h of [...player.hand]) {
       const def = CARD_BY_ID[h.defId];
-      if (!def || def.type !== 'evento' || !cardPlayable(state, owner, def)) continue;
-      const eff = extras(def).effect;
-      if (!eff?.kind) continue;
+      if (!def || def.type !== 'event' || !cardPlayable(state, owner, def)) continue;
+      const eff = def.effect;
+      if (!eff) continue;
       const enemy = 1 - owner;
-      const amount = eff.amount ?? 0;
-      if (eff.kind === 'faeria' || eff.kind === 'pesca') {
-        if (eff.kind === 'pesca' && player.hand.length > 6) continue;
+      if (eff.kind === 'energy' || eff.kind === 'draw') {
+        if (eff.kind === 'draw' && player.hand.length > 6) continue;
         playCard(state, h.uid);
         acted = true;
         break;
       }
-      if (eff.kind === 'cura-e-pesca') {
+      if (eff.kind === 'heal-and-draw') {
         if (player.hp <= 15 || player.hand.length <= 3) {
           playCard(state, h.uid);
           acted = true;
@@ -1080,11 +1013,12 @@ function playCardsFacile(state: GameState): void {
         }
         continue;
       }
-      if (eff.kind === 'area-nemici' || eff.kind === 'area-tutti') {
+      if (eff.kind === 'area-enemies' || eff.kind === 'area-all') {
+        const amount = eff.amount;
         const foes = state.cells.filter((c) => c.occupant && c.occupant.owner === enemy);
         const kills = foes.filter((c) => c.occupant!.hp <= amount && !c.occupant!.shieldUp).length;
         const ownLoss =
-          eff.kind === 'area-tutti'
+          eff.kind === 'area-all'
             ? state.cells.filter((c) => c.occupant && c.occupant.owner === owner && c.occupant!.hp <= amount).length
             : 0;
         if (((foes.length >= 2 && kills >= 1) || kills >= 2) && ownLoss <= kills) {
@@ -1094,23 +1028,24 @@ function playCardsFacile(state: GameState): void {
         }
         continue;
       }
-      if (eff.kind === 'rimbalzo') {
+      if (eff.kind === 'bounce') {
         const foes = state.cells
-          .filter((c) => c.occupant && c.occupant.owner === enemy && CARD_BY_ID[c.occupant.defId]?.type === 'creatura')
-          .sort((a, b) => creatureValueFacile(state, b.occupant!) - creatureValueFacile(state, a.occupant!));
-        if (foes.length && creatureValueFacile(state, foes[0].occupant!) >= 12 && rand(state) >= params.mistake) {
+          .filter((c) => c.occupant && c.occupant.owner === enemy && CARD_BY_ID[c.occupant.defId]?.type === 'creature')
+          .sort((a, b) => creatureValueEasy(state, b.occupant!) - creatureValueEasy(state, a.occupant!));
+        if (foes.length && creatureValueEasy(state, foes[0].occupant!) >= 12 && rand(state) >= params.mistake) {
           playCard(state, h.uid, foes[0]);
           acted = true;
           break;
         }
         continue;
       }
-      if (eff.kind === 'danno') {
+      if (eff.kind === 'damage') {
+        const amount = eff.amount;
         const foes = state.cells
           .filter((c) => c.occupant && c.occupant.owner === enemy)
-          .sort((a, b) => creatureValueFacile(state, b.occupant!) - creatureValueFacile(state, a.occupant!));
+          .sort((a, b) => creatureValueEasy(state, b.occupant!) - creatureValueEasy(state, a.occupant!));
         const killable = foes.find((c) => c.occupant!.hp <= amount && !c.occupant!.shieldUp);
-        if (killable && creatureValueFacile(state, killable.occupant!) >= 9) {
+        if (killable && creatureValueEasy(state, killable.occupant!) >= 9) {
           playCard(state, h.uid, killable);
           acted = true;
           break;
@@ -1122,7 +1057,7 @@ function playCardsFacile(state: GameState): void {
         }
         continue;
       }
-      if (eff.kind === 'cura') {
+      if (eff.kind === 'heal') {
         if (player.hp <= 11) {
           playCard(state, h.uid, GOD_POS[owner]);
           acted = true;
@@ -1130,7 +1065,7 @@ function playCardsFacile(state: GameState): void {
         }
         const hurt = state.cells
           .filter((c) => c.occupant && c.occupant.owner === owner && c.occupant.maxHp - c.occupant.hp >= 3)
-          .sort((a, b) => creatureValueFacile(state, b.occupant!) - creatureValueFacile(state, a.occupant!))[0];
+          .sort((a, b) => creatureValueEasy(state, b.occupant!) - creatureValueEasy(state, a.occupant!))[0];
         if (hurt) {
           playCard(state, h.uid, hurt);
           acted = true;
@@ -1138,9 +1073,9 @@ function playCardsFacile(state: GameState): void {
         }
         continue;
       }
-      if (eff.kind === 'potenzia') {
+      if (eff.kind === 'empower') {
         const mine = creaturesOf(state, owner).sort(
-          (a, b) => creatureValueFacile(state, b) - creatureValueFacile(state, a),
+          (a, b) => creatureValueEasy(state, b) - creatureValueEasy(state, a),
         )[0];
         if (mine) {
           const cell = state.cells.find((c) => c.occupant?.uid === mine.uid)!;
@@ -1150,29 +1085,28 @@ function playCardsFacile(state: GameState): void {
         }
         continue;
       }
-      // Kind sconosciuto: Facile lo ignora (resta in mano), non si blocca.
     }
     if (!acted) break;
   }
 }
 
-function landActionFacile(state: GameState): void {
+function landActionEasy(state: GameState): void {
   const owner = state.turn;
   const player = state.players[owner];
   if (state.landActionUsed) return;
-  const params = PARAMS.facile;
+  const params = PARAMS.easy;
   const elementLands = landCount(state, owner, player.element);
   const needsElement = player.hand.some((h) => {
     const def = CARD_BY_ID[h.defId];
-    return def && def.req > elementLands && def.cost <= player.faeria + 3;
+    return def && def.req > elementLands && def.cost <= player.energy + 3;
   });
   const totalLands = landCount(state, owner);
   let action: LandAction;
-  if (needsElement && elementLands < 3) action = 'elementale';
-  else if (player.hand.length <= 2) action = 'pesca';
-  else if (totalLands < 9) action = 'due-neutre';
-  else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.faeria + 1)) action = 'faeria';
-  else action = rand(state) < 0.5 ? 'pesca' : 'due-neutre';
+  if (needsElement && elementLands < 3) action = 'element';
+  else if (player.hand.length <= 2) action = 'draw';
+  else if (totalLands < 9) action = 'two-neutral';
+  else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.energy + 1)) action = 'energy';
+  else action = rand(state) < 0.5 ? 'draw' : 'two-neutral';
 
   chooseLandAction(state, action);
   while (state.pendingLand && state.winner === null) {
@@ -1189,34 +1123,34 @@ function landActionFacile(state: GameState): void {
   }
 }
 
-function facileTurn(state: GameState): void {
-  landActionFacile(state);
-  creatureActionsFacile(state);
-  playCardsFacile(state);
-  creatureActionsFacile(state);
-  playCardsFacile(state);
+function easyTurn(state: GameState): void {
+  landActionEasy(state);
+  creatureActionsEasy(state);
+  playCardsEasy(state);
+  creatureActionsEasy(state);
+  playCardsEasy(state);
 }
 
-/** Esegue l'intero turno dell'AI (state.turn deve essere il giocatore AI) e passa il turno. */
-export function takeAiTurn(state: GameState, difficulty: Difficulty = 'normale'): void {
+/** Runs the whole AI turn (state.turn must be the AI player) and passes the turn. */
+export function takeAiTurn(state: GameState, difficulty: Difficulty = 'normal'): void {
   const owner = state.turn;
   try {
     if (state.pendingLand) cancelPendingLand(state);
-    if (difficulty === 'facile') facileTurn(state);
+    if (difficulty === 'easy') easyTurn(state);
     else smartTurn(state, difficulty);
   } catch {
-    // Fallback sicuro: qualunque cosa succeda, il turno si chiude.
+    // Safe fallback: whatever happens, the turn closes.
     try {
       cancelPendingLand(state);
     } catch {
-      /* stato già chiuso */
+      /* state already closed */
     }
   }
   if (state.winner === null && state.turn === owner) {
     try {
       endTurn(state);
     } catch {
-      /* partita finita durante il turno */
+      /* match ended during the turn */
     }
   }
 }

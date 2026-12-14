@@ -1,21 +1,21 @@
-// Internazionalizzazione di Terre Vive: inglese (default) e italiano.
+// Internationalization of Terre Vive: English (default) and Italian.
 //
-// Architettura:
-// - Tutti i testi visibili all'utente vivono qui, in dizionari a chiavi.
-//   `en` è la fonte di verità: il tipo MsgKey deriva dalle sue chiavi e il
-//   dizionario `it` deve coprirle tutte (controllo a compile-time).
-// - t(key, params) interpola i segnaposto {nome}. Alcuni parametri sono
-//   speciali e vengono localizzati al momento della resa: `card`/`card2`
-//   contengono id carta, `element`/`element2` id elemento, `land` un tipo
-//   di terra. Così motore e validazione emettono messaggi {key, params}
-//   senza conoscere la lingua, e il log si ri-localizza al cambio lingua.
-// - Nomi/testi delle carte: dizionario per id carta (gli id non cambiano,
-//   mazzi salvati e codici import/export restano validi).
-// - La lingua corrente è reattiva: setLang() salva la scelta nelle
-//   impostazioni (localStorage), aggiorna <html lang> e notifica gli
-//   ascoltatori, che ri-renderizzano senza ricaricare la pagina.
-// - Per aggiungere una lingua: nuovo dizionario Record<MsgKey, string>,
-//   nuova voce in CARD_TEXT e in LANGS.
+// Architecture:
+// - All user-visible text lives here, in keyed dictionaries.
+//   `en` is the source of truth: the MsgKey type derives from its keys, and the
+//   `it` dictionary must cover all of them (compile-time check).
+// - t(key, params) interpolates the {name} placeholders. Some parameters are
+//   special and are localized at render time: `card`/`card2` hold card ids,
+//   `element`/`element2` element ids, `land` a land type.
+//   So the engine and validation emit {key, params} messages without knowing
+//   the language, and the log is re-localized when the language changes.
+// - Card names and texts: a dictionary keyed by card id (ids do not change, so
+//   saved decks and import/export codes stay valid).
+// - The current language is reactive: setLang() saves the choice in the settings
+//   (localStorage), updates <html lang> and notifies the listeners, which
+//   re-render without reloading the page.
+// - To add a language: a new Record<MsgKey, string> dictionary,
+//   a new entry in CARD_TEXT and in LANGS.
 import { loadSettings, saveSettings } from './storage';
 import type { CardElement, Element, Keyword } from './cards';
 
@@ -23,16 +23,16 @@ export type Lang = 'en' | 'it';
 export const LANGS: Lang[] = ['en', 'it'];
 export const DEFAULT_LANG: Lang = 'en';
 
-/** Messaggio localizzabile prodotto da motore/validazione, reso in UI. */
+/** Localizable message produced by the engine or validation, rendered in the UI. */
 export interface Message {
   key: MsgKey;
-  /** Parametri di interpolazione; un valore Message viene reso ricorsivamente. */
+  /** Interpolation parameters; a Message value is rendered recursively. */
   params?: Record<string, string | number | Message>;
-  /** Dettagli aggiuntivi resi dopo il messaggio (es. errori di validazione). */
+  /** Extra details rendered after the message (e.g. validation errors). */
   details?: Message[];
 }
 
-/** Errore con chiave di messaggio: la UI lo rende nella lingua corrente. */
+/** Error carrying a message key: the UI renders it in the current language. */
 export class LocalizedError extends Error {
   readonly key: MsgKey;
   readonly params?: Record<string, string | number | Message>;
@@ -47,7 +47,7 @@ export class LocalizedError extends Error {
   }
 }
 
-// ---------- dizionario inglese (fonte di verità delle chiavi) ----------
+// ---------- English dictionary (source of truth for the keys) ----------
 
 const en = {
   'meta.description':
@@ -87,9 +87,9 @@ const en = {
   'setup.aiDifficulty': 'AI difficulty',
   'setup.startMatch': 'Start the match',
   'setup.manageDecks': 'Manage decks',
-  'difficulty.facile': 'Easy',
-  'difficulty.normale': 'Normal',
-  'difficulty.difficile': 'Hard',
+  'difficulty.easy': 'Easy',
+  'difficulty.normal': 'Normal',
+  'difficulty.hard': 'Hard',
 
   'element.fuoco': 'Fire',
   'element.acqua': 'Water',
@@ -100,39 +100,39 @@ const en = {
   'elementStyle.acqua': 'Control: flying, healing and extra cards.',
   'elementStyle.natura': 'Big creatures, taunt and buffs.',
   'elementStyle.deserto': 'Value: shields, ranged attacks and treasures.',
-  // Aggettivo per "terra X" / "X land".
+  // Adjective for the land type: "X land" (Italian: "terra X").
   'land.neutra': 'neutral',
   'land.fuoco': 'Fire',
   'land.acqua': 'Water',
   'land.natura': 'Nature',
   'land.deserto': 'Desert',
 
-  'type.creatura': 'Creature',
-  'type.evento': 'Event',
-  'type.struttura': 'Structure',
-  'typePlural.creatura': 'Creatures',
-  'typePlural.evento': 'Events',
-  'typePlural.struttura': 'Structures',
+  'type.creature': 'Creature',
+  'type.event': 'Event',
+  'type.structure': 'Structure',
+  'typePlural.creature': 'Creatures',
+  'typePlural.event': 'Events',
+  'typePlural.structure': 'Structures',
 
-  'keyword.scatto.name': 'Haste',
-  'keyword.scatto.desc': 'can move and attack right away.',
-  'keyword.volo.name': 'Flying',
-  'keyword.volo.desc': 'can also move onto tiles without land.',
-  'keyword.provocazione.name': 'Taunt',
-  'keyword.provocazione.desc': 'adjacent enemies can only attack this creature.',
-  'keyword.distanza.name': 'Ranged',
-  'keyword.distanza.desc':
+  'keyword.haste.name': 'Haste',
+  'keyword.haste.desc': 'can move and attack right away.',
+  'keyword.flying.name': 'Flying',
+  'keyword.flying.desc': 'can also move onto tiles without land.',
+  'keyword.taunt.name': 'Taunt',
+  'keyword.taunt.desc': 'adjacent enemies can only attack this creature.',
+  'keyword.ranged.name': 'Ranged',
+  'keyword.ranged.desc':
     'attacks up to 3 hexes away; only takes retaliation damage when adjacent.',
-  'keyword.carica.name': 'Swift',
-  'keyword.carica.desc': 'can move twice per turn.',
-  'keyword.scudo.name': 'Shield',
-  'keyword.scudo.desc': 'prevents the first damage it would take.',
-  'keyword.struttura.name': 'Structure',
-  'keyword.struttura.desc': 'cannot move or attack.',
-  'keyword.ultimo-respiro.name': 'Last Breath',
-  'keyword.ultimo-respiro.desc': 'triggers an effect when the creature dies.',
-  'keyword.leggendaria.name': 'Legendary',
-  'keyword.leggendaria.desc': 'at most 1 copy in a deck.',
+  'keyword.charge.name': 'Swift',
+  'keyword.charge.desc': 'can move twice per turn.',
+  'keyword.shield.name': 'Shield',
+  'keyword.shield.desc': 'prevents the first damage it would take.',
+  'keyword.structure.name': 'Structure',
+  'keyword.structure.desc': 'cannot move or attack.',
+  'keyword.last-breath.name': 'Last Breath',
+  'keyword.last-breath.desc': 'triggers an effect when the creature dies.',
+  'keyword.legendary.name': 'Legendary',
+  'keyword.legendary.desc': 'at most 1 copy in a deck.',
 
   'card.eventPlaque': 'Event',
   'card.structureTitle': 'Structure: cannot move or attack',
@@ -154,10 +154,10 @@ const en = {
   'collection.maxCost': 'Max cost',
   'collection.anyCost': 'any',
   'collection.sort': 'Sort',
-  'sort.costo': 'cost',
-  'sort.nome': 'name',
-  'sort.attacco': 'attack',
-  'sort.vita': 'health',
+  'sort.cost': 'cost',
+  'sort.name': 'name',
+  'sort.attack': 'attack',
+  'sort.health': 'health',
   'collection.noCards': 'No cards match these filters.',
   'collection.legendaryOnly': 'Legendary',
   'collection.glossaryTitle': 'Keyword glossary',
@@ -321,7 +321,7 @@ const en = {
   'land.plusEnergy': '💎 +1 energy',
   'land.actionAria': 'Land action',
 
-  // Registro di partita (motore).
+  // Match log (engine).
   'log.gameStarted': 'Match started: {player} against {player2}.',
   'log.fatigue': '{player} is out of cards: fatigue, {amount} damage to the god.',
   'log.handFullDiscard': '{player}’s hand is full: {card} is discarded.',
@@ -354,7 +354,7 @@ const en = {
   'log.structureDamageEnemies': '{card}: {amount} damage to all enemy creatures.',
   'log.structureDamageGod': '{card}: {amount} damage to the enemy god.',
 
-  // Errori del motore.
+  // Engine errors.
   'err.gameOver': 'The match is over.',
   'err.landActionUsed': 'You have already used your land action this turn.',
   'err.chooseLandFirst': 'Choose a land action first.',
@@ -375,7 +375,7 @@ const en = {
   'err.invalidAttack': 'Invalid attack.',
   'err.enemyCreatureOnly': 'This card can only target an enemy creature.',
 
-  // Validazione mazzi e codici.
+  // Deck validation and codes.
   'deckErr.invalidElement': 'Invalid deck element.',
   'deckErr.tooFew': 'The deck has {count} cards: exactly {size} are needed ({missing} missing).',
   'deckErr.tooMany': 'The deck has {count} cards: exactly {size} are needed ({extra} too many).',
@@ -392,7 +392,7 @@ const en = {
 
 export type MsgKey = keyof typeof en;
 
-// ---------- dizionario italiano ----------
+// ---------- Italian dictionary ----------
 
 const it: Record<MsgKey, string> = {
   'meta.description':
@@ -432,9 +432,9 @@ const it: Record<MsgKey, string> = {
   'setup.aiDifficulty': 'Difficoltà AI',
   'setup.startMatch': 'Inizia la partita',
   'setup.manageDecks': 'Gestisci i mazzi',
-  'difficulty.facile': 'Facile',
-  'difficulty.normale': 'Normale',
-  'difficulty.difficile': 'Difficile',
+  'difficulty.easy': 'Facile',
+  'difficulty.normal': 'Normale',
+  'difficulty.hard': 'Difficile',
 
   'element.fuoco': 'Fuoco',
   'element.acqua': 'Acqua',
@@ -451,31 +451,31 @@ const it: Record<MsgKey, string> = {
   'land.natura': 'Natura',
   'land.deserto': 'Deserto',
 
-  'type.creatura': 'Creatura',
-  'type.evento': 'Evento',
-  'type.struttura': 'Struttura',
-  'typePlural.creatura': 'Creature',
-  'typePlural.evento': 'Eventi',
-  'typePlural.struttura': 'Strutture',
+  'type.creature': 'Creatura',
+  'type.event': 'Evento',
+  'type.structure': 'Struttura',
+  'typePlural.creature': 'Creature',
+  'typePlural.event': 'Eventi',
+  'typePlural.structure': 'Strutture',
 
-  'keyword.scatto.name': 'Scatto',
-  'keyword.scatto.desc': 'può muovere e attaccare subito.',
-  'keyword.volo.name': 'Volo',
-  'keyword.volo.desc': 'può muovere anche su celle senza terra.',
-  'keyword.provocazione.name': 'Provocazione',
-  'keyword.provocazione.desc': 'i nemici adiacenti possono attaccare solo questa creatura.',
-  'keyword.distanza.name': 'Distanza',
-  'keyword.distanza.desc': 'attacca fino a 3 esagoni; subisce il contrattacco solo se adiacente.',
-  'keyword.carica.name': 'Carica',
-  'keyword.carica.desc': 'può muovere 2 volte per turno.',
-  'keyword.scudo.name': 'Scudo',
-  'keyword.scudo.desc': 'annulla il primo danno subito.',
-  'keyword.struttura.name': 'Struttura',
-  'keyword.struttura.desc': 'immobile, non attacca.',
-  'keyword.ultimo-respiro.name': 'Ultimo Respiro',
-  'keyword.ultimo-respiro.desc': 'attiva un effetto quando la creatura muore.',
-  'keyword.leggendaria.name': 'Leggendaria',
-  'keyword.leggendaria.desc': 'al massimo 1 copia nel mazzo.',
+  'keyword.haste.name': 'Scatto',
+  'keyword.haste.desc': 'può muovere e attaccare subito.',
+  'keyword.flying.name': 'Volo',
+  'keyword.flying.desc': 'può muovere anche su celle senza terra.',
+  'keyword.taunt.name': 'Provocazione',
+  'keyword.taunt.desc': 'i nemici adiacenti possono attaccare solo questa creatura.',
+  'keyword.ranged.name': 'Distanza',
+  'keyword.ranged.desc': 'attacca fino a 3 esagoni; subisce il contrattacco solo se adiacente.',
+  'keyword.charge.name': 'Carica',
+  'keyword.charge.desc': 'può muovere 2 volte per turno.',
+  'keyword.shield.name': 'Scudo',
+  'keyword.shield.desc': 'annulla il primo danno subito.',
+  'keyword.structure.name': 'Struttura',
+  'keyword.structure.desc': 'immobile, non attacca.',
+  'keyword.last-breath.name': 'Ultimo Respiro',
+  'keyword.last-breath.desc': 'attiva un effetto quando la creatura muore.',
+  'keyword.legendary.name': 'Leggendaria',
+  'keyword.legendary.desc': 'al massimo 1 copia nel mazzo.',
 
   'card.eventPlaque': 'Evento',
   'card.structureTitle': 'Struttura: immobile, non attacca',
@@ -497,10 +497,10 @@ const it: Record<MsgKey, string> = {
   'collection.maxCost': 'Costo max',
   'collection.anyCost': 'qualsiasi',
   'collection.sort': 'Ordina',
-  'sort.costo': 'costo',
-  'sort.nome': 'nome',
-  'sort.attacco': 'attacco',
-  'sort.vita': 'vita',
+  'sort.cost': 'cost',
+  'sort.name': 'name',
+  'sort.attack': 'attack',
+  'sort.health': 'health',
   'collection.noCards': 'Nessuna carta con questi filtri.',
   'collection.legendaryOnly': 'Leggendarie',
   'collection.glossaryTitle': 'Glossario parole chiave',
@@ -734,7 +734,7 @@ const it: Record<MsgKey, string> = {
 
 const DICTS: Record<Lang, Record<MsgKey, string>> = { en, it };
 
-// ---------- nomi e testi delle carte (per id, id invariati) ----------
+// ---------- card names and texts (by id, ids unchanged) ----------
 
 export interface CardText {
   name: string;
@@ -955,7 +955,7 @@ const CARD_TEXT_IT: Record<string, CardText> = {
 
 export const CARD_TEXT: Record<Lang, Record<string, CardText>> = { en: CARD_TEXT_EN, it: CARD_TEXT_IT };
 
-// ---------- stato lingua corrente ----------
+// ---------- current language state ----------
 
 let current: Lang = DEFAULT_LANG;
 const listeners = new Set<(lang: Lang) => void>();
@@ -968,7 +968,7 @@ export function isLang(value: unknown): value is Lang {
   return value === 'en' || value === 'it';
 }
 
-/** Locale per date/ordinamenti nella lingua corrente. */
+/** Locale for dates and sorting in the current language. */
 export function dateLocale(): string {
   return current === 'it' ? 'it-IT' : 'en-GB';
 }
@@ -981,9 +981,9 @@ function applyDocumentLang(): void {
 }
 
 /**
- * Legge la lingua salvata nelle impostazioni (default inglese alla prima
- * apertura) e la applica al documento. Da chiamare all'avvio, prima del
- * primo render.
+ * Reads the language saved in the settings (English by default on first launch)
+ * and applies it to the document. Call at startup, before the first
+ * render.
  */
 export function initI18n(): Lang {
   const stored = loadSettings().language;
@@ -993,9 +993,9 @@ export function initI18n(): Lang {
 }
 
 /**
- * Cambia lingua: salva la scelta (localStorage via impostazioni), aggiorna
- * l'attributo lang del documento e notifica gli ascoltatori per il
- * ri-render immediato, senza ricarica.
+ * Changes the language: saves the choice (localStorage via settings), updates
+ * the document lang attribute and notifies the listeners for an
+ * immediate re-render, without reloading.
  */
 export function setLang(lang: Lang): void {
   if (!isLang(lang)) return;
@@ -1005,13 +1005,13 @@ export function setLang(lang: Lang): void {
   for (const fn of listeners) fn(lang);
 }
 
-/** Si iscrive ai cambi lingua; restituisce la funzione di disiscrizione. */
+/** Subscribes to language changes; returns the unsubscribe function. */
 export function onLangChange(fn: (lang: Lang) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
 
-// ---------- resa dei messaggi ----------
+// ---------- rendering messages ----------
 
 function resolveParam(name: string, value: string | number | Message): string {
   if (typeof value === 'object') return formatMessage(value);
@@ -1021,7 +1021,7 @@ function resolveParam(name: string, value: string | number | Message): string {
   return String(value);
 }
 
-/** Traduce una chiave nella lingua corrente, interpolando {parametri}. */
+/** Translates a key in the current language, interpolating {parameters}. */
 export function t(key: MsgKey, params?: Record<string, string | number | Message>): string {
   const template = DICTS[current][key] ?? DICTS.en[key] ?? key;
   if (!params) return template;
@@ -1030,14 +1030,14 @@ export function t(key: MsgKey, params?: Record<string, string | number | Message
   );
 }
 
-/** Rende un messaggio {key, params} (log, validazione) nella lingua corrente. */
+/** Renders a {key, params} message (log, validation) in the current language. */
 export function formatMessage(message: Message): string {
   const head = t(message.key, message.params);
   if (message.details?.length) return `${head} ${message.details.map(formatMessage).join(' ')}`;
   return head;
 }
 
-/** Rende un errore lanciato da motore/deckbuilder nella lingua corrente. */
+/** Renders an error thrown by the engine or the deckbuilder in the current language. */
 export function formatError(err: unknown, fallbackKey: MsgKey = 'common.invalidAction'): string {
   if (err instanceof LocalizedError) {
     return formatMessage({ key: err.key, params: err.params, details: err.details });
@@ -1046,24 +1046,24 @@ export function formatError(err: unknown, fallbackKey: MsgKey = 'common.invalidA
   return t(fallbackKey);
 }
 
-// ---------- helper su carte, elementi, parole chiave ----------
+// ---------- helpers on cards, elements, keywords ----------
 
 const cardIdOf = (card: string | { id: string }): string =>
   typeof card === 'string' ? card : card.id;
 
-/** Nome localizzato di una carta (per id o definizione). */
+/** Localized name of a card (by id or definition). */
 export function cardName(card: string | { id: string }): string {
   const id = cardIdOf(card);
   return CARD_TEXT[current][id]?.name ?? CARD_TEXT.en[id]?.name ?? id;
 }
 
-/** Testo localizzato di una carta (per id o definizione). */
+/** Localized text of a card (by id or definition). */
 export function cardText(card: string | { id: string }): string {
   const id = cardIdOf(card);
   return CARD_TEXT[current][id]?.text ?? CARD_TEXT.en[id]?.text ?? '';
 }
 
-/** Nome/testo di una carta in una lingua precisa (ricerca collezione). */
+/** Name and text of a card in a specific language (collection search). */
 export function cardTextIn(lang: Lang, card: string | { id: string }): CardText | undefined {
   return CARD_TEXT[lang][cardIdOf(card)];
 }
@@ -1076,12 +1076,12 @@ export function elementStyle(element: Element): string {
   return t(`elementStyle.${element}` as MsgKey);
 }
 
-/** Aggettivo del tipo di terra, es. "neutral/Fire land", "terra neutrale/Fuoco". */
+/** Land type adjective, e.g. "neutral/Fire land" in English, "terra neutrale/Fuoco" in Italian. */
 export function landName(land: CardElement): string {
   return t(`land.${land}` as MsgKey);
 }
 
-export function typeName(type: 'creatura' | 'evento' | 'struttura'): string {
+export function typeName(type: 'creature' | 'event' | 'structure'): string {
   return t(`type.${type}` as MsgKey);
 }
 
@@ -1093,19 +1093,19 @@ export function keywordDesc(keyword: Keyword): string {
   return t(`keyword.${keyword}.desc` as MsgKey);
 }
 
-/** Riga di glossario: "Haste: can move and attack right away." */
+/** Glossary line: "Haste: can move and attack right away." */
 export function keywordInfo(keyword: Keyword): string {
   return `${keywordName(keyword)}: ${keywordDesc(keyword)}`;
 }
 
 export const ALL_KEYWORDS: Keyword[] = [
-  'scatto',
-  'volo',
-  'provocazione',
-  'distanza',
-  'carica',
-  'scudo',
-  'struttura',
-  'ultimo-respiro',
-  'leggendaria',
+  'haste',
+  'flying',
+  'taunt',
+  'ranged',
+  'charge',
+  'shield',
+  'structure',
+  'last-breath',
+  'legendary',
 ];
