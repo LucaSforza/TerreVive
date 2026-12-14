@@ -225,27 +225,9 @@ export function createLoop(ctx: SceneContext) {
       const pos = cellPos(rec.col, rec.row);
       rec.shake = Math.max(0, rec.shake - dt * 2.4);
       const shakeX = rec.shake > 0 ? Math.sin(t * 52 + rec.phase) * 0.055 * rec.shake : 0;
-      const bob = ctx.animationsEnabled ? Math.sin(t * 1.15 + rec.phase) * 0.022 : 0;
-      rec.group.position.set(pos.x + shakeX, rec.baseY + bob, pos.z);
-      rec.group.rotation.x = ctx.animationsEnabled ? Math.sin(t * 0.9 + rec.phase) * 0.005 : 0;
-      rec.group.rotation.z = ctx.animationsEnabled ? Math.cos(t * 0.8 + rec.phase) * 0.005 : 0;
-      if (rec.crystals) {
-        if (ctx.animationsEnabled) rec.crystals.rotation.y += dt * 0.9;
-        rec.crystals.position.y = TOP_Y + 0.62 + (ctx.animationsEnabled ? Math.sin(t * 2 + rec.phase) * 0.07 : 0);
-        const active = wellActive.get(rec.key);
-        const pulse =
-          active !== null && active !== undefined && rec.charged !== false && ctx.animationsEnabled
-            ? 1 + Math.sin(t * 5 + rec.phase) * 0.13
-            : 1;
-        rec.crystals.scale.setScalar(pulse);
-      }
-      if (rec.elixir && rec.charged !== false) {
-        const bobE = ctx.animationsEnabled ? Math.sin(t * 2.4 + rec.phase) * 0.09 : 0;
-        rec.elixir.position.y = TOP_Y + 1.92 + bobE;
-        if (rec.elixirHaloMat) {
-          rec.elixirHaloMat.opacity = ctx.animationsEnabled ? 0.62 + Math.sin(t * 3.2 + rec.phase) * 0.2 : 0.75;
-        }
-      }
+      // Islets are rock columns standing in the sea: no bobbing, only the hit shake.
+      rec.group.position.set(pos.x + shakeX, rec.baseY, pos.z);
+      rec.well?.tick(t, dt, ctx.animationsEnabled);
       if (rec.orb && ctx.animationsEnabled) {
         rec.orb.position.y = 2.18 + Math.sin(t * 2.2 + rec.phase) * 0.07;
       }

@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { COLS, ROWS } from '../engine';
 import type { SceneContext } from './shared/context';
-import type { BoardScene, Quality } from './shared/types';
+import type { BoardScene, Quality, SceneEvents } from './shared/types';
 import { cellPos } from './shared/math';
 import { createMaterials } from './shared/materials';
 import { createTextures } from './shared/textures';
@@ -22,17 +22,20 @@ import { buildDecor } from './environment/decor';
 import { buildPollen } from './environment/pollen';
 import { buildStadium } from './stadium/stadium';
 import { createFx } from './engine/tweens';
+import { createElixirFx } from './engine/elixirFx';
 import { createSync } from './engine/sync';
 import { createInput } from './engine/input';
 import { createRenderer, createViewport } from './engine/renderer';
 import { createLoop } from './engine/loop';
 
-export type { BoardScene, Quality, SceneHighlight } from './shared/types';
+export type { BoardScene, Quality, SceneEvents, SceneHighlight } from './shared/types';
+export { preloadSceneAssets } from './shared/assets';
 
 export function createBoardScene(
   container: HTMLElement,
   onCell: (col: number, row: number) => void,
   quality: Quality,
+  events: SceneEvents = {},
 ): BoardScene | null {
   const renderer = createRenderer(container);
   if (!renderer) return null;
@@ -68,6 +71,7 @@ export function createBoardScene(
     distTarget: 20,
     distCurrent: 20,
     stadiumYawCurrent: 0,
+    events,
     insetTop: 0,
     insetBottom: 0,
   } as SceneContext;
@@ -133,6 +137,7 @@ export function createBoardScene(
   Object.assign(ctx, buildPollen(ctx));
   Object.assign(ctx, buildStadium(ctx));
   Object.assign(ctx, createFx(ctx));
+  Object.assign(ctx, createElixirFx(ctx));
   Object.assign(ctx, createSync(ctx));
   Object.assign(ctx, createInput(ctx));
   Object.assign(ctx, createViewport(ctx));

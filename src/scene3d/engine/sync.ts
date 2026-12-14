@@ -10,7 +10,7 @@ import { clamp, lerp, easeOutCubic, easeInCubic, easeOutBack, easeInOut, cellPos
 import { FALLBACK_DEF } from '../shared/sprites';
 import type { SceneHighlight, LandRec, CreatureRec, HighlightRec } from '../shared/types';
 import { buildLandGroup } from '../models/land';
-import { buildWellGroup } from '../models/well';
+import { buildWell } from '../models/well';
 import { buildGodGroup } from '../models/god';
 import { buildFigure } from '../models/creatures/index';
 
@@ -47,7 +47,8 @@ export function createSync(ctx: SceneContext) {
 
   // special tiles: wells and gods, always present
   for (const well of WELLS) {
-    const { group, crystals, elixir, elixirHaloMat, glow, crystalMat } = buildWellGroup(ctx, well.col, well.row);
+    const visual = buildWell(ctx, well.col, well.row);
+    const group = visual.group;
     const pos = cellPos(well.col, well.row);
     group.position.set(pos.x, 0, pos.z);
     group.userData.cell = { col: well.col, row: well.row };
@@ -61,11 +62,7 @@ export function createSync(ctx: SceneContext) {
       group,
       baseY: 0,
       phase: well.col * 1.7 + well.row,
-      crystals,
-      elixir,
-      elixirHaloMat,
-      wellGlow: glow,
-      wellCrystalMat: crystalMat,
+      well: visual,
       shake: 0,
     });
   }
@@ -580,98 +577,33 @@ export function createSync(ctx: SceneContext) {
       const charged = wellCharged(state, well.col, well.row);
 
       const rec = lands.get(cellKey(well.col, well.row));
-      if (!rec || !rec.elixir) continue;
-      const applyChargeVisual = (isCharged: boolean): void => {
-        rec.group.userData.pulseDim = isCharged ? 1 : 0.18;
-        if (rec.wellGlow) rec.wellGlow.intensity = isCharged ? 5 : 0.5;
-        if (rec.wellCrystalMat) {
-          rec.wellCrystalMat.color.setHex(isCharged ? 0x6fd4f7 : 0x54707c);
-          rec.wellCrystalMat.emissive.setHex(isCharged ? 0x2ea8e8 : 0x16303a);
-        }
-        if (rec.elixir) rec.elixir.visible = isCharged;
-      };
+      const visual = rec?.well;
+      if (!rec || !visual) continue;
       if (rec.charged === undefined || ctx.firstUpdate) {
         rec.charged = charged;
-        applyChargeVisual(charged);
-        rec.elixir.scale.setScalar(1);
+        visual.setCharged(charged);
         continue;
       }
       if (charged === rec.charged) continue;
       rec.charged = charged;
-      const wellPos = cellPos(well.col, well.row);
-      const orbWorld = wellPos.clone();
-      orbWorld.y = TOP_Y + 1.92;
       if (!charged) {
-        // Harvest: the orb flies to the adjacent creature, then rises toward
-        // the HUD (off-scene), dissolving with a particle trail; +1.
-        applyChargeVisual(false);
+        // Harvest: the dome drains while a ribbon of elixir pours into the
+        // adjacent creature, which absorbs it (+1, then the HUD gauge).
         const targetCell = collector ?? { col: well.col, row: well.row, owner: state.turn };
         const target = cellPos(targetCell.col, targetCell.row);
-        target.y = TOP_Y + 1.15;
+        target.y = TOP_Y + 0.75;
         if (animate) {
-          spawnFloatText(target.clone().setY(target.y + 0.55), '+1', '#8fe3dd', 1.15);
-          if (ctx.currentQuality !== 'bassa') {
-            const flyMat = new THREE.MeshBasicMaterial({ color: 0x9be7f2, transparent: true, opacity: 0.95 });
-            const fly = new THREE.Mesh(GEO.sphere, flyMat);
-            fly.scale.setScalar(0.145);
-            fly.position.copy(orbWorld);
-            fly.raycast = () => undefined;
-            fxLayer.add(fly);
-            const hudDir = ctx.flipped ? -1 : 1;
-            const hud = target.clone();
-            hud.x *= 0.35;
-            hud.y = 5.2;
-            hud.z += hudDir * 7.5;
-            let trail = 0;
-            addTween(
-              `elixir-${well.col}-${well.row}`,
-              1.05,
-              (k) => {
-                if (k < 0.55) {
-                  const e = easeInOut(k / 0.55);
-                  fly.position.lerpVectors(orbWorld, target, e);
-                  fly.position.y += Math.sin(e * Math.PI) * 0.55;
-                  fly.scale.setScalar(0.145 * (1 + Math.sin(e * Math.PI) * 0.35));
-                } else {
-                  const e = easeInCubic((k - 0.55) / 0.45);
-                  fly.position.lerpVectors(target, hud, e);
-                  fly.scale.setScalar(Math.max(0.01, 0.145 * (1 - e * 0.75)));
-                  flyMat.opacity = 0.95 * (1 - e);
-                }
-                trail += 1;
-                if (trail % 2 === 0) {
-                  spawnParticles(fly.position.clone(), 0x8fe3dd, 2, 0.12, 0.25, 0.04, 0.5, 0.2);
-                }
-              },
-              () => {
-                fxLayer.remove(fly);
-                flyMat.dispose();
-                spawnParticles(target, OWNER_COLORS[targetCell.owner] ?? 0x8fe3dd, 8, 0.4, 0.8, 0.045, 0.6);
-              },
-            );
-          } else {
-            spawnParticles(target, 0x8fe3dd, 8, 0.4, 0.8, 0.045, 0.6);
-          }
-        }
-      } else {
-        // Recharge at the start of the turn: the orb forms with a pulse and particles.
-        applyChargeVisual(true);
-        if (animate) {
-          rec.elixir.scale.setScalar(0.01);
-          const elixirGroup = rec.elixir;
-          addTween(
-            `elixir-${well.col}-${well.row}`,
-            0.65,
-            (k) => {
-              elixirGroup.scale.setScalar(Math.max(0.01, easeOutBack(k)));
-            },
-            () => elixirGroup.scale.setScalar(1),
-          );
-          spawnParticles(orbWorld, 0x8fe3dd, 14, 0.55, 0.5, 0.05, 0.8, -0.4);
-          spawnParticles(orbWorld, 0xffffff, 8, 0.35, 0.7, 0.04, 0.7, -0.2);
+          visual.drain(1.0);
+          ctx.playHarvest(visual.spout.clone(), target, targetCell.owner, `${well.col}-${well.row}`);
         } else {
-          rec.elixir.scale.setScalar(1);
+          visual.setCharged(false);
         }
+      } else if (animate) {
+        // Recharge at the start of the turn: the dome fills back up, bubbling.
+        visual.refill(1.1);
+        spawnParticles(visual.spout.clone().setY(TOP_Y + 0.5), 0x8fe3dd, 10, 0.35, 0.6, 0.04, 0.9, -0.3);
+      } else {
+        visual.setCharged(true);
       }
     }
 

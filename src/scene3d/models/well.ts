@@ -1,93 +1,205 @@
 import * as THREE from 'three';
 import type { SceneContext } from '../shared/context';
-import { TOP_Y, OWNER_COLORS } from '../shared/constants';
-import { seededRng, cellSeed } from '../shared/math';
-import { islandBase, addGrassPatch, addFlowerPatch } from './land';
+import { TOP_Y } from '../shared/constants';
+import { seededRng, cellSeed, clamp, easeInOut, easeOutCubic } from '../shared/math';
+import { sceneAssets } from '../shared/assets';
+import { islandBase } from './land';
 
-export function buildWellGroup(ctx: SceneContext, 
-  col: number,
-  row: number,
-): { group: THREE.Group; crystals: THREE.Group; elixir: THREE.Group; elixirHaloMat: THREE.SpriteMaterial; glow: THREE.PointLight; crystalMat: THREE.MeshToonMaterial } {
-  const { mat, GEO, add, detail, groundMat, LAND_GROUND, grassGeo, dryGrassGeo, reedGeo, grassMat, makeInstanced, foamFx, rippleFx, pulseFx, ownedBasic, hexRingGeo, gradientMap, ownedMaterials, haloTexture } = ctx;
+// Elixir well: a bronze-and-glass dome on a stone plinth, filled with
+// glowing elixir. The liquid level shows the charge: full when charged,
+// a thin layer when empty. Harvest drains it, the turn start refills it.
+
+export const ELIXIR_COLOR = new THREE.Color(0x5fe3e0);
+const FULL = 1;
+const EMPTY = 0.07;
+
+export interface WellVisual {
+  group: THREE.Group;
+  /** World position of the top of the dome (where the elixir stream leaves). */
+  spout: THREE.Vector3;
+  /** Instantly shows the charge (no animation). */
+  setCharged(charged: boolean): void;
+  /** Animates the level down (harvest), duration in seconds. */
+  drain(duration: number): void;
+  /** Animates the level up (recharge). */
+  refill(duration: number): void;
+  /** Per-frame animation (swirl, glow pulse, level easing). */
+  tick(t: number, dt: number, animate: boolean): void;
+}
+
+const liquidVertex = /* glsl */ `
+varying vec3 vNormalW;
+varying vec3 vPosW;
+varying vec3 vLocal;
+void main() {
+  vLocal = position;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vPosW = wp.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const liquidFragment = /* glsl */ `
+uniform float uTime;
+uniform float uGlow;
+uniform vec3 uColor;
+varying vec3 vNormalW;
+varying vec3 vPosW;
+varying vec3 vLocal;
+void main() {
+  vec3 v = normalize(cameraPosition - vPosW);
+  float fres = pow(1.0 - abs(dot(normalize(vNormalW), v)), 2.0);
+  // Slow swirling currents inside the liquid.
+  float a = atan(vLocal.z, vLocal.x);
+  float swirl = sin(a * 3.0 + vLocal.y * 14.0 - uTime * 1.7 + sin(vLocal.y * 9.0 + uTime) * 1.2);
+  float bubbles = smoothstep(0.92, 1.0, sin(vLocal.y * 60.0 - uTime * 6.0 + a * 7.0));
+  // Deep teal core, brighter cyan toward the rim, gentle currents.
+  vec3 deep = uColor * vec3(0.25, 0.55, 0.6);
+  vec3 col = mix(deep, uColor, 0.45 + 0.25 * swirl + 0.3 * fres) * (0.35 + 0.75 * uGlow);
+  col += vec3(0.55, 0.95, 0.95) * (fres * fres * 0.45 * uGlow + bubbles * 0.25 * uGlow);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+export function buildWell(ctx: SceneContext, col: number, row: number): WellVisual {
   const rng = seededRng(cellSeed(col, row, 11));
-  const group = islandBase(ctx, 'well', null, 0x8a9a7a, rng);
-  addGrassPatch(ctx, group, rng, 90);
-  addFlowerPatch(ctx, group, rng, 20);
-  add(group, GEO.cylinder, groundMat('rock', 0xb8c0c4), [0, TOP_Y + 0.06, 0], [0.52, 0.15, 0.52]);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    add(group, GEO.box, mat(i % 2 ? 0x9aa8ac : 0xb8c4c8, 0, 0, 1, true), [Math.cos(a) * 0.5, TOP_Y + 0.15, Math.sin(a) * 0.5], [0.2, 0.13, 0.14], [0, -a, 0], false);
-  }
-  const basin = add(group, GEO.disc, mat(0x54d8f2, 0x35c4ee, 0.85, 0.96), [0, TOP_Y + 0.145, 0], [0.43, 0.03, 0.43], [0, 0, 0], false);
-  basin.raycast = () => undefined;
-  const rippleMat = ownedBasic(0xeaffff, 0.55);
-  const ripple = new THREE.Mesh(GEO.torus, rippleMat);
-  ripple.rotation.x = Math.PI / 2;
-  ripple.position.y = TOP_Y + 0.17;
-  ripple.raycast = () => undefined;
-  group.add(ripple);
-  rippleFx.push({ mesh: ripple, mat: rippleMat, phase: rng(), baseScale: 0.36, root: group });
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    add(
-      group,
-      GEO.octa,
-      mat(0x8fa89b, 0, 0, 1, true),
-      [Math.cos(a) * 0.62, TOP_Y + 0.07, Math.sin(a) * 0.62],
-      [0.11, 0.13, 0.11],
-      [0, a, 0],
-      false,
-    );
-  }
-  const crystals = new THREE.Group();
-  crystals.position.y = TOP_Y + 0.62;
-  const crystalMat = new THREE.MeshToonMaterial({
-    color: 0x6fd4f7,
-    emissive: 0x2ea8e8,
-    emissiveIntensity: 1.05,
-    gradientMap,
-    transparent: true,
-    opacity: 0.94,
+  const group = islandBase(ctx, 'well', null, 0x8a8478, rng);
+  const dome = new THREE.Group();
+  dome.position.y = TOP_Y;
+  group.add(dome);
+
+  const uniforms = {
+    uTime: { value: 0 },
+    uGlow: { value: 1 },
+    uColor: { value: ELIXIR_COLOR.clone() },
+  };
+  const liquidMat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: liquidVertex,
+    fragmentShader: liquidFragment,
   });
-  crystalMat.userData.disposeWithGroup = true;
-  pulseFx.push({ mat: crystalMat, phase: rng() * Math.PI * 2, base: 1.05, amp: 0.3, root: group });
-  add(crystals, GEO.octa, crystalMat, [0, 0.22, 0], [0.21, 0.72, 0.21], [0, 0.4, 0], false);
-  add(crystals, GEO.octa, crystalMat, [0.28, -0.02, 0.12], [0.14, 0.46, 0.14], [0.2, 0, -0.38], false);
-  add(crystals, GEO.octa, crystalMat, [-0.27, -0.06, -0.08], [0.12, 0.4, 0.12], [-0.15, 0, 0.42], false);
-  add(crystals, GEO.octa, mat(0xbfeaff, 0x7ad4ff, 1.0, 0.95), [0.08, -0.14, -0.24], [0.09, 0.3, 0.09], [0.35, 0, -0.15], false);
-  group.add(crystals);
-  // Elixir orb: the well's charge, suspended above the crystal.
-  // Visible and pulsing when charged; hidden (dim crystal) when empty.
-  const elixir = new THREE.Group();
-  elixir.position.y = TOP_Y + 1.92;
-  const orbMat = new THREE.MeshBasicMaterial({ color: 0x9be7f2 });
-  orbMat.userData.disposeWithGroup = true;
-  const orb = new THREE.Mesh(GEO.sphere, orbMat);
-  orb.scale.setScalar(0.145);
-  orb.raycast = () => undefined;
-  elixir.add(orb);
-  const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  coreMat.userData.disposeWithGroup = true;
-  const core = new THREE.Mesh(GEO.sphere, coreMat);
-  core.scale.setScalar(0.075);
-  core.position.set(-0.04, 0.05, -0.08);
-  core.raycast = () => undefined;
-  elixir.add(core);
-  const elixirHaloMat = new THREE.SpriteMaterial({
-    map: haloTexture,
-    color: 0x8fe3dd,
+  liquidMat.userData.disposeWithGroup = true;
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe8f6f4,
+    roughness: 0.04,
+    metalness: 0,
     transparent: true,
-    opacity: 0.75,
+    opacity: 0.07,
+    envMapIntensity: 1.0,
+    specularIntensity: 1,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.03,
     depthWrite: false,
+    side: THREE.DoubleSide,
   });
-  elixirHaloMat.userData.disposeWithGroup = true;
-  const elixirHalo = new THREE.Sprite(elixirHaloMat);
-  elixirHalo.scale.set(0.95, 0.95, 1);
-  elixirHalo.raycast = () => undefined;
-  elixir.add(elixirHalo);
-  group.add(elixir);
-  const glow = detail(new THREE.PointLight(0x54e0d2, 5, 4.5, 1.8));
-  glow.position.y = TOP_Y + 0.9;
+  glassMat.userData.disposeWithGroup = true;
+
+  let liquid: THREE.Mesh;
+  let domeTop = 1.3;
+  const model = sceneAssets.well?.clone(true);
+  if (model) {
+    let found: THREE.Mesh | null = null;
+    model.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if (mesh.name === 'Elixir') {
+        mesh.material = liquidMat;
+        mesh.castShadow = false;
+        found = mesh;
+      } else if (mesh.name === 'Well_Glass') {
+        mesh.material = glassMat;
+        mesh.castShadow = false;
+        mesh.renderOrder = 2;
+      }
+    });
+    dome.add(model);
+    const box = new THREE.Box3().setFromObject(model);
+    domeTop = box.max.y;
+    liquid = found ?? new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), liquidMat);
+    if (!found) dome.add(liquid);
+  } else {
+    // Procedural fallback while the model loads (or if it is missing).
+    const stone = new THREE.MeshStandardMaterial({ color: 0xbfae8f, roughness: 0.85 });
+    const bronze = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.35, metalness: 1 });
+    stone.userData.disposeWithGroup = true;
+    bronze.userData.disposeWithGroup = true;
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.22, 8), stone);
+    plinth.position.y = 0.11;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.035, 8, 32), bronze);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.24;
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
+    glass.scale.y = 1.7;
+    glass.position.y = 0.24;
+    const liquidGeo = new THREE.SphereGeometry(0.39, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+    liquid = new THREE.Mesh(liquidGeo, liquidMat);
+    liquid.scale.y = 1.55;
+    liquid.position.y = 0.245;
+    for (const m of [plinth, ring, glass, liquid]) {
+      m.castShadow = m !== glass && m !== liquid;
+      m.receiveShadow = true;
+      dome.add(m);
+    }
+    domeTop = 0.24 + 0.42 * 1.7;
+  }
+  liquid.raycast = () => undefined;
+  const baseScaleY = liquid.scale.y;
+
+  // Soft cyan glow on the islet around the dome.
+  const glow = new THREE.PointLight(ELIXIR_COLOR, 3, 3.2, 1.8);
+  glow.position.y = TOP_Y + 0.7;
+  glow.userData.detail = true;
   group.add(glow);
-  return { group, crystals, elixir, elixirHaloMat, glow, crystalMat };
+
+  let level = FULL;
+  let from = FULL;
+  let to = FULL;
+  let elapsed = 0;
+  let duration = 0;
+  const phase = rng() * Math.PI * 2;
+  const spout = new THREE.Vector3(0, TOP_Y + domeTop, 0);
+
+  function apply(): void {
+    liquid.scale.y = baseScaleY * Math.max(0.02, level);
+    const charge = clamp((level - EMPTY) / (FULL - EMPTY), 0, 1);
+    uniforms.uGlow.value = 0.2 + charge * 0.8;
+    glow.intensity = 0.4 + charge * 3;
+  }
+  apply();
+
+  return {
+    group,
+    spout,
+    setCharged(charged) {
+      level = from = to = charged ? FULL : EMPTY;
+      duration = 0;
+      apply();
+    },
+    drain(d) {
+      from = level;
+      to = EMPTY;
+      elapsed = 0;
+      duration = d;
+    },
+    refill(d) {
+      from = level;
+      to = FULL;
+      elapsed = 0;
+      duration = d;
+    },
+    tick(t, dt, animate) {
+      uniforms.uTime.value = animate ? t + phase : 0;
+      if (duration > 0) {
+        elapsed += dt;
+        const k = clamp(elapsed / duration, 0, 1);
+        level = from + (to - from) * (to < from ? easeInOut(k) : easeOutCubic(k));
+        if (k >= 1) duration = 0;
+      }
+      apply();
+      // World spout follows the group (islets bob slightly).
+      spout.set(0, TOP_Y + domeTop, 0);
+      group.localToWorld(spout);
+    },
+  };
 }

@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { GameState, LandType } from '../../engine';
 import type {
-  Quality, SceneHighlight, V3, Tween, Particle, FloatText,
+  Quality, SceneEvents, SceneHighlight, V3, Tween, Particle, FloatText,
   LandRec, CreatureRec, HighlightRec,
 } from './types';
 import type { GroundKind } from './textures';
@@ -43,6 +43,8 @@ export interface SceneContext {
   distCurrent: number;
   stadiumYawCurrent: number;
   /** HUD-covered screen bands (CSS px), see BoardScene.setInsets. */
+  events: SceneEvents;
+  playHarvest: (from: THREE.Vector3, to: THREE.Vector3, owner: number, tag: string) => void;
   insetTop: number;
   insetBottom: number;
   // shared materials and geometries

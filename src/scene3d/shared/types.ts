@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { GameState, LandType } from '../../engine';
 import type { Badge } from './sprites';
+import type { WellVisual } from '../models/well';
 
 export type Quality = 'bassa' | 'media' | 'alta';
 
@@ -26,6 +27,12 @@ export interface BoardScene {
    */
   setInsets(top: number, bottom: number): void;
   dispose(): void;
+}
+
+/** Scene → UI notifications (for HUD animations). */
+export interface SceneEvents {
+  /** Elixir absorbed by a creature at this screen point (CSS px). */
+  onElixir?(e: { x: number; y: number; owner: number }): void;
 }
 
 export interface Tween {
@@ -98,14 +105,10 @@ export interface LandRec {
   group: THREE.Group;
   baseY: number;
   phase: number;
-  crystals?: THREE.Group;
-  /** Elixir orb above the well crystal (visible charge). */
-  elixir?: THREE.Group;
-  elixirHaloMat?: THREE.SpriteMaterial;
+  /** Elixir well dome (wells only). */
+  well?: WellVisual;
   /** Charge state read from the engine (undefined = first update). */
   charged?: boolean;
-  wellGlow?: THREE.PointLight;
-  wellCrystalMat?: THREE.MeshToonMaterial;
   orb?: THREE.Object3D;
   halo?: THREE.Object3D;
   badge?: Badge;

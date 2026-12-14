@@ -1146,3 +1146,19 @@ html.in-match, html.in-match body { overflow: hidden; height: 100%; overscroll-b
   .hud-bottom .land-actions button { padding: 0.5rem 0.2rem; font-size: 0.82rem; }
   .hud-bottom .last-log { display: none; }
 }
+
+/* Elixir drop flying from the board to the HUD gauge. */
+.elixir-drop {
+  position: fixed; left: -0.55rem; top: -0.55rem; z-index: 95;
+  width: 1.1rem; height: 1.1rem; border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  background: radial-gradient(circle at 35% 35%, #e9fffe 0 18%, #6fe9e4 40%, #1c9fae 100%);
+  box-shadow: 0 0 0.8rem 0.25rem rgb(95 227 224 / 0.75);
+  pointer-events: none;
+}
+.pb-elixir.gain { animation: elixir-gain 0.6s ease-out; }
+@keyframes elixir-gain {
+  0% { filter: brightness(1); transform: scale(1); }
+  35% { filter: brightness(1.9) drop-shadow(0 0 0.4rem #6fe9e4); transform: scale(1.18); }
+  100% { filter: brightness(1); transform: scale(1); }
+}

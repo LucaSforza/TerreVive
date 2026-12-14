@@ -78,7 +78,7 @@ import {
   type Settings,
 } from './storage';
 import { musicOn, playSfx, setMusicOn, syncMusic, type SfxName } from './audio';
-import { createBoardScene, type BoardScene, type SceneHighlight } from './scene3d';
+import { createBoardScene, preloadSceneAssets, type BoardScene, type SceneHighlight } from './scene3d';
 import {
   makeRoomCode,
   matchRoomId,
@@ -1257,23 +1257,77 @@ let boardScene: BoardScene | null = null;
 let boardHost: HTMLDivElement | null = null;
 let sceneFailed = false;
 
+// Environment models (Blender glTF) load in the background from app start.
+// A match started before they arrive uses the procedural fallback, and the
+// scene is rebuilt once with the real models as soon as they are in.
+let sceneAssetsReady = false;
+let sceneBuiltBeforeAssets = false;
+void preloadSceneAssets().then(() => {
+  sceneAssetsReady = true;
+  if (boardScene && sceneBuiltBeforeAssets) {
+    boardScene.dispose();
+    boardScene = null;
+    boardHost = null;
+    sceneBuiltBeforeAssets = false;
+    if (screen === 'game') render();
+  }
+});
+
 function ensureScene(): void {
   if (boardScene || sceneFailed) return;
+  sceneBuiltBeforeAssets = !sceneAssetsReady;
   boardHost = document.createElement('div');
   boardHost.className = 'board3d';
   try {
-    boardScene = createBoardScene(boardHost, (col, row) => onCellClick(col, row), settings.quality);
+    boardScene = createBoardScene(boardHost, (col, row) => onCellClick(col, row), settings.quality, {
+      onElixir: (e) => flyElixirToGauge(e.x, e.y, e.owner),
+    });
   } catch {
     boardScene = null;
   }
   if (!boardScene) sceneFailed = true;
 }
 
+/**
+ * A drop of elixir flies from the creature that absorbed it to the owner's
+ * elixir gauge in the HUD, which pulses when it lands.
+ */
+function flyElixirToGauge(x: number, y: number, owner: number): void {
+  if (!motionOk()) return;
+  const gauge = app.querySelector<HTMLElement>(`.player-bar[data-player="${owner}"] .pb-elixir`);
+  if (!gauge) return;
+  const target = gauge.getBoundingClientRect();
+  const tx = target.left + target.width / 2;
+  const ty = target.top + target.height / 2;
+  const drop = document.createElement('div');
+  drop.className = 'elixir-drop';
+  drop.style.transform = `translate3d(${x}px, ${y}px, 0) scale(0.6)`;
+  document.body.appendChild(drop);
+  // Arc: rise a little first, then dive into the gauge.
+  const midX = (x + tx) / 2 + (tx > x ? -40 : 40);
+  const midY = Math.min(y, ty) - 70;
+  const anim = drop.animate(
+    [
+      { transform: `translate3d(${x}px, ${y}px, 0) scale(0.6)`, opacity: 0 },
+      { transform: `translate3d(${midX}px, ${midY}px, 0) scale(1.15)`, opacity: 1, offset: 0.45 },
+      { transform: `translate3d(${tx}px, ${ty}px, 0) scale(0.5)`, opacity: 0.9 },
+    ],
+    { duration: 720, easing: 'cubic-bezier(0.45, 0, 0.3, 1)' },
+  );
+  anim.onfinish = () => {
+    drop.remove();
+    const bar = app.querySelector<HTMLElement>(`.player-bar[data-player="${owner}"] .pb-elixir`);
+    bar?.classList.remove('gain');
+    void bar?.offsetWidth;
+    bar?.classList.add('gain');
+  };
+}
+
 function playerBar(idx: number, label: string): string {
   const p = game!.players[idx];
   const info = ELEMENT_INFO[p.element];
   const active = game!.turn === idx && game!.winner === null;
-  return `<div class="player-bar ${active ? 'active' : ''}" style="--owner:${OWNER_COLORS[idx]}">
+  return `<div class="player-bar ${active ? 'active' : ''}" data-player="${idx}" style="--owner:${OWNER_COLORS[idx]}">
     <span class="pb-name">${info.emoji} ${esc(p.name)} <small>${label}</small></span>
     <span class="pb-stats"><span title="${esc(t('game.godHealth'))}">❤️ ${p.hp}</span><span class="pb-elixir" title="${esc(t('common.elixir'))}">💎${gemsHtml(p.elixir)}</span></span>
   </div>`;
