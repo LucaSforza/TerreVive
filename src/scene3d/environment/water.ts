@@ -58,7 +58,7 @@ export function buildWater(ctx: SceneContext) {
   const waterUniforms = {
     uTime: { value: 0 },
     uDetail: { value: ctx.currentQuality === 'bassa' ? 0 : ctx.currentQuality === 'media' ? 0.6 : 1 },
-    uShallow: { value: new THREE.Color(0x2fb3b0) },
+    uShallow: { value: new THREE.Color(0x22b8bc) },
     uDeep: { value: new THREE.Color(0x0b4656) },
   };
   const normalMap = rippleNormalMap(256);
@@ -72,6 +72,8 @@ export function buildWater(ctx: SceneContext) {
     envMapIntensity: 1.15,
     specularIntensity: 1,
     ior: 1.333,
+    transparent: true,
+    depthWrite: false,
   });
   waterMat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, waterUniforms);
@@ -91,7 +93,10 @@ export function buildWater(ctx: SceneContext) {
         '#include <color_fragment>',
         `#include <color_fragment>
         float seaR = length(vSeaWorld.xz * vec2(1.0, 0.82));
-        diffuseColor.rgb = mix(uShallow, uDeep, smoothstep(5.5, 15.0, seaR));`,
+        float deepK = smoothstep(7.0, 16.0, seaR);
+        diffuseColor.rgb = mix(uShallow, uDeep, deepK);
+        // Clear shallows over the sandy seabed inside the arena.
+        diffuseColor.a = mix(0.5, 1.0, deepK);`,
       )
       // Two ripple layers scrolling in different directions and scales.
       .replace(
@@ -116,6 +121,46 @@ export function buildWater(ctx: SceneContext) {
   water.position.y = -0.06;
   water.receiveShadow = true;
   water.raycast = () => undefined;
+  water.renderOrder = -1;
   scene.add(water);
+
+  // Sandy seabed under the arena with animated caustics, seen through the
+  // clear shallows (the islets' rock columns stand on it).
+  const bedMat = new THREE.MeshStandardMaterial({
+    map: ctx.groundTextures.sand,
+    color: 0xc9b48e,
+    roughness: 1,
+    metalness: 0,
+  });
+  bedMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = waterUniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vBed;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvBed = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vBed;\nuniform float uTime;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        // Caustics: interference of a few moving wave fronts, sharpened.
+        vec2 q = vBed * 2.5;
+        float c = 0.0;
+        c += sin(q.x * 1.7 + uTime * 0.9 + sin(q.y * 1.3 + uTime * 0.7));
+        c += sin(q.y * 2.1 - uTime * 0.8 + sin(q.x * 1.1 - uTime * 0.5));
+        c += sin((q.x + q.y) * 1.3 + uTime * 0.6);
+        float caustic = pow(clamp(1.0 - abs(c) * 0.5, 0.0, 1.0), 6.0);
+        float fade = 1.0 - smoothstep(8.0, 12.5, length(vBed * vec2(1.0, 0.82)));
+        totalEmissiveRadiance += vec3(0.75, 0.95, 0.9) * caustic * 0.28 * fade;`,
+      );
+  };
+  bedMat.customProgramCacheKey = () => 'terre-vive-seabed-v1';
+  ctx.ownedMaterials.add(bedMat);
+  const bed = new THREE.Mesh(new THREE.CircleGeometry(1, 64), bedMat);
+  bed.rotation.x = -Math.PI / 2;
+  bed.scale.set(12.5, 15, 1);
+  bed.position.y = -0.62;
+  bed.receiveShadow = true;
+  bed.raycast = () => undefined;
+  scene.add(bed);
   return { waterUniforms };
 }
