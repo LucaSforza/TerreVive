@@ -5,3 +5,6 @@ dist/
 
 # Screenshot QA visiva locale (pesanti, rigenerabili)
 qa/
+
+# Blender backups
+*.blend1
