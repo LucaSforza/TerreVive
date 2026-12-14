@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { SceneContext } from '../shared/context';
 import { seededRng, cellSeed, clamp, lerp, easeOutCubic } from '../shared/math';
 import { HEX_R, TOP_Y, OWNER_COLORS } from '../shared/constants';
-import type { LandType } from '../../engine';
+import type { LandType } from '../../model/engine';
 import { islandBase, edgePos, addTree } from '../models/land';
 
 

@@ -3,7 +3,7 @@ import type { SceneContext } from '../shared/context';
 import { seededRng, clamp, lerp } from '../shared/math';
 import { TOP_Y } from '../shared/constants';
 import type { Quality } from '../shared/types';
-import type { LandType } from '../../engine';
+import type { LandType } from '../../model/engine';
 
 /** Elliptical stadium around the arena: stands, crowd, banners, arches, torches. */
 export function buildStadium(ctx: SceneContext) {

@@ -3,7 +3,7 @@
 // validation, serialization roundtrip, host/guest sessions over a fake
 // transport pair.
 import { describe, expect, it } from 'vitest';
-import { buildDeck } from '../src/cards';
+import { buildDeck } from '../src/model/cards';
 import {
   PROTOCOL_VERSION,
   applyIntent,

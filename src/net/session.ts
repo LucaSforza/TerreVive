@@ -3,7 +3,7 @@
 // HostSession owns the authoritative GameState. GuestSession holds only the
 // redacted view it receives. Both are transport-agnostic and unit-testable
 // with an in-memory transport pair.
-import type { GameState } from '../engine';
+import type { GameState } from '../model/engine';
 import { LocalizedError } from '../i18n';
 import {
   applyIntent,

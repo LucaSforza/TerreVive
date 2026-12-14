@@ -10,7 +10,7 @@
 // Anti-spam is deliberately light (friendly matches): outgoing challenges
 // are rate-limited, incoming ones from blocked nicknames are ignored, and
 // the block list lives only in this browser's localStorage.
-import type { Element } from '../cards';
+import type { Element } from '../model/cards';
 import { PROTOCOL_VERSION, isElement, makeRoomCode, makeSessionToken, normalizeRoomCode } from './protocol';
 import type { Transport } from './transport';
 

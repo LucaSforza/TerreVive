@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CARDS } from '../src/cards';
+import { CARDS } from '../src/model/cards';
 import { filterCards, presetDecks, sortCards, validateDeck } from '../src/decks';
-import { createGame } from '../src/engine';
+import { createGame } from '../src/model/engine';
 import {
   ALL_KEYWORDS,
   CARD_TEXT,

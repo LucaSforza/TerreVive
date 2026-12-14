@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CardDef } from '../../cards';
+import type { CardDef } from '../../model/cards';
 import { OWNER_CSS } from './constants';
 
 export function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {

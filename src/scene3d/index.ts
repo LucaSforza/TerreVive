@@ -9,7 +9,7 @@
 // (land, well, god, creatures). Shared mutable state lives in an
 // explicit SceneContext passed to every builder.
 import * as THREE from 'three';
-import { COLS, ROWS } from '../engine';
+import { COLS, ROWS } from '../model/engine';
 import type { SceneContext } from './shared/context';
 import type { BoardScene, Quality, SceneEvents } from './shared/types';
 import { cellPos } from './shared/math';

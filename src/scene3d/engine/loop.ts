@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { WELLS } from '../../engine';
+import { WELLS } from '../../model/engine';
 import type { SceneContext } from '../shared/context';
 import { clamp, lerp, easeOutBack, cellPos, cellKey } from '../shared/math';
 import { TOP_Y, OWNER_COLORS } from '../shared/constants';

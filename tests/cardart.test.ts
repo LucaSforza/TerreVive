@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS } from '../src/cards';
+import { CARDS } from '../src/model/cards';
 import { CARD_ART, cardArtUrl, hasCardArt } from '../src/cardart';
 
 describe('card illustrations', () => {

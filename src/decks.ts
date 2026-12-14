@@ -8,7 +8,7 @@ import {
   type CardElement,
   type Element,
   type Keyword,
-} from './cards';
+} from './model/cards';
 import {
   LANGS,
   LocalizedError,

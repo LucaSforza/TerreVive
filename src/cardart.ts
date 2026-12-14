@@ -8,7 +8,7 @@
 // and the card-back emblem. Colors come from style.css (currentColor
 // and .sh-fill classes), so each element has its own variant.
 
-import type { CardElement } from './cards';
+import type { CardElement } from './model/cards';
 
 const modules = import.meta.glob<string>('./assets/cards/*.webp', {
   eager: true,

@@ -1,7 +1,7 @@
 // Local persistence of Terre Vive: custom decks, settings and match statistics.
 // Uses localStorage when available, otherwise (Node tests, browser with blocked
 // storage) an in-memory fallback: the APIs never throw because of storage problems.
-import type { Element } from './cards';
+import type { Element } from './model/cards';
 import type { Lang } from './i18n';
 import type { SavedDeck } from './decks';
 
@@ -157,6 +157,8 @@ export interface Settings {
   /** UI language: English by default on first launch. */
   language: Lang;
   quality: 'bassa' | 'media' | 'alta';
+  /** Board renderer: 3D scene or painted 2D board. */
+  board: '3d' | '2d';
   animations: boolean;
   audio: boolean;
   tutorialDone: boolean;
@@ -165,6 +167,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   language: 'en',
   quality: 'media',
+  board: '3d',
   animations: true,
   audio: true,
   tutorialDone: false,
@@ -178,6 +181,7 @@ export function loadSettings(): Settings {
     quality: ['bassa', 'media', 'alta'].includes(stored.quality as string)
       ? (stored.quality as Settings['quality'])
       : DEFAULT_SETTINGS.quality,
+    board: stored.board === '2d' || stored.board === '3d' ? stored.board : DEFAULT_SETTINGS.board,
     animations: typeof stored.animations === 'boolean' ? stored.animations : DEFAULT_SETTINGS.animations,
     audio: typeof stored.audio === 'boolean' ? stored.audio : DEFAULT_SETTINGS.audio,
     tutorialDone:

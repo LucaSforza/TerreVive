@@ -17,35 +17,14 @@
 // - To add a language: a new Record<MsgKey, string> dictionary,
 //   a new entry in CARD_TEXT and in LANGS.
 import { loadSettings, saveSettings } from './storage';
-import type { CardElement, Element, Keyword } from './cards';
+import type { CardElement, Element, Keyword } from './model/cards';
+import { LocalizedError, type Message } from './model/messages';
+
+export { LocalizedError, type Message };
 
 export type Lang = 'en' | 'it';
 export const LANGS: Lang[] = ['en', 'it'];
 export const DEFAULT_LANG: Lang = 'en';
-
-/** Localizable message produced by the engine or validation, rendered in the UI. */
-export interface Message {
-  key: MsgKey;
-  /** Interpolation parameters; a Message value is rendered recursively. */
-  params?: Record<string, string | number | Message>;
-  /** Extra details rendered after the message (e.g. validation errors). */
-  details?: Message[];
-}
-
-/** Error carrying a message key: the UI renders it in the current language. */
-export class LocalizedError extends Error {
-  readonly key: MsgKey;
-  readonly params?: Record<string, string | number | Message>;
-  readonly details?: Message[];
-
-  constructor(key: MsgKey, params?: Record<string, string | number | Message>, details?: Message[]) {
-    super(key);
-    this.name = 'LocalizedError';
-    this.key = key;
-    this.params = params;
-    this.details = details;
-  }
-}
 
 // ---------- English dictionary (source of truth for the keys) ----------
 
@@ -266,6 +245,10 @@ const en = {
 
   'settings.title': 'Settings',
   'settings.languageHint': 'Interface and card language.',
+  'settings.board': 'Board view',
+  'board.3d': '3D arena',
+  'board.2d': '2D painted board',
+  'settings.boardHint': 'Same game, two renderers: the 2D board uses painted tiles and card-art tokens.',
   'settings.quality': '3D graphics quality',
   'quality.bassa': 'Low',
   'quality.media': 'Medium',
@@ -293,7 +276,7 @@ const en = {
   'rules.creatures':
     '<strong>Creatures:</strong> each turn, each creature can move 1 hex onto a free land and attack once (in any order), but not on the turn it is summoned, unless it has Haste. Combat damage is mutual and simultaneous. A creature adjacent to the enemy god can attack it.',
   'rules.wells':
-    '<strong>Wells 💎:</strong> each well holds a charge of elixir. At the end of your turn, for each <strong>charged</strong> well with at least one of your creatures adjacent to it, gain +1 elixir and the well empties (at most 1 elixir per well, however many creatures are adjacent). If nobody is adjacent, the charge stays. Empty wells refill at the start of the next turn.',
+    '<strong>Wells 💎:</strong> each well holds a charge of elixir and refills at the start of every turn. The moment one of your creatures is adjacent to a <strong>charged</strong> well on your turn — already there at turn start, moved or summoned there — you immediately collect +1 elixir (spendable right away) and the well empties. At most 1 elixir per well per turn, however many creatures are adjacent.',
   'rules.decks':
     '<strong>Decks:</strong> {size} cards, at most {max} copies of each card (Legendary cards: at most 1 copy), only neutral cards and cards of one element. You can build your own in the Decks section.',
   'rules.keywords': 'Keywords',
@@ -318,7 +301,7 @@ const en = {
   'tutorial.step4':
     'Tap one of your creatures to move it (blue tiles) or attack (red tiles). Combat damage is mutual!',
   'tutorial.step5':
-    'Move creatures next to the crystal wells 💎: at the end of your turn you will collect their elixir (+1 elixir per charged well, which then refills at the start of the next turn). Then cross the board and attack the enemy god. Have a great match!',
+    'Move creatures next to the crystal wells 💎: you collect their elixir immediately (+1 elixir per charged well, spendable right away; wells refill at the start of every turn). Then cross the board and attack the enemy god. Have a great match!',
 
   'game.quit': 'Leave the match',
   'game.opponent': 'opponent',
@@ -355,7 +338,7 @@ const en = {
   'detail.godBody': '❤️ {hp} · 💎 {elixir}. Attack it with an adjacent creature.',
   'detail.wellTitle': '💎 Crystal well',
   'detail.wellBody':
-    'Each well holds a charge of elixir. At the end of your turn, if one of your creatures is adjacent to a charged well, you collect +1 elixir and the well empties; it refills at the start of the next turn. At most 1 elixir per well.',
+    'Each well holds a charge of elixir and refills at the start of every turn. As soon as one of your creatures is adjacent to a charged well on your turn, you immediately collect +1 elixir and the well empties. At most 1 elixir per well per turn.',
   'detail.wellCharged': 'Charged with elixir.',
   'detail.wellDischarged': 'Empty: it refills at the start of the next turn.',
   'detail.canMove': 'Can move (blue). ',
@@ -665,6 +648,10 @@ const it: Record<MsgKey, string> = {
 
   'settings.title': 'Impostazioni',
   'settings.languageHint': 'Lingua di interfaccia e carte.',
+  'settings.board': 'Vista plancia',
+  'board.3d': 'Arena 3D',
+  'board.2d': 'Plancia 2D dipinta',
+  'settings.boardHint': 'Stesso gioco, due viste: la plancia 2D usa tile dipinte e pedine con le illustrazioni delle carte.',
   'settings.quality': 'Qualità grafica 3D',
   'quality.bassa': 'Bassa',
   'quality.media': 'Media',
@@ -692,7 +679,7 @@ const it: Record<MsgKey, string> = {
   'rules.creatures':
     '<strong>Creature:</strong> ogni turno ciascuna può muovere di 1 esagono su una terra libera e attaccare 1 volta (in qualsiasi ordine), ma non nel turno in cui è evocata, salvo Scatto. In combattimento il danno è reciproco e simultaneo. Una creatura adiacente al dio nemico può attaccarlo.',
   'rules.wells':
-    '<strong>Pozzi 💎:</strong> ogni pozzo contiene una carica di elisir. A fine turno, per ogni pozzo <strong>carico</strong> con almeno una tua creatura adiacente raccogli +1 elisir e il pozzo si svuota (massimo 1 elisir per pozzo, anche con più creature adiacenti). Se nessuno è adiacente, la carica resta. I pozzi scarichi si ricaricano a inizio del turno successivo.',
+    '<strong>Pozzi 💎:</strong> ogni pozzo contiene una carica di elisir e si ricarica a inizio di ogni turno. Appena una tua creatura è adiacente a un pozzo <strong>carico</strong> nel tuo turno — già lì a inizio turno, mossa o evocata lì — raccogli subito +1 elisir (spendibile immediatamente) e il pozzo si svuota. Massimo 1 elisir per pozzo a turno, anche con più creature adiacenti.',
   'rules.decks':
     '<strong>Mazzi:</strong> {size} carte, massimo {max} copie per carta (carte leggendarie: massimo 1 copia), solo carte neutre e di un elemento. Puoi crearne di tuoi nella sezione Mazzi.',
   'rules.keywords': 'Parole chiave',
@@ -717,7 +704,7 @@ const it: Record<MsgKey, string> = {
   'tutorial.step4':
     'Tocca una tua creatura per muoverla (celle azzurre) o attaccare (celle rosse). Il danno in combattimento è reciproco!',
   'tutorial.step5':
-    'Avvicina le creature ai pozzi di cristallo 💎: a fine turno raccoglierai il loro elisir (+1 elisir per pozzo carico, che si ricarica a inizio del turno successivo). Poi attraversa la plancia e attacca il dio nemico. Buona partita!',
+    'Avvicina le creature ai pozzi di cristallo 💎: raccogli il loro elisir subito (+1 elisir per pozzo carico, spendibile immediatamente; i pozzi si ricaricano a inizio di ogni turno). Poi attraversa la plancia e attacca il dio nemico. Buona partita!',
 
   'game.quit': 'Esci dalla partita',
   'game.opponent': 'avversario',
@@ -755,7 +742,7 @@ const it: Record<MsgKey, string> = {
   'detail.godBody': '❤️ {hp} · 💎 {elixir}. Attaccalo con una creatura adiacente.',
   'detail.wellTitle': '💎 Pozzo di cristallo',
   'detail.wellBody':
-    'Ogni pozzo contiene una carica di elisir. A fine turno, se una tua creatura è adiacente a un pozzo carico, raccogli +1 elisir e il pozzo si svuota; si ricarica a inizio del turno successivo. Massimo 1 elisir per pozzo.',
+    'Ogni pozzo contiene una carica di elisir e si ricarica a inizio di ogni turno. Appena una tua creatura è adiacente a un pozzo carico nel tuo turno, raccogli subito +1 elisir e il pozzo si svuota. Massimo 1 elisir per pozzo a turno.',
   'detail.wellCharged': 'Carico di elisir.',
   'detail.wellDischarged': 'Scarico: si ricarica a inizio del turno successivo.',
   'detail.canMove': 'Può muovere (azzurro). ',
@@ -1134,8 +1121,8 @@ function resolveParam(name: string, value: string | number | Message): string {
 }
 
 /** Translates a key in the current language, interpolating {parameters}. */
-export function t(key: MsgKey, params?: Record<string, string | number | Message>): string {
-  const template = DICTS[current][key] ?? DICTS.en[key] ?? key;
+export function t(key: string, params?: Record<string, string | number | Message>): string {
+  const template = DICTS[current][key as MsgKey] ?? DICTS.en[key as MsgKey] ?? key;
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
     name in params ? resolveParam(name, params[name]) : whole,
