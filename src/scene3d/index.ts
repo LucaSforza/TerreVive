@@ -93,19 +93,7 @@ export function createBoardScene(
 
   const hitMeshes: THREE.Mesh[] = [];
   {
-    const emptySandMat = new THREE.MeshBasicMaterial({
-      color: 0xf2dfae,
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-    });
-    const emptyAquaMat = new THREE.MeshBasicMaterial({
-      color: 0x9fe0e8,
-      transparent: true,
-      opacity: 0.3,
-      depthWrite: false,
-    });
-    const ringMat = new THREE.LineBasicMaterial({ color: 0xfff2d0, transparent: true, opacity: 0.5 });
+    const ringMat = new THREE.LineBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0.62 });
     const hitMat = new THREE.MeshBasicMaterial({
       transparent: true,
       opacity: 0,
@@ -115,10 +103,7 @@ export function createBoardScene(
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
         const pos = cellPos(col, row);
-        const disc = new THREE.Mesh(ctx.hexDiscGeo, (col + row) % 2 === 0 ? emptySandMat : emptyAquaMat);
-        disc.position.set(pos.x, 0.015, pos.z);
-        disc.raycast = () => undefined;
-        emptyLayer.add(disc);
+        // Transparent floor: no tile fill, only the grid lines over the sea.
         const ring = new THREE.LineLoop(ctx.hexLineGeo, ringMat);
         ring.position.set(pos.x, 0.03, pos.z);
         emptyLayer.add(ring);

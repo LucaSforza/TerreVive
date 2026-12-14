@@ -169,10 +169,9 @@ export function buildArena(ctx: SceneContext) {
       b.scale.setScalar(0.85);
       stadium.add(b);
       b.updateWorldMatrix(true, true);
-      const anchor = b.getObjectByName('Brazier_Flame');
-      const at = new THREE.Vector3();
-      if (anchor) anchor.getWorldPosition(at);
-      else at.set(b.position.x, b.position.y + 1.1, b.position.z);
+      // The flame anchor is a sibling empty in the props file, not a child.
+      const flameY = props?.getObjectByName('Brazier_Flame')?.position.y ?? 1.18;
+      const at = new THREE.Vector3(b.position.x, b.position.y + flameY * b.scale.y, b.position.z);
       const flame = new THREE.Mesh(flameGeo, flameMat);
       flame.position.copy(at);
       flame.scale.set(0.55, 0.9, 1);
