@@ -4,7 +4,7 @@
 // The guest only sends *intents*; the host validates them with the engine
 // (illegal intents throw and are rejected) and replies with a *redacted*
 // state: the guest sees its own hand in full, and of the host only the
-// public information (board, god health, energy, hand/deck counts, log).
+// public information (board, god health, elixir, hand/deck counts, log).
 // The opponent's hand and deck contents, and the RNG state, never leave
 // the host. Friendly matches only: the host could in principle cheat by
 // modifying its client, there is no ranking at stake (see README).
@@ -26,7 +26,7 @@ import { validateDeck } from '../decks';
 import type { Message } from '../i18n';
 
 /** Bump on any incompatible wire change. Mismatch = no match, clear message. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /**
  * Game version from package.json, injected at build time by Vite (`define`).
  * Both sides must run the same build: rules or card changes between versions
@@ -75,7 +75,7 @@ export interface RedactedPlayer {
   name: string;
   element: Element;
   hp: number;
-  energy: number;
+  elixir: number;
   fatigue: number;
   handCount: number;
   deckCount: number;
@@ -108,7 +108,7 @@ export function redactState(state: GameState, viewer: number): RedactedState {
       name: p.name,
       element: p.element,
       hp: p.hp,
-      energy: p.energy,
+      elixir: p.elixir,
       fatigue: p.fatigue,
       handCount: p.hand.length,
       deckCount: p.deck.length,
@@ -141,7 +141,7 @@ export function toViewState(redacted: RedactedState, viewer: number): GameState 
     name: p.name,
     element: p.element,
     hp: p.hp,
-    energy: p.energy,
+    elixir: p.elixir,
     fatigue: p.fatigue,
     deck: Array.from({ length: p.deckCount }, () => ''),
     hand:
@@ -164,7 +164,7 @@ export function toViewState(redacted: RedactedState, viewer: number): GameState 
   };
 }
 
-const LAND_ACTIONS: readonly LandAction[] = ['two-neutral', 'element', 'draw', 'energy'];
+const LAND_ACTIONS: readonly LandAction[] = ['two-neutral', 'element', 'draw', 'elixir'];
 
 /** True for one of the four player elements (wire input is untrusted). */
 export const isElement = (value: unknown): value is Element =>

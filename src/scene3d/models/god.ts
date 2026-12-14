@@ -3,6 +3,7 @@ import type { SceneContext } from '../shared/context';
 import { TOP_Y, OWNER_COLORS } from '../shared/constants';
 import { seededRng, cellSeed } from '../shared/math';
 import { islandBase, addGrassPatch, addFlowerPatch } from './land';
+import { cloneGodModel, convertModelMaterials, findModelPart } from '../shared/assets';
 import { makeBadge } from '../shared/sprites';
 import type { Badge } from '../shared/sprites';
 
@@ -15,9 +16,89 @@ export function buildGodGroup(ctx: SceneContext, owner: number): { group: THREE.
   addFlowerPatch(ctx, group, rng, 22);
   const statue = new THREE.Group();
   statue.position.y = TOP_Y;
-  statue.scale.setScalar(1.28);
   group.add(statue);
 
+  // Blender god when its model is loaded, procedural statue otherwise.
+  const built = buildModelStatue(ctx, statue, owner) ?? buildProceduralStatue(ctx, statue, owner, rng);
+  const { orb, halo } = built;
+
+  // braziers with pulsing flames on the sides of the pedestal
+  for (const side of [-1, 1]) {
+    add(group, GEO.cylinder, mat(0x6e5a44), [side * 0.7, TOP_Y + 0.16, -0.44], [0.09, 0.32, 0.09]);
+    add(group, GEO.cylinder, mat(0x8a6a4a), [side * 0.7, TOP_Y + 0.36, -0.44], [0.15, 0.09, 0.15]);
+    const flameMat = new THREE.MeshToonMaterial({
+      color: 0xffb347,
+      emissive: 0xff7a2a,
+      emissiveIntensity: 1.5,
+      gradientMap,
+    });
+    flameMat.userData.disposeWithGroup = true;
+    pulseFx.push({ mat: flameMat, phase: rng() * Math.PI * 2, base: 1.5, amp: 0.6, root: group });
+    add(group, GEO.cone, flameMat, [side * 0.7, TOP_Y + 0.56, -0.44], [0.1, 0.32, 0.1], [0, 0, side * 0.08], false);
+    add(group, GEO.cone, mat(0xffe2a0, 0xffc93c, 1.2), [side * 0.7, TOP_Y + 0.53, -0.44], [0.055, 0.21, 0.055], [0, 0, 0], false);
+  }
+  const badge = makeBadge(owner);
+  badge.sprite.position.y = built.badgeY;
+  badge.sprite.scale.set(1.05, 0.52, 1);
+  group.add(badge.sprite);
+  group.rotation.y = owner === 0 ? 0 : Math.PI;
+  return { group, orb, halo, badge };
+}
+
+interface BuiltStatue {
+  orb: THREE.Object3D;
+  halo: THREE.Object3D;
+  badgeY: number;
+}
+
+/**
+ * Blender god statue (God_A / God_B from gods.glb) on a stone disc.
+ * The model is ~2.33 tall with its Orb authored at y=2.0; scale and disc
+ * height put the orb at y=2.18 in statue space, the height the render
+ * loop bobs the returned orb around, so the orb stays by the god's hand.
+ * Returns null while the model is not loaded (procedural fallback).
+ */
+function buildModelStatue(ctx: SceneContext, statue: THREE.Group, owner: number): BuiltStatue | null {
+  const model = cloneGodModel(owner);
+  if (!model) return null;
+  const { mat, GEO, add, groundMat } = ctx;
+  const color = OWNER_COLORS[owner];
+  const scale = 1.04;
+  const discH = 0.1; // discH + 2.0 * scale = 2.18 (orb height, see above)
+  convertModelMaterials(model, ctx.gradientMap, owner, { disposeWithGroup: true });
+  add(statue, GEO.cylinder, groundMat('rock', 0xa89a86), [0, discH / 2, 0], [0.8, discH, 0.8]);
+  model.scale.setScalar(scale);
+  model.position.y = discH;
+  statue.add(model);
+  // The model's own Orb, reparented under a pivot in statue space so the
+  // loop can bob it (position.y) without the model scale distorting it.
+  const orbNode = findModelPart(model, 'Orb'); // God_B's is Orb_1 after loader renaming
+  let orb: THREE.Object3D;
+  if (orbNode) {
+    const pivot = new THREE.Group();
+    pivot.position.set(orbNode.position.x * scale, 2.18, orbNode.position.z * scale);
+    statue.add(pivot);
+    pivot.add(orbNode);
+    orbNode.position.set(0, 0, 0);
+    orbNode.scale.setScalar(scale);
+    orb = pivot;
+  } else {
+    orb = add(statue, GEO.sphere, mat(color, color, 1.25), [0.65, 2.18, -0.16], [0.17, 0.17, 0.17], [0, 0, 0], false);
+  }
+  const halo = add(statue, GEO.torus, mat(color, color, 1.15), [0, 2.66, 0.05], [0.4, 0.4, 0.4], [Math.PI / 2.6, 0, 0], false);
+  return { orb, halo, badgeY: TOP_Y + 3.0 };
+}
+
+/** Procedural god statue: complete fallback when the model is absent. */
+function buildProceduralStatue(
+  ctx: SceneContext,
+  statue: THREE.Group,
+  owner: number,
+  rng: () => number,
+): BuiltStatue {
+  const { mat, GEO, add, groundMat } = ctx;
+  const color = OWNER_COLORS[owner];
+  statue.scale.setScalar(1.28);
   const stone = groundMat('rock', 0xd8cfc0);
   const stoneDark = groundMat('rock', 0xa89a86);
   const stoneLight = mat(0xf2e8d8);
@@ -136,25 +217,5 @@ export function buildGodGroup(ctx: SceneContext, owner: number): { group: THREE.
       add(statue, GEO.sphere, mat(0x5da653), [side * 0.3, 2.3, 0.1], [0.12, 0.1, 0.12], [0, 0, 0], false);
     }
   }
-  // braziers with pulsing flames on the sides of the pedestal
-  for (const side of [-1, 1]) {
-    add(group, GEO.cylinder, mat(0x6e5a44), [side * 0.7, TOP_Y + 0.16, -0.44], [0.09, 0.32, 0.09]);
-    add(group, GEO.cylinder, mat(0x8a6a4a), [side * 0.7, TOP_Y + 0.36, -0.44], [0.15, 0.09, 0.15]);
-    const flameMat = new THREE.MeshToonMaterial({
-      color: 0xffb347,
-      emissive: 0xff7a2a,
-      emissiveIntensity: 1.5,
-      gradientMap,
-    });
-    flameMat.userData.disposeWithGroup = true;
-    pulseFx.push({ mat: flameMat, phase: rng() * Math.PI * 2, base: 1.5, amp: 0.6, root: group });
-    add(group, GEO.cone, flameMat, [side * 0.7, TOP_Y + 0.56, -0.44], [0.1, 0.32, 0.1], [0, 0, side * 0.08], false);
-    add(group, GEO.cone, mat(0xffe2a0, 0xffc93c, 1.2), [side * 0.7, TOP_Y + 0.53, -0.44], [0.055, 0.21, 0.055], [0, 0, 0], false);
-  }
-  const badge = makeBadge(owner);
-  badge.sprite.position.y = TOP_Y + 3.28;
-  badge.sprite.scale.set(1.05, 0.52, 1);
-  group.add(badge.sprite);
-  group.rotation.y = owner === 0 ? 0 : Math.PI;
-  return { group, orb, halo, badge };
+  return { orb, halo, badgeY: TOP_Y + 3.28 };
 }

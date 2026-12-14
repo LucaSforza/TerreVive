@@ -22,7 +22,7 @@ export const WELLS: ReadonlyArray<{ col: number; row: number }> = [
 ];
 
 export type LandType = Element | 'neutra';
-export type LandAction = 'two-neutral' | 'element' | 'draw' | 'energy';
+export type LandAction = 'two-neutral' | 'element' | 'draw' | 'elixir';
 
 export interface HandCard {
   uid: number;
@@ -51,7 +51,7 @@ export interface Creature {
 export interface WellState {
   col: number;
   row: number;
-  /** true = charged: at end of turn an adjacent creature harvests +1 energy. */
+  /** true = charged: at end of turn an adjacent creature harvests +1 elixir. */
   charged: boolean;
 }
 
@@ -69,7 +69,7 @@ export interface PlayerState {
   name: string;
   element: Element;
   hp: number;
-  energy: number;
+  elixir: number;
   deck: string[];
   hand: HandCard[];
   fatigue: number;
@@ -150,7 +150,7 @@ export interface PlayerSetup {
 }
 
 function newPlayer(setup: PlayerSetup): PlayerState {
-  return { name: setup.name, element: setup.element, hp: GOD_HP, energy: 0, deck: [], hand: [], fatigue: 0 };
+  return { name: setup.name, element: setup.element, hp: GOD_HP, elixir: 0, deck: [], hand: [], fatigue: 0 };
 }
 
 export function createGame(setups: [PlayerSetup, PlayerSetup], seed = Date.now() % 2147483647): GameState {
@@ -220,7 +220,7 @@ function beginTurn(state: GameState): void {
   const recharged = state.wells.filter((w) => !w.charged);
   for (const well of recharged) well.charged = true;
   if (recharged.length > 0) log(state, 'log.wellsRecharged', { amount: recharged.length });
-  player.energy += 3;
+  player.elixir += 3;
   // Start-of-turn effects of structures, in board order. After each
   // structure, deaths are resolved (Last Breath included): a structure
   // destroyed by an earlier effect does not activate.
@@ -232,9 +232,9 @@ function beginTurn(state: GameState): void {
     if (def.type !== 'structure' || !def.onTurnStart) continue;
     const effects = Array.isArray(def.onTurnStart) ? def.onTurnStart : [def.onTurnStart];
     for (const eff of effects) {
-      if (eff.kind === 'energy') {
-        player.energy += eff.amount;
-        log(state, 'log.structureEnergy', { card: def.id, amount: eff.amount });
+      if (eff.kind === 'elixir') {
+        player.elixir += eff.amount;
+        log(state, 'log.structureElixir', { card: def.id, amount: eff.amount });
       } else if (eff.kind === 'heal-god') {
         player.hp = Math.min(GOD_HP, player.hp + eff.amount);
         log(state, 'log.structureHealGod', { card: def.id, amount: eff.amount });
@@ -265,7 +265,7 @@ function beginTurn(state: GameState): void {
     creature.attacksLeft = def.type === 'structure' ? 0 : 1;
   }
   drawCard(state, state.turn);
-  log(state, 'log.turnOf', { player: player.name, energy: player.energy });
+  log(state, 'log.turnOf', { player: player.name, elixir: player.elixir });
   checkWinner(state);
 }
 
@@ -358,7 +358,7 @@ export function summonCells(state: GameState, owner: number): Cell[] {
 
 export function cardPlayable(state: GameState, playerIdx: number, def: CardDef): boolean {
   const player = state.players[playerIdx];
-  if (def.cost > player.energy) return false;
+  if (def.cost > player.elixir) return false;
   if (def.req > 0 && landCount(state, playerIdx, def.element as LandType) < def.req) return false;
   if (def.type !== 'event' && summonCells(state, playerIdx).length === 0) return false;
   if (def.effect?.kind === 'bounce' && creaturesOf(state, 1 - playerIdx).length === 0) return false;
@@ -411,7 +411,7 @@ function wellAdjacentCreature(state: GameState, well: WellState, owner: number):
 }
 
 /**
- * Energy the player would harvest from the wells by ending the turn now:
+ * Elixir the player would harvest from the wells by ending the turn now:
  * +1 for each CHARGED well with at least one of its own creatures adjacent
  * (max 1 per well, even with several adjacent creatures).
  */
@@ -486,8 +486,8 @@ function applyDeathEffect(state: GameState, creature: Creature, col: number, row
     case 'draw':
       for (let i = 0; i < eff.amount; i++) drawCard(state, owner);
       break;
-    case 'energy':
-      state.players[owner].energy += eff.amount;
+    case 'elixir':
+      state.players[owner].elixir += eff.amount;
       break;
     case 'heal-god':
       state.players[owner].hp = Math.min(GOD_HP, state.players[owner].hp + eff.amount);
@@ -581,9 +581,9 @@ export function chooseLandAction(state: GameState, action: LandAction): void {
   if (action === 'draw') {
     drawCard(state, state.turn);
     log(state, 'log.landActionDraw', { player: player.name });
-  } else if (action === 'energy') {
-    player.energy += 1;
-    log(state, 'log.landActionEnergy', { player: player.name });
+  } else if (action === 'elixir') {
+    player.elixir += 1;
+    log(state, 'log.landActionElixir', { player: player.name });
   } else if (action === 'two-neutral') {
     state.pendingLand = { type: 'neutra', remaining: 2, placed: 0 };
   } else {
@@ -620,7 +620,7 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
   const idx = player.hand.findIndex((h) => h.uid === handUid);
   if (idx < 0) throw new LocalizedError('err.cardNotInHand');
   const def = CARD_BY_ID[player.hand[idx].defId];
-  if (def.cost > player.energy) throw new LocalizedError('err.notEnoughEnergy', { cost: def.cost, have: player.energy });
+  if (def.cost > player.elixir) throw new LocalizedError('err.notEnoughElixir', { cost: def.cost, have: player.elixir });
   if (def.req > 0 && landCount(state, state.turn, def.element as LandType) < def.req) {
     throw new LocalizedError('err.needLands', { req: def.req, element: def.element });
   }
@@ -631,7 +631,7 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
     if (cell.land === null || cell.landOwner !== state.turn || cell.occupant !== null) {
       throw new LocalizedError('err.summonOwnLandOnly');
     }
-    player.energy -= def.cost;
+    player.elixir -= def.cost;
     player.hand.splice(idx, 1);
     summonCreature(state, def.id, state.turn, cell, 'summon');
     cleanup(state);
@@ -670,7 +670,7 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
       throw new LocalizedError('err.creatureOnlyTarget');
     }
   }
-  player.energy -= def.cost;
+  player.elixir -= def.cost;
   player.hand.splice(idx, 1);
   log(state, 'log.playEvent', { player: player.name, card: def.id });
   switch (effect.kind) {
@@ -720,8 +720,8 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
     case 'draw':
       for (let i = 0; i < effect.amount; i++) drawCard(state, state.turn);
       break;
-    case 'energy':
-      player.energy += effect.amount;
+    case 'elixir':
+      player.elixir += effect.amount;
       break;
     case 'area-enemies':
       for (const occ of occupantsOf(state, 1 - state.turn)) damageCreature(state, occ, effect.amount);
@@ -746,8 +746,8 @@ function applySummonEffect(state: GameState, def: CardDef, summoned: Creature, c
     case 'draw':
       for (let i = 0; i < eff.amount; i++) drawCard(state, owner);
       break;
-    case 'energy':
-      player.energy += eff.amount;
+    case 'elixir':
+      player.elixir += eff.amount;
       break;
     case 'heal-god':
       player.hp = Math.min(GOD_HP, player.hp + eff.amount);
@@ -840,7 +840,7 @@ export function attack(state: GameState, from: { col: number; row: number }, tar
 export function endTurn(state: GameState): void {
   ensurePlaying(state);
   state.pendingLand = null;
-  // Elixir harvest: +1 energy per charged well with an own adjacent creature
+  // Elixir harvest: +1 elixir per charged well with an own adjacent creature
   // (max 1 per well); the harvested well discharges and recharges at the start
   // of the next turn. Without adjacent creatures the charge stays. One log per
   // well (col/row) for scene animations.
@@ -856,7 +856,7 @@ export function endTurn(state: GameState): void {
     });
   }
   if (harvested > 0) {
-    state.players[state.turn].energy += harvested;
+    state.players[state.turn].elixir += harvested;
     log(state, 'log.harvest', { player: state.players[state.turn].name, amount: harvested });
   }
   state.turn = 1 - state.turn;

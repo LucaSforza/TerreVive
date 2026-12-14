@@ -78,7 +78,7 @@ import {
   type Settings,
 } from './storage';
 import { musicOn, playSfx, setMusicOn, syncMusic, type SfxName } from './audio';
-import { createBoardScene, type BoardScene, type SceneHighlight } from './scene3d';
+import { createBoardScene, preloadSceneAssets, type BoardScene, type SceneHighlight } from './scene3d';
 import {
   makeRoomCode,
   matchRoomId,
@@ -820,12 +820,12 @@ function cardBackHtml(extraClass = ''): string {
   </span>`;
 }
 
-/** Energy as filled and empty gems (the number remains the source of truth). */
-function gemsHtml(energy: number): string {
-  const slots = Math.min(16, Math.max(10, energy));
+/** Elixir as filled and empty gems (the number remains the source of truth). */
+function gemsHtml(elixir: number): string {
+  const slots = Math.min(16, Math.max(10, elixir));
   let pips = '';
-  for (let i = 0; i < slots; i++) pips += `<span class="gem ${i < energy ? 'full' : 'empty'}"></span>`;
-  return `<span class="gems" role="img" aria-label="${esc(t('game.energyAria', { energy: energy }))}">${pips}</span><strong class="gems-num">${energy}</strong>`;
+  for (let i = 0; i < slots; i++) pips += `<span class="gem ${i < elixir ? 'full' : 'empty'}"></span>`;
+  return `<span class="gems" role="img" aria-label="${esc(t('game.elixirAria', { elixir: elixir }))}">${pips}</span><strong class="gems-num">${elixir}</strong>`;
 }
 
 function cardDetailHtml(): string {
@@ -854,6 +854,7 @@ function rulesHtml(): string {
       <h3>${esc(t('rules.keywords'))}</h3>
       <ul>${ALL_KEYWORDS.map((k) => `<li>${esc(keywordInfo(k))}</li>`).join('')}</ul>
       <p>${esc(t('rules.handFatigue'))}</p>
+      <p>${t('rules.controls')}</p>
       <button type="button" class="primary" data-action="tutorial-start">${esc(t('rules.reviewTutorial'))}</button>
       <button type="button" class="ghost" data-action="close-rules">${esc(t('rules.gotIt'))}</button>
     </div>
@@ -1257,25 +1258,79 @@ let boardScene: BoardScene | null = null;
 let boardHost: HTMLDivElement | null = null;
 let sceneFailed = false;
 
+// Environment models (Blender glTF) load in the background from app start.
+// A match started before they arrive uses the procedural fallback, and the
+// scene is rebuilt once with the real models as soon as they are in.
+let sceneAssetsReady = false;
+let sceneBuiltBeforeAssets = false;
+void preloadSceneAssets().then(() => {
+  sceneAssetsReady = true;
+  if (boardScene && sceneBuiltBeforeAssets) {
+    boardScene.dispose();
+    boardScene = null;
+    boardHost = null;
+    sceneBuiltBeforeAssets = false;
+    if (screen === 'game') render();
+  }
+});
+
 function ensureScene(): void {
   if (boardScene || sceneFailed) return;
+  sceneBuiltBeforeAssets = !sceneAssetsReady;
   boardHost = document.createElement('div');
   boardHost.className = 'board3d';
   try {
-    boardScene = createBoardScene(boardHost, (col, row) => onCellClick(col, row), settings.quality);
+    boardScene = createBoardScene(boardHost, (col, row) => onCellClick(col, row), settings.quality, {
+      onElixir: (e) => flyElixirToGauge(e.x, e.y, e.owner),
+    });
   } catch {
     boardScene = null;
   }
   if (!boardScene) sceneFailed = true;
 }
 
+/**
+ * A drop of elixir flies from the creature that absorbed it to the owner's
+ * elixir gauge in the HUD, which pulses when it lands.
+ */
+function flyElixirToGauge(x: number, y: number, owner: number): void {
+  if (!motionOk()) return;
+  const gauge = app.querySelector<HTMLElement>(`.player-bar[data-player="${owner}"] .pb-elixir`);
+  if (!gauge) return;
+  const target = gauge.getBoundingClientRect();
+  const tx = target.left + target.width / 2;
+  const ty = target.top + target.height / 2;
+  const drop = document.createElement('div');
+  drop.className = 'elixir-drop';
+  drop.style.transform = `translate3d(${x}px, ${y}px, 0) scale(0.6)`;
+  document.body.appendChild(drop);
+  // Arc: rise a little first, then dive into the gauge.
+  const midX = (x + tx) / 2 + (tx > x ? -40 : 40);
+  const midY = Math.min(y, ty) - 70;
+  const anim = drop.animate(
+    [
+      { transform: `translate3d(${x}px, ${y}px, 0) scale(0.6)`, opacity: 0 },
+      { transform: `translate3d(${midX}px, ${midY}px, 0) scale(1.15)`, opacity: 1, offset: 0.45 },
+      { transform: `translate3d(${tx}px, ${ty}px, 0) scale(0.5)`, opacity: 0.9 },
+    ],
+    { duration: 720, easing: 'cubic-bezier(0.45, 0, 0.3, 1)' },
+  );
+  anim.onfinish = () => {
+    drop.remove();
+    const bar = app.querySelector<HTMLElement>(`.player-bar[data-player="${owner}"] .pb-elixir`);
+    bar?.classList.remove('gain');
+    void bar?.offsetWidth;
+    bar?.classList.add('gain');
+  };
+}
+
 function playerBar(idx: number, label: string): string {
   const p = game!.players[idx];
   const info = ELEMENT_INFO[p.element];
   const active = game!.turn === idx && game!.winner === null;
-  return `<div class="player-bar ${active ? 'active' : ''}" style="--owner:${OWNER_COLORS[idx]}">
+  return `<div class="player-bar ${active ? 'active' : ''}" data-player="${idx}" style="--owner:${OWNER_COLORS[idx]}">
     <span class="pb-name">${info.emoji} ${esc(p.name)} <small>${label}</small></span>
-    <span class="pb-stats"><span title="${esc(t('game.godHealth'))}">❤️ ${p.hp}</span><span class="pb-energy" title="${esc(t('common.energy'))}">💎${gemsHtml(p.energy)}</span></span>
+    <span class="pb-stats"><span title="${esc(t('game.godHealth'))}">❤️ ${p.hp}</span><span class="pb-elixir" title="${esc(t('common.elixir'))}">💎${gemsHtml(p.elixir)}</span></span>
   </div>`;
 }
 
@@ -1336,8 +1391,8 @@ function detailHtml(): string {
     const playable = cardPlayable(game, game.turn, def);
     const noTarget = def.type === 'event' && !['damage', 'heal', 'empower', 'bounce'].includes(def.effect?.kind ?? '');
     const hint = !playable
-      ? def.cost > game.players[game.turn].energy
-        ? t('detail.needEnergy', { cost: def.cost })
+      ? def.cost > game.players[game.turn].elixir
+        ? t('detail.needElixir', { cost: def.cost })
         : def.req > landCount(game, game.turn, def.element as Element)
           ? t('detail.needLands', { req: def.req, element: def.element })
           : t('detail.noFreeLand')
@@ -1358,7 +1413,7 @@ function detailHtml(): string {
   const cell = cellAt(game, selection.col, selection.row);
   if (cell.god !== null) {
     const p = game.players[cell.god];
-    return `<div class="detail"><div class="detail-main"><strong>${esc(t('detail.godOf', { player: p.name }))}</strong><p>${esc(t('detail.godBody', { hp: p.hp, energy: p.energy }))}</p></div>
+    return `<div class="detail"><div class="detail-main"><strong>${esc(t('detail.godOf', { player: p.name }))}</strong><p>${esc(t('detail.godBody', { hp: p.hp, elixir: p.elixir }))}</p></div>
       <div class="detail-actions"><button type="button" class="ghost small" data-action="deselect">${esc(t('common.close'))}</button></div></div>`;
   }
   if (cell.well) {
@@ -1445,7 +1500,7 @@ function landActionsHtml(): string {
     ${btn('two-neutral', t('land.twoNeutral'))}
     ${btn('element', `${el.emoji} ${t('land.oneElement', { element: player.element })}`)}
     ${btn('draw', t('land.draw'))}
-    ${btn('energy', t('land.plusEnergy'))}
+    ${btn('elixir', t('land.plusElixir'))}
   </div>`;
 }
 
@@ -1457,43 +1512,90 @@ function gameHtml(): string {
   const harvest = harvestAmount(state, state.turn);
   ensureScene();
   const lastLog = state.log[state.log.length - 1];
+  const opponentLabel = setup.mode === 'ai' ? 'AI' : setup.mode === 'online' ? '🌐' : t('game.opponent');
+  const meLabel = setup.mode === '2p' ? t('game.yourTurnLabel') : t('game.you');
+  const onlineStatus =
+    setup.mode === 'online' && state.winner === null
+      ? `<p class="status online-status">${esc(
+          online.ended
+            ? formatMessage(online.ended)
+            : !online.connected
+              ? t('online.guestLeft')
+              : state.turn === online.myIndex
+                ? t('online.yourTurn')
+                : t('online.opponentTurn', { player: state.players[state.turn].name }),
+        )}</p>`
+      : '';
+  const statusHtml = `${aiThinking ? `<p class="status">${esc(t('game.aiThinking'))}</p>` : ''}${onlineStatus}${
+    toast ? `<p class="status toast" role="alert">${esc(formatMessage(toast))}</p>` : ''
+  }`;
+  const endTurnBtn = `<button type="button" class="primary end-turn" data-action="end-turn" ${isHumanTurn() ? '' : 'disabled'}>
+        ${esc(t('game.endTurn'))}${harvest ? ` <span class="end-harvest">+${harvest}💎</span>` : ''}
+      </button>`;
+  const logHtml = showLog
+    ? `<ol class="log">${state.log.slice(-30).map((entry) => `<li>${esc(formatMessage(entry))}</li>`).join('')}</ol>`
+    : '';
+
+  if (boardScene) {
+    // Full-screen match: the 3D canvas covers the viewport, the HUD floats on top.
+    return `<main class="game-full">
+    <div id="board-slot"></div>
+    <div class="hud">
+      <div class="hud-top">
+        <button type="button" class="hud-btn back" data-action="quit-game" aria-label="${esc(t('game.quit'))}">←</button>
+        <div class="hud-opp">
+          ${playerBar(opponent, opponentLabel)}
+          ${opponentHandHtml(opponent)}
+        </div>
+        <div class="hud-menu">
+          <button type="button" class="hud-btn" data-action="rules" aria-label="${esc(t('common.rules'))}" title="${esc(t('common.rules'))}">📖</button>
+          <button type="button" class="hud-btn ${showLog ? 'on' : ''}" data-action="toggle-log" aria-label="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}" title="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}">📜</button>
+        </div>
+      </div>
+      <div class="hud-status">${statusHtml}</div>
+      ${logHtml ? `<div class="hud-log">${logHtml}</div>` : ''}
+      <div class="hud-bottom">
+        ${detailHtml()}
+        ${landActionsHtml()}
+        <div class="hud-dock">
+          <div class="hud-me">${playerBar(viewPlayer, meLabel)}</div>
+          ${handHtml(viewPlayer)}
+          <div class="hud-end">${endTurnBtn}</div>
+        </div>
+        ${showLog ? '' : `<p class="last-log">${esc(lastLog ? formatMessage(lastLog) : '')}</p>`}
+      </div>
+    </div>
+  </main>
+  ${gameOverlaysHtml()}`;
+  }
+
+  // 2D fallback (no WebGL): the classic column layout.
   return `<main class="shell game-shell">
     <div class="game-top">
       <button type="button" class="back" data-action="quit-game" aria-label="${esc(t('game.quit'))}">←</button>
-      ${playerBar(opponent, setup.mode === 'ai' ? 'AI' : setup.mode === 'online' ? '🌐' : t('game.opponent'))}
+      ${playerBar(opponent, opponentLabel)}
     </div>
     ${opponentHandHtml(opponent)}
-    ${
-      boardScene
-        ? '<div id="board-slot"></div>'
-        : `<p class="status toast">${esc(t('game.boardFallback'))}</p>
-           <div class="board" role="grid" aria-label="${esc(t('game.boardAria'))}">${state.cells.map((cell) => cellHtml2d(cell, viewPlayer, targets)).join('')}</div>`
-    }
-    ${playerBar(viewPlayer, setup.mode === '2p' ? t('game.yourTurnLabel') : t('game.you'))}
-    ${aiThinking ? `<p class="status">${esc(t('game.aiThinking'))}</p>` : ''}
-    ${setup.mode === 'online' && state.winner === null ? `<p class="status online-status">${esc(
-      online.ended
-        ? formatMessage(online.ended)
-        : !online.connected
-          ? t('online.guestLeft')
-          : state.turn === online.myIndex
-            ? t('online.yourTurn')
-            : t('online.opponentTurn', { player: state.players[state.turn].name }),
-    )}</p>` : ''}
-    ${toast ? `<p class="status toast" role="alert">${esc(formatMessage(toast))}</p>` : ''}
+    <p class="status toast">${esc(t('game.boardFallback'))}</p>
+    <div class="board" role="grid" aria-label="${esc(t('game.boardAria'))}">${state.cells.map((cell) => cellHtml2d(cell, viewPlayer, targets)).join('')}</div>
+    ${playerBar(viewPlayer, meLabel)}
+    ${statusHtml}
     ${detailHtml()}
     ${landActionsHtml()}
     ${handHtml(viewPlayer)}
     <div class="game-actions">
       <button type="button" class="ghost" data-action="rules">📖 ${esc(t('common.rules'))}</button>
       <button type="button" class="ghost" data-action="toggle-log">${esc(showLog ? t('game.hideLog') : t('game.showLog'))}</button>
-      <button type="button" class="primary end-turn" data-action="end-turn" ${isHumanTurn() ? '' : 'disabled'}>
-        ${esc(t('game.endTurn'))}${harvest ? ` (+${harvest}💎)` : ''}
-      </button>
+      ${endTurnBtn}
     </div>
-    ${showLog ? `<ol class="log">${state.log.slice(-30).map((entry) => `<li>${esc(formatMessage(entry))}</li>`).join('')}</ol>` : `<p class="last-log">${esc(lastLog ? formatMessage(lastLog) : '')}</p>`}
+    ${showLog ? logHtml : `<p class="last-log">${esc(lastLog ? formatMessage(lastLog) : '')}</p>`}
   </main>
-  ${tutorialHtml()}
+  ${gameOverlaysHtml()}`;
+}
+
+function gameOverlaysHtml(): string {
+  const state = game!;
+  return `  ${tutorialHtml()}
   ${passOverlay ? `<div class="overlay solid"><div class="sheet center">
       <p class="pass-emoji">📱</p><h2>${esc(t('game.passTitle', { player: state.players[state.turn].name }))}</h2>
       <p>${esc(t('game.passBody'))}</p>
@@ -1536,6 +1638,22 @@ function updateSceneHighlights(hoverCell?: { col: number; row: number } | null):
   });
 }
 
+/**
+ * Tells the scene which screen bands the HUD covers, so the board is framed
+ * in the free area: below the top bar, above the hand dock (the cards may
+ * overlap the board's near edge a little, as in a real card table).
+ */
+function updateSceneInsets(): void {
+  if (!boardScene) return;
+  const top = app.querySelector('.hud-top')?.getBoundingClientRect();
+  const dock = app.querySelector('.hud-dock')?.getBoundingClientRect();
+  const h = window.innerHeight;
+  boardScene.setInsets(top ? top.bottom + 4 : 0, dock ? Math.max(0, h - dock.top - dock.height * 0.4) : 0);
+}
+window.addEventListener('resize', () => {
+  if (screen === 'game') updateSceneInsets();
+});
+
 function render(): void {
   document.documentElement.classList.toggle('no-motion', !settings.animations);
   const screens: Record<Screen, () => string> = {
@@ -1555,9 +1673,11 @@ function render(): void {
     if (slot) {
       slot.replaceWith(boardHost);
       boardScene.resize();
+      updateSceneInsets();
       updateSceneHighlights(drag?.active ? drag.hoverCell : null);
     }
   }
+  document.documentElement.classList.toggle('in-match', screen === 'game' && !!boardScene);
   const logEl = app.querySelector('.log');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
 }
@@ -2283,6 +2403,52 @@ app.addEventListener('click', (event) => {
     case 'end-turn':
       doEndTurn();
       break;
+  }
+});
+
+// ---------- keyboard controls (in match only) ----------
+// E ends the turn (same land-action confirmation as the button, via
+// doEndTurn), 1-8 select the hand card in that position (same toggle as
+// tapping it), Esc closes the card detail / rules or cancels the current
+// selection. Ignored while typing in a form field and with Ctrl/Cmd/Alt,
+// so browser and editing shortcuts keep working.
+window.addEventListener('keydown', (event) => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest('input, select, textarea'))
+  ) {
+    return;
+  }
+  if (screen !== 'game' || !game) return;
+  if (event.key === 'Escape') {
+    if (cardDetailId) cardDetailId = null;
+    else if (showRules) showRules = false;
+    else if (selection) selection = null;
+    else if (confirmEnd) {
+      confirmEnd = false;
+      toast = null;
+    } else return;
+    render();
+    return;
+  }
+  // E and 1-8 act on the match: only on the human's turn, and never
+  // behind an open rules/card overlay.
+  if (!isHumanTurn() || showRules || cardDetailId) return;
+  if (event.key === 'e' || event.key === 'E') {
+    doEndTurn();
+    return;
+  }
+  if (/^[1-8]$/.test(event.key)) {
+    const card = game.players[game.turn].hand[Number(event.key) - 1];
+    if (!card) return;
+    selection =
+      selection?.kind === 'card' && selection.uid === card.uid
+        ? null
+        : { kind: 'card', uid: card.uid };
+    toast = null;
+    render();
   }
 });
 

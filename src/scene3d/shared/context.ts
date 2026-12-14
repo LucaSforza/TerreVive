@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { GameState, LandType } from '../../engine';
 import type {
-  Quality, SceneHighlight, V3, Tween, Particle, FloatText,
+  Quality, SceneEvents, SceneHighlight, V3, Tween, Particle, FloatText,
   LandRec, CreatureRec, HighlightRec,
 } from './types';
 import type { GroundKind } from './textures';
@@ -42,6 +42,13 @@ export interface SceneContext {
   distTarget: number;
   distCurrent: number;
   stadiumYawCurrent: number;
+  /** HUD-covered screen bands (CSS px), see BoardScene.setInsets. */
+  events: SceneEvents;
+  playHarvest: (from: THREE.Vector3, to: THREE.Vector3, owner: number, tag: string) => void;
+  /** Seconds into the opening camera shot. */
+  introT: number;
+  insetTop: number;
+  insetBottom: number;
   // shared materials and geometries
   gradientMap: THREE.DataTexture;
   matCache: Map<string, THREE.MeshToonMaterial>;
@@ -71,6 +78,7 @@ export interface SceneContext {
     seed?: number,
   ) => THREE.CanvasTexture;
   groundTextures: Record<GroundKind, THREE.CanvasTexture>;
+  groundPbr: (kind: GroundKind) => THREE.MeshStandardMaterial;
   groundMat: (kind: GroundKind, tint?: number) => THREE.MeshToonMaterial;
   LAND_GROUND: Record<LandType | 'well' | 'god', GroundKind>;
   // instanced grass and ambient FX registries
@@ -103,7 +111,11 @@ export interface SceneContext {
   // environment
   sun: THREE.DirectionalLight;
   haloTexture: THREE.CanvasTexture;
-  skyUniforms: Record<string, Uniform<THREE.Color | THREE.Vector3>>;
+  skyUniforms: Record<string, Uniform<unknown>>;
+  hemi: THREE.HemisphereLight;
+  updateAtmosphere: (dt: number, time: number) => void;
+  setAtmosphereQuality: (q: Quality) => void;
+  disposeAtmosphere: () => void;
   waterUniforms: {
     uTime: Uniform<number>;
     uDetail: Uniform<number>;
@@ -161,6 +173,7 @@ export interface SceneContext {
   onContextMenu: (e: Event) => void;
   // viewport
   resize: () => void;
+  setInsets: (top: number, bottom: number) => void;
   setQuality: (q: Quality) => void;
   resizeObserver: ResizeObserver | null;
   // loop

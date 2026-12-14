@@ -828,8 +828,8 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 }
 .opp-empty { color: var(--muted); font-size: 0.9rem; align-self: center; }
 
-/* Energy gems in the player bars. */
-.pb-energy { display: inline-flex; align-items: center; gap: 0.35rem; }
+/* Elixir gems in the player bars. */
+.pb-elixir { display: inline-flex; align-items: center; gap: 0.35rem; }
 .gems { display: inline-flex; gap: 2px; align-items: center; }
 .gem {
   width: 0.62rem; height: 0.62rem;
@@ -981,6 +981,20 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .tutorial-actions { display: flex; justify-content: space-between; gap: 0.6rem; margin-top: 0.8rem; }
 .tutorial-actions .ghost { color: var(--ink); }
 
+/* Short screens (landscape phones): keep the tutorial card compact and
+   scrollable so it never swallows the whole board/HUD. */
+@media (max-height: 30rem) {
+  .tutorial {
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    width: min(26rem, calc(100% - 1rem));
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    padding: 0.7rem 0.85rem;
+  }
+  .tutorial p { line-height: 1.35; }
+  .tutorial-actions { margin-top: 0.5rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hand-card, .drag-ghost.returning, .drag-ghost.dissolving { transition: none; }
   .hand-card.just-drawn { animation: none; }
@@ -1027,3 +1041,155 @@ fieldset .lang-switch { margin-top: 0.2rem; }
 .lobby-list { margin-top: 0.6rem; display: grid; gap: 0.5rem; }
 .online-status { font-weight: 700; }
 #online-invite-link { width: 100%; margin: 0.3rem 0; background: #fff8e6; color: var(--ink); border: 1px solid #c9b183; border-radius: 0.6rem; padding: 0.55rem 0.7rem; font: inherit; box-sizing: border-box; }
+
+/* ---------- full-screen match: 3D canvas behind, HUD on top ---------- */
+html.in-match, html.in-match body { overflow: hidden; height: 100%; overscroll-behavior: none; }
+.game-full { position: fixed; inset: 0; overflow: hidden; background: #0b2a33; }
+.game-full .board3d {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; max-height: none; aspect-ratio: auto;
+  margin: 0; border: 0; border-radius: 0;
+}
+.hud {
+  --glass: rgb(9 26 32 / 0.48);
+  --glass-strong: rgb(9 26 32 / 0.66);
+  --glass-line: rgb(255 244 220 / 0.2);
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  padding:
+    max(0.6rem, env(safe-area-inset-top))
+    max(0.6rem, env(safe-area-inset-right))
+    max(0.4rem, env(safe-area-inset-bottom))
+    max(0.6rem, env(safe-area-inset-left));
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+}
+.hud :is(button, .player-bar, .detail, .land-actions, .log, .status, .opp-count, .pile, .tutorial) { pointer-events: auto; }
+.hud .player-bar, .hud .land-actions.pending, .hud .land-actions.done, .hud .status, .hud .log, .hud .opp-count {
+  background: var(--glass);
+  border-color: var(--glass-line);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+  box-shadow: 0 0.4rem 1.4rem rgb(0 0 0 / 0.22);
+}
+.hud .player-bar.active { background: var(--glass-strong); border-color: var(--owner); }
+
+.hud-top { display: flex; align-items: flex-start; gap: 0.5rem; }
+.hud-opp { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; }
+.hud-opp .player-bar { width: min(26rem, 100%); margin: 0; padding: 0.4rem 0.75rem; }
+.hud-opp .opp-hand { height: 2.2rem; margin-top: 0.15rem; transform: scale(0.8); transform-origin: 50% 0; }
+.hud-menu { display: flex; flex-direction: column; gap: 0.4rem; }
+.hud-btn {
+  width: 2.6rem; height: 2.6rem; flex: none;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--glass-line);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--cream); font-size: 1.15rem; font-weight: 800;
+  padding: 0; margin: 0;
+}
+.hud-btn.on { border-color: var(--accent); }
+.hud-btn:hover { background: var(--glass-strong); }
+
+.hud-status {
+  display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+.hud-status .status {
+  margin: 0; padding: 0.4rem 0.95rem;
+  border: 1.5px solid var(--glass-line); border-radius: 999px;
+  font-weight: 750; max-width: min(30rem, 92vw); text-align: center;
+}
+.hud-status .status.toast { color: #ffd2bf; border-color: rgb(255 150 120 / 0.5); }
+
+.hud-log {
+  position: absolute; right: max(0.6rem, env(safe-area-inset-right)); top: 4.2rem;
+  width: min(22rem, 80vw);
+}
+.hud-log .log { max-height: 40dvh; margin: 0; }
+
+.hud-bottom {
+  margin-top: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+}
+.hud-bottom .detail { width: min(34rem, 100%); margin: 0; box-shadow: 0 0.6rem 1.8rem rgb(0 0 0 / 0.35); }
+.hud-bottom .land-actions { width: min(34rem, 100%); margin: 0; }
+.hud-bottom .land-actions:not(.pending):not(.done) button {
+  background: rgb(255 248 230 / 0.88);
+  box-shadow: 0 0.35rem 1rem rgb(0 0 0 / 0.25);
+  text-shadow: none;
+}
+.hud-dock {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr) minmax(9rem, 12rem);
+  grid-template-areas: "me hand end";
+  align-items: end; gap: 0.6rem;
+}
+.hud-me { grid-area: me; align-self: end; }
+.hud-me .player-bar { margin: 0 0 0.6rem; flex-direction: column; gap: 0.2rem; }
+.hud-dock .hand-zone { grid-area: hand; margin: 0; pointer-events: none; }
+.hud-dock .hand-card { pointer-events: auto; }
+.hud-dock .empty-hand { color: var(--cream); }
+.hud-end { grid-area: end; align-self: end; padding-bottom: 0.6rem; }
+.hud-end .end-turn {
+  width: 100%; margin: 0;
+  min-height: 3.4rem; border-radius: 1.2rem;
+  box-shadow: 0 0.5rem 1.6rem rgb(0 0 0 / 0.35), 0 0 0 2px rgb(255 240 200 / 0.35) inset;
+  text-shadow: none;
+}
+.end-harvest { white-space: nowrap; }
+.hud-bottom .last-log {
+  margin: 0; font-size: 0.82rem; color: rgb(247 236 210 / 0.78);
+  max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Portrait / narrow: the player bar and end-turn button sit in a row above the hand. */
+@media (max-width: 46rem) {
+  .hud-dock {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "me end" "hand hand";
+    gap: 0.35rem 0.5rem;
+  }
+  .hud-me .player-bar { margin: 0; flex-direction: row; padding: 0.4rem 0.7rem; }
+  .hud-end { padding-bottom: 0; }
+  .hud-end .end-turn { min-height: 2.8rem; padding: 0.5rem 1rem; }
+  .hud-dock .hand { height: 8.8rem; }
+  .hud-bottom .land-actions button { padding: 0.5rem 0.2rem; font-size: 0.82rem; }
+  .hud-bottom .last-log { display: none; }
+}
+
+/* Landscape phones / short screens: shrink the dock so the board band
+   between the top bar and the hand stays playable. */
+@media (max-height: 30rem) {
+  .hud { padding-top: max(0.35rem, env(safe-area-inset-top)); }
+  .hud-opp .opp-hand { display: none; }
+  .hud-opp .player-bar { padding: 0.25rem 0.6rem; }
+  .hud-btn { width: 2.2rem; height: 2.2rem; font-size: 1rem; }
+  .hud-bottom { gap: 0.25rem; }
+  .hud-bottom .land-actions button { padding: 0.35rem 0.4rem; font-size: 0.85rem; }
+  .hud-dock .hand { height: 5.6rem; }
+  .hud-dock .hand-card { width: clamp(4.2rem, 16vh, 5.6rem); }
+  .hud-me .player-bar { margin: 0; padding: 0.35rem 0.6rem; }
+  .hud-end { padding-bottom: 0; }
+  .hud-end .end-turn { min-height: 2.6rem; }
+  .hud-bottom .last-log { display: none; }
+}
+
+/* Elixir drop flying from the board to the HUD gauge. */
+.elixir-drop {
+  position: fixed; left: -0.55rem; top: -0.55rem; z-index: 95;
+  width: 1.1rem; height: 1.1rem; border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  background: radial-gradient(circle at 35% 35%, #e9fffe 0 18%, #6fe9e4 40%, #1c9fae 100%);
+  box-shadow: 0 0 0.8rem 0.25rem rgb(95 227 224 / 0.75);
+  pointer-events: none;
+}
+.pb-elixir.gain { animation: elixir-gain 0.6s ease-out; }
+@keyframes elixir-gain {
+  0% { filter: brightness(1); transform: scale(1); }
+  35% { filter: brightness(1.9) drop-shadow(0 0 0.4rem #6fe9e4); transform: scale(1.18); }
+  100% { filter: brightness(1); transform: scale(1); }
+}

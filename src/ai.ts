@@ -3,7 +3,7 @@
 // Architecture:
 // - evaluatePosition(): static score from one player's point of view: god HP
 //   (with rising weight at low HP), board attack/HP/keywords/residual effects,
-//   energy, cards in hand, lands, charged wells, lethal threats in both
+//   elixir, cards in hand, lands, charged wells, lethal threats in both
 //   directions. It NEVER reads the contents of the opponent's hand, only its
 //   size (public information).
 // - Candidate moves (attacks, moves, card plays with targets) are generated
@@ -17,7 +17,7 @@
 //   The reply is simulated WITHOUT cheating: the opponent's real hand is replaced
 //   by generic cards (neutral mid-cost creatures, as many as the cards it holds,
 //   a public number) and decks by generic cards, so neither its hand nor its next
-//   draw is known. Only public board, energy and lands are used.
+//   draw is known. Only public board, elixir and lands are used.
 // - Easy: the old heuristic with random mistakes.
 // - Time budget per turn: beyond the budget it falls back to greedy, so the AI
 //   turn stays short on mobile even with a full board.
@@ -114,7 +114,7 @@ function clonePlayer(p: PlayerState): PlayerState {
     name: p.name,
     element: p.element,
     hp: p.hp,
-    energy: p.energy,
+    elixir: p.elixir,
     deck: [...p.deck],
     hand: p.hand.map((h) => ({ uid: h.uid, defId: h.defId })),
     fatigue: p.fatigue,
@@ -164,9 +164,9 @@ function godScore(hp: number): number {
   return 11 * hp - low * low * 1.7;
 }
 
-const ENERGY_VALUE = 5;
-function energyScore(energy: number): number {
-  return Math.min(energy, 10) * ENERGY_VALUE + Math.max(0, energy - 10) * 2.5;
+const ELIXIR_VALUE = 5;
+function elixirScore(elixir: number): number {
+  return Math.min(elixir, 10) * ELIXIR_VALUE + Math.max(0, elixir - 10) * 2.5;
 }
 
 /** Estimated intrinsic value of an effect, read from card data (exhaustive over effect kinds). */
@@ -175,8 +175,8 @@ function effectValue(eff: AnyEffect | undefined, ctx: { ownCreatures: number; en
   switch (eff.kind) {
     case 'draw':
       return eff.amount * 14;
-    case 'energy':
-      return eff.amount * ENERGY_VALUE;
+    case 'elixir':
+      return eff.amount * ELIXIR_VALUE;
     case 'heal-god':
       return eff.amount * 8;
     case 'heal-and-draw':
@@ -326,7 +326,7 @@ function handCardValue(state: GameState, owner: number, def: CardDef, elementalL
   if (def.onSummon) v += effectValue(def.onSummon, ctx) * 0.25;
   if (def.onDeath) v += effectValue(def.onDeath, ctx) * 0.2;
   if (def.req > 0 && elementalLands < def.req) v *= 0.72;
-  if (def.cost > state.players[owner].energy + 6) v *= 0.8;
+  if (def.cost > state.players[owner].elixir + 6) v *= 0.8;
   return v;
 }
 
@@ -374,8 +374,8 @@ export function evaluatePosition(state: GameState, me: number): number {
     score += owner === me ? v : -v;
   }
 
-  // Energy and hand.
-  score += energyScore(state.players[me].energy) - energyScore(state.players[enemy].energy);
+  // Elixir and hand.
+  score += elixirScore(state.players[me].elixir) - elixirScore(state.players[enemy].elixir);
   for (const h of state.players[me].hand) {
     const def = CARD_BY_ID[h.defId];
     score += def ? handCardValue(state, me, def, elementalLands[me]) : 12;
@@ -391,7 +391,7 @@ export function evaluatePosition(state: GameState, me: number): number {
     score += sign * -state.players[p].fatigue * 25;
   }
 
-  // Energy wells: expected energy from CHARGED wells with an adjacent creature
+  // Elixir wells: expected elixir from CHARGED wells with an adjacent creature
   // (max 1 per well; both sides can harvest in turn, the well recharges). An empty
   // well is worth much less: not worth spending moves to stand on it when there is
   // something better.
@@ -635,7 +635,7 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
         }
         break;
       }
-      case 'energy':
+      case 'elixir':
       case 'draw':
         push(undefined, 7); // prior: enables other plays during completion
         break;
@@ -756,7 +756,7 @@ function chooseLandSmart(state: GameState, difficulty: Difficulty): void {
   const owner = state.turn;
   if (state.landActionUsed || state.winner !== null) return;
   const player = state.players[owner];
-  const options: LandAction[] = ['two-neutral', 'element', 'draw', 'energy'];
+  const options: LandAction[] = ['two-neutral', 'element', 'draw', 'elixir'];
   let best: { action: LandAction; score: number } | null = null;
   for (const action of options) {
     const clone = cloneState(state);
@@ -768,15 +768,15 @@ function chooseLandSmart(state: GameState, difficulty: Difficulty): void {
       const lands = landCount(state, owner, player.element);
       const unlocks = player.hand.some((h) => {
         const def = CARD_BY_ID[h.defId];
-        return def && def.req === lands + 1 && def.cost <= player.energy + 4;
+        return def && def.req === lands + 1 && def.cost <= player.elixir + 4;
       });
       if (unlocks) score += 16;
       else if (lands >= 3) score -= 10;
     }
     if (action === 'two-neutral' && landCount(state, owner) >= 11) score -= 8;
     if (action === 'draw' && player.hand.length >= 7) score -= 14;
-    if (action === 'energy') {
-      const enables = player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.energy + 1);
+    if (action === 'elixir') {
+      const enables = player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.elixir + 1);
       score += enables ? 10 : -4;
     }
     if (difficulty === 'normal') score += (rand(state) - 0.5) * 10;
@@ -793,13 +793,13 @@ function chooseLandSimulated(state: GameState): void {
   const elementLands = landCount(state, owner, player.element);
   const needsElement = player.hand.some((h) => {
     const def = CARD_BY_ID[h.defId];
-    return def && def.req > elementLands && def.cost <= player.energy + 3;
+    return def && def.req > elementLands && def.cost <= player.elixir + 3;
   });
   let action: LandAction;
   if (needsElement && elementLands < 3) action = 'element';
   else if (player.hand.length <= 2) action = 'draw';
   else if (landCount(state, owner) < 9) action = 'two-neutral';
-  else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.energy + 1)) action = 'energy';
+  else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.elixir + 1)) action = 'elixir';
   else action = 'draw';
   applyLandChoice(state, owner, action);
 }
@@ -832,7 +832,7 @@ function lookaheadScore(afterMove: GameState, me: number, disposable = false): n
   sim.players[me].deck = genericDeck(sim.players[me].deck.length);
 
   try {
-    endTurn(sim); // harvest energy from charged wells, then the opponent's turn
+    endTurn(sim); // harvest elixir from charged wells, then the opponent's turn
     if (sim.winner === null) {
       chooseLandSimulated(sim);
       greedyCompleteTurn(sim);
@@ -986,7 +986,7 @@ function playCardsEasy(state: GameState): void {
       const cell = cells.reduce((best, c) =>
         summonScore(state, owner, c, def.id) > summonScore(state, owner, best, def.id) ? c : best,
       );
-      if (rand(state) >= params.mistake || player.energy >= def.cost + 3) {
+      if (rand(state) >= params.mistake || player.elixir >= def.cost + 3) {
         playCard(state, h.uid, cell);
         acted = true;
       }
@@ -999,7 +999,7 @@ function playCardsEasy(state: GameState): void {
       const eff = def.effect;
       if (!eff) continue;
       const enemy = 1 - owner;
-      if (eff.kind === 'energy' || eff.kind === 'draw') {
+      if (eff.kind === 'elixir' || eff.kind === 'draw') {
         if (eff.kind === 'draw' && player.hand.length > 6) continue;
         playCard(state, h.uid);
         acted = true;
@@ -1098,14 +1098,14 @@ function landActionEasy(state: GameState): void {
   const elementLands = landCount(state, owner, player.element);
   const needsElement = player.hand.some((h) => {
     const def = CARD_BY_ID[h.defId];
-    return def && def.req > elementLands && def.cost <= player.energy + 3;
+    return def && def.req > elementLands && def.cost <= player.elixir + 3;
   });
   const totalLands = landCount(state, owner);
   let action: LandAction;
   if (needsElement && elementLands < 3) action = 'element';
   else if (player.hand.length <= 2) action = 'draw';
   else if (totalLands < 9) action = 'two-neutral';
-  else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.energy + 1)) action = 'energy';
+  else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.elixir + 1)) action = 'elixir';
   else action = rand(state) < 0.5 ? 'draw' : 'two-neutral';
 
   chooseLandAction(state, action);

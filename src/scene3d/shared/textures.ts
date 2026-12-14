@@ -219,6 +219,28 @@ export function createTextures(ctx: SceneContext) {
     return m;
   }
 
+  /** PBR variant of the ground materials, for the realistic islet tops. */
+  const groundPbrCache = new Map<GroundKind, THREE.MeshStandardMaterial>();
+  const PBR_ROUGHNESS: Record<GroundKind, number> = {
+    grass: 0.92, 'grass-dark': 0.9, 'grass-water': 0.55, sand: 0.97, rock: 0.85, land: 0.95, basalt: 0.7,
+  };
+  function groundPbr(kind: GroundKind): THREE.MeshStandardMaterial {
+    let m = groundPbrCache.get(kind);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({
+        map: groundTextures[kind],
+        roughness: PBR_ROUGHNESS[kind],
+        metalness: 0,
+        // The canvas textures are painted bright for toon shading: tone them
+        // down so they sit with the baked stone under physical light.
+        color: kind === 'sand' ? 0xe0d3bb : kind === 'basalt' ? 0xb8a8a0 : 0xc8d0b8,
+      });
+      groundPbrCache.set(kind, m);
+      ownedMaterials.add(m);
+    }
+    return m;
+  }
+
   const LAND_GROUND: Record<LandType | 'well' | 'god', GroundKind> = {
     neutra: 'grass',
     natura: 'grass-dark',
@@ -228,5 +250,5 @@ export function createTextures(ctx: SceneContext) {
     well: 'land',
     god: 'land',
   };
-  return { ownedTextures, ownedMaterials, canvasTexture, groundTextures, groundMat, LAND_GROUND };
+  return { ownedTextures, ownedMaterials, canvasTexture, groundTextures, groundMat, groundPbr, LAND_GROUND };
 }

@@ -6,6 +6,7 @@ import { buildDeck } from '../src/cards';
 import { LobbyClient, type LobbyPlayer } from '../src/net/lobby';
 import {
   GAME_VERSION,
+  PROTOCOL_VERSION,
   applyIntent,
   checkHello,
   createMatch,
@@ -46,7 +47,7 @@ describe('intent shape validation', () => {
 
   it('accepts every well-formed intent kind', () => {
     const ok: Intent[] = [
-      { kind: 'land-action', action: 'energy' },
+      { kind: 'land-action', action: 'elixir' },
       { kind: 'place-land', col: 1, row: 2 },
       { kind: 'cancel-land' },
       { kind: 'play-card', handUid: 3 },
@@ -142,9 +143,9 @@ describe('lobby', () => {
     const net = new QueuedNet();
     const a = lobby(net, 'a', 'Alice');
     const evil = net.add('evil');
-    evil.send(null, { type: 'presence', nickname: 'Eve', element: 'x', protocol: 1, status: 'idle' });
-    evil.send(null, { type: 'presence', nickname: 'Eve', element: 'fuoco', protocol: 1, status: 'hacked' });
-    evil.send(null, { type: 'presence', nickname: 'Eve', element: 'fuoco', protocol: '1', status: 'idle' });
+    evil.send(null, { type: 'presence', nickname: 'Eve', element: 'x', protocol: PROTOCOL_VERSION, status: 'idle' });
+    evil.send(null, { type: 'presence', nickname: 'Eve', element: 'fuoco', protocol: PROTOCOL_VERSION, status: 'hacked' });
+    evil.send(null, { type: 'presence', nickname: 'Eve', element: 'fuoco', protocol: String(PROTOCOL_VERSION), status: 'idle' });
     net.flush();
     expect(a.client.list()).toHaveLength(0);
   });
@@ -172,7 +173,7 @@ describe('lobby', () => {
     const net = new QueuedNet();
     const a = lobby(net, 'a', 'Alice');
     const evil = net.add('evil');
-    evil.send(null, { type: 'presence', nickname: 'Eve', element: 'fuoco', protocol: 1, status: 'idle' });
+    evil.send(null, { type: 'presence', nickname: 'Eve', element: 'fuoco', protocol: PROTOCOL_VERSION, status: 'idle' });
     net.flush();
     expect(a.client.challenge('evil')).toBe(true);
     evil.send('a', { type: 'challenge-accept', roomCode: '../../x' });

@@ -2,7 +2,7 @@
 
 A card-and-hex-board strategy game that runs entirely in your browser:
 build the board turn by turn over a sunset sea, summon creatures on
-your little garden islets, harvest energy from the wells, and reach
+your little garden islets, harvest elixir from the wells, and reach
 the opposing god.
 
 The name, world, cards, texts, and artwork are original. The
@@ -17,15 +17,15 @@ start.
 
 ## How to play, in short
 
-- Gods at opposite ends of a 7×9 hex board (20 life each), 4 energy
+- Gods at opposite ends of a 7×9 hex board (20 life each), 4 elixir
   wells on the sides, and initially empty cells: **players create the
   lands**, adjacent to their own lands or their own god.
-- Each turn: **+3 energy**, draw 1 card, and one **land action** of
+- Each turn: **+3 elixir**, draw 1 card, and one **land action** of
   your choice: 2 neutral lands, 1 land of your element, draw 1 card,
-  or +1 energy.
+  or +1 elixir.
 - 4 elements (**Fire, Water, Nature, Desert**) plus neutral cards:
   69 original cards across creatures, events, and structures (45 base
-  + 24 expansion, including 5 legendaries), with an energy cost and
+  + 24 expansion, including 5 legendaries), with an elixir cost and
   an elemental-land requirement that is never consumed.
 - Creatures are summoned on your free lands, move 1 hex, and attack
   once per turn (not on the turn they are summoned, unless they have
@@ -34,7 +34,7 @@ start.
   Ranged, Swift, Shield, Structure, **Last Breath** (effect on death),
   and **Legendary** (at most 1 copy per deck); plus bounce-to-hand,
   granted Shield, and life auras.
-- Each well holds an **elixir charge**: at end of turn, **+1 energy
+- Each well holds an **elixir charge**: at end of turn, **+1 elixir
   for each charged well** with one of your creatures adjacent to it
   (at most 1 per well; a harvested well empties and recharges at the
   start of the next turn; with no adjacent creature the charge
@@ -156,7 +156,7 @@ terre-vive/
 
 Terre Vive is an original project: world, names, cards, texts, and
 artwork are created for this game and do not derive from assets or
-content of other titles. The energy name used internally in the code
+content of other titles. The elixir name used internally in the code
 is provisional and will be replaced before any public release.
 
 Terre Vive is free software: you can redistribute it and/or modify it

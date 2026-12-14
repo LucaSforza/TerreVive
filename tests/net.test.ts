@@ -74,7 +74,7 @@ describe('intent validation', () => {
   it('rejects intents out of turn', () => {
     const state = newMatch(); // host (0) starts
     expect(() => applyIntent(state, 1, { kind: 'end-turn' })).toThrow('not-your-turn');
-    expect(() => applyIntent(state, 1, { kind: 'land-action', action: 'energy' })).toThrow();
+    expect(() => applyIntent(state, 1, { kind: 'land-action', action: 'elixir' })).toThrow();
   });
 
   it('rejects illegal engine actions (land not adjacent, card not in hand)', () => {
@@ -89,7 +89,7 @@ describe('intent validation', () => {
 
   it('plays a full turn through intents and passes the turn', () => {
     const state = newMatch();
-    applyIntent(state, 0, { kind: 'land-action', action: 'energy' });
+    applyIntent(state, 0, { kind: 'land-action', action: 'elixir' });
     applyIntent(state, 0, { kind: 'end-turn' });
     expect(state.turn).toBe(1);
     applyIntent(state, 1, { kind: 'land-action', action: 'draw' });
@@ -227,7 +227,7 @@ describe('host/guest sessions', () => {
     host.applyOwnIntent({ kind: 'place-land', col: 4, row: 8 });
     host.applyOwnIntent({ kind: 'end-turn' });
     expect(host.state!.turn).toBe(1);
-    guest.sendIntent({ kind: 'land-action', action: 'energy' });
+    guest.sendIntent({ kind: 'land-action', action: 'elixir' });
     guest.sendIntent({ kind: 'end-turn' });
     expect(host.state!.turn).toBe(0);
     expect(guestStates.length).toBeGreaterThan(3);
@@ -262,7 +262,7 @@ describe('host/guest sessions', () => {
       onEvent: () => {},
     });
     guestT.connect();
-    host.applyOwnIntent({ kind: 'land-action', action: 'energy' });
+    host.applyOwnIntent({ kind: 'land-action', action: 'elixir' });
     const token = guest.sessionToken!;
     guest.close();
     expect(host.guestConnected).toBe(false);

@@ -71,7 +71,7 @@ const SFX: Record<SfxName, SfxDef> = {
     noise: { delay: 0, duration: 0.16, gain: 0.3, cutoff: 900 },
   },
   well: {
-    // Sparkle of the energy harvested from the wells.
+    // Sparkle of the elixir harvested from the wells.
     notes: [
       { freq: 880, type: 'sine', delay: 0, duration: 0.14, gain: 0.35 },
       { freq: 1175, type: 'sine', delay: 0.08, duration: 0.22, gain: 0.35 },

@@ -11,37 +11,39 @@
 import * as THREE from 'three';
 import { COLS, ROWS } from '../engine';
 import type { SceneContext } from './shared/context';
-import type { BoardScene, Quality } from './shared/types';
+import type { BoardScene, Quality, SceneEvents } from './shared/types';
 import { cellPos } from './shared/math';
 import { createMaterials } from './shared/materials';
 import { createTextures } from './shared/textures';
 import { createGrass } from './shared/grass';
-import { buildSky } from './environment/sky';
+import { buildAtmosphere } from './environment/atmosphere';
 import { buildWater } from './environment/water';
 import { buildDecor } from './environment/decor';
 import { buildPollen } from './environment/pollen';
-import { buildStadium } from './stadium/stadium';
+import { buildArena } from './stadium/arena';
 import { createFx } from './engine/tweens';
+import { createElixirFx } from './engine/elixirFx';
 import { createSync } from './engine/sync';
 import { createInput } from './engine/input';
 import { createRenderer, createViewport } from './engine/renderer';
 import { createLoop } from './engine/loop';
 
-export type { BoardScene, Quality, SceneHighlight } from './shared/types';
+export type { BoardScene, Quality, SceneEvents, SceneHighlight } from './shared/types';
+export { preloadSceneAssets } from './shared/assets';
 
 export function createBoardScene(
   container: HTMLElement,
   onCell: (col: number, row: number) => void,
   quality: Quality,
+  events: SceneEvents = {},
 ): BoardScene | null {
   const renderer = createRenderer(container);
   if (!renderer) return null;
   const canvas = renderer.domElement;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xd9edf0, 34, 84);
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
   const camTarget = new THREE.Vector3(0, 0.3, 0);
 
   const ctx = {
@@ -69,6 +71,10 @@ export function createBoardScene(
     distTarget: 20,
     distCurrent: 20,
     stadiumYawCurrent: 0,
+    events,
+    introT: 0,
+    insetTop: 0,
+    insetBottom: 0,
   } as SceneContext;
 
   Object.assign(ctx, createMaterials(ctx));
@@ -87,19 +93,7 @@ export function createBoardScene(
 
   const hitMeshes: THREE.Mesh[] = [];
   {
-    const emptySandMat = new THREE.MeshBasicMaterial({
-      color: 0xf2dfae,
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-    });
-    const emptyAquaMat = new THREE.MeshBasicMaterial({
-      color: 0x9fe0e8,
-      transparent: true,
-      opacity: 0.3,
-      depthWrite: false,
-    });
-    const ringMat = new THREE.LineBasicMaterial({ color: 0xfff2d0, transparent: true, opacity: 0.5 });
+    const ringMat = new THREE.LineBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0.62 });
     const hitMat = new THREE.MeshBasicMaterial({
       transparent: true,
       opacity: 0,
@@ -109,10 +103,7 @@ export function createBoardScene(
     for (let row = 0; row < ROWS; row++) {
       for (let col = 0; col < COLS; col++) {
         const pos = cellPos(col, row);
-        const disc = new THREE.Mesh(ctx.hexDiscGeo, (col + row) % 2 === 0 ? emptySandMat : emptyAquaMat);
-        disc.position.set(pos.x, 0.015, pos.z);
-        disc.raycast = () => undefined;
-        emptyLayer.add(disc);
+        // Transparent floor: no tile fill, only the grid lines over the sea.
         const ring = new THREE.LineLoop(ctx.hexLineGeo, ringMat);
         ring.position.set(pos.x, 0.03, pos.z);
         emptyLayer.add(ring);
@@ -126,12 +117,13 @@ export function createBoardScene(
   }
   Object.assign(ctx, { boardGroup, emptyLayer, landLayer, creatureLayer, highlightLayer, fxLayer, hitMeshes });
 
-  Object.assign(ctx, buildSky(ctx));
+  Object.assign(ctx, buildAtmosphere(ctx));
   Object.assign(ctx, buildWater(ctx));
   Object.assign(ctx, buildDecor(ctx));
   Object.assign(ctx, buildPollen(ctx));
-  Object.assign(ctx, buildStadium(ctx));
+  Object.assign(ctx, buildArena(ctx));
   Object.assign(ctx, createFx(ctx));
+  Object.assign(ctx, createElixirFx(ctx));
   Object.assign(ctx, createSync(ctx));
   Object.assign(ctx, createInput(ctx));
   Object.assign(ctx, createViewport(ctx));
@@ -171,9 +163,13 @@ export function createBoardScene(
     scene.traverse((obj) => {
       if (obj instanceof THREE.InstancedMesh) obj.dispose();
     });
+    ctx.disposeAtmosphere();
     ctx.renderer.dispose();
     canvas.remove();
   }
+
+  // Dev-only handle for visual QA (camera angles, timings). Stripped in builds.
+  if (import.meta.env.DEV) (window as unknown as { __tvScene?: SceneContext }).__tvScene = ctx;
 
   ctx.setQuality(quality);
   ctx.resize();
@@ -185,6 +181,7 @@ export function createBoardScene(
     setQuality: ctx.setQuality,
     pickCell: ctx.pickCell,
     resize: ctx.resize,
+    setInsets: ctx.setInsets,
     dispose,
   };
 }

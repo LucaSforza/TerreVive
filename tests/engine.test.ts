@@ -33,11 +33,11 @@ function newGame(seed = 42): GameState {
   );
 }
 
-/** Puts a specific card in the current player's hand and gives them energy. */
-function giveCard(state: GameState, defId: string, energy = 20): number {
+/** Puts a specific card in the current player's hand and gives them elixir. */
+function giveCard(state: GameState, defId: string, elixir = 20): number {
   const uid = state.nextUid++;
   state.players[state.turn].hand.push({ uid, defId });
-  state.players[state.turn].energy = energy;
+  state.players[state.turn].elixir = elixir;
   return uid;
 }
 
@@ -83,15 +83,15 @@ describe('cards and decks', () => {
 });
 
 describe('match start and turn', () => {
-  it('opening hands, energy and the start-of-turn draw', () => {
+  it('opening hands, elixir and the start-of-turn draw', () => {
     const s = newGame();
     expect(s.players[0].hand.length).toBe(4); // 3 + start-of-turn draw
     expect(s.players[1].hand.length).toBe(4);
-    expect(s.players[0].energy).toBe(3);
+    expect(s.players[0].elixir).toBe(3);
     expect(s.players[0].hp).toBe(20);
     endTurn(s);
     expect(s.turn).toBe(1);
-    expect(s.players[1].energy).toBe(3);
+    expect(s.players[1].elixir).toBe(3);
     expect(s.players[1].hand.length).toBe(5);
   });
 
@@ -125,8 +125,8 @@ describe('land action', () => {
     expect(() => placeLand(s, 0, 0)).toThrow();
     cancelPendingLand(s);
     expect(s.landActionUsed).toBe(false);
-    chooseLandAction(s, 'energy');
-    expect(s.players[0].energy).toBe(4);
+    chooseLandAction(s, 'elixir');
+    expect(s.players[0].elixir).toBe(4);
   });
 
   it('draw action', () => {
@@ -144,10 +144,10 @@ describe('summoning, costs and requirements', () => {
     const uid = giveCard(s, 'n-bruto', 5);
     playCard(s, uid, { col: 3, row: 7 });
     expect(cellAt(s, 3, 7).occupant?.defId).toBe('n-bruto');
-    expect(s.players[0].energy).toBe(2);
+    expect(s.players[0].elixir).toBe(2);
   });
 
-  it('rejects without energy, without an own land or without elemental requirements', () => {
+  it('rejects without elixir, without an own land or without elemental requirements', () => {
     const s = newGame();
     giveLand(s, 3, 7, 0);
     const expensive = giveCard(s, 'n-colosso', 3);
@@ -158,11 +158,11 @@ describe('summoning, costs and requirements', () => {
       caught = err;
     }
     expect(caught).toBeInstanceOf(LocalizedError);
-    expect((caught as LocalizedError).key).toBe('err.notEnoughEnergy');
+    expect((caught as LocalizedError).key).toBe('err.notEnoughElixir');
     setLang('en');
-    expect(formatError(caught)).toMatch(/energy/);
+    expect(formatError(caught)).toMatch(/elixir/);
     setLang('it');
-    expect(formatError(caught)).toMatch(/energia/);
+    expect(formatError(caught)).toMatch(/elisir/);
     const imp = giveCard(s, 'f-imp', 10); // requires 1 fire land
     expect(() => playCard(s, imp, { col: 3, row: 7 })).toThrow(LocalizedError);
     try {
@@ -310,9 +310,9 @@ describe('wells', () => {
     const b = giveCard(s, 'n-recluta');
     playCard(s, b, { col: 1, row: 7 });
     expect(harvestAmount(s, 0)).toBe(1);
-    const before = s.players[0].energy;
+    const before = s.players[0].elixir;
     endTurn(s);
-    expect(s.players[0].energy).toBe(before + 1); // max 1 per well even with 2 creatures
+    expect(s.players[0].elixir).toBe(before + 1); // max 1 per well even with 2 creatures
     const harvestLogs = s.log.filter((e) => e.key === 'log.harvestWell');
     expect(harvestLogs).toHaveLength(1);
     expect(harvestLogs[0].params).toMatchObject({ player: 'Luca', col: 0, row: 6 });
@@ -324,9 +324,9 @@ describe('wells', () => {
     const a = giveCard(s, 'n-recluta');
     playCard(s, a, { col: 0, row: 7 }); // adjacent to the well at (0,6)
     expect(wellCharged(s, 0, 6)).toBe(true);
-    const before = s.players[0].energy;
+    const before = s.players[0].elixir;
     endTurn(s); // harvests, then Anna's turn starts: recharge
-    expect(s.players[0].energy).toBe(before + 1);
+    expect(s.players[0].elixir).toBe(before + 1);
     expect(s.log.some((e) => e.key === 'log.wellsRecharged')).toBe(true);
     expect(wellCharged(s, 0, 6)).toBe(true);
     // Anna places a creature adjacent to the same well and harvests in turn.
@@ -334,12 +334,12 @@ describe('wells', () => {
     const b = giveCard(s, 'n-recluta');
     playCard(s, b, { col: 1, row: 6 });
     expect(harvestAmount(s, 1)).toBe(1);
-    const annaBefore = s.players[1].energy;
+    const annaBefore = s.players[1].elixir;
     endTurn(s);
-    expect(s.players[1].energy).toBe(annaBefore + 1);
+    expect(s.players[1].elixir).toBe(annaBefore + 1);
   });
 
-  it('elixir: an empty well gives no energy; the charge stays if nobody is adjacent', () => {
+  it('elixir: an empty well gives no elixir; the charge stays if nobody is adjacent', () => {
     const s = newGame();
     // No adjacent creature: the charges stay, nothing is harvested.
     expect(s.wells.every((w) => w.charged)).toBe(true);
@@ -350,12 +350,12 @@ describe('wells', () => {
     giveLand(s, 0, 7, 0);
     const a = giveCard(s, 'n-recluta');
     playCard(s, a, { col: 0, row: 7 });
-    // Empty well by hand: no energy at end of turn.
+    // Empty well by hand: no elixir at end of turn.
     s.wells.find((w) => w.col === 0 && w.row === 6)!.charged = false;
     expect(harvestAmount(s, 0)).toBe(0);
-    const before = s.players[0].energy;
+    const before = s.players[0].elixir;
     endTurn(s);
-    expect(s.players[0].energy).toBe(before);
+    expect(s.players[0].elixir).toBe(before);
     // ...but it has recharged at the start of the next turn.
     expect(wellCharged(s, 0, 6)).toBe(true);
     expect(s.log.some((e) => e.key === 'log.wellsRecharged')).toBe(true);
@@ -691,22 +691,22 @@ describe('expansion: health aura and structures', () => {
     expect(s2.players[1].hp).toBe(19);
   });
 
-  it('Fontana di Luna: +1 energy and heals the god 1 at turn start', () => {
+  it('Fontana di Luna: +1 elixir and heals the god 1 at turn start', () => {
     const s = newGame();
     giveLand(s, 3, 7, 0, 'acqua');
     s.players[0].hp = 10;
     const fountain = giveCard(s, 'a-fontana');
     playCard(s, fountain, { col: 3, row: 7 });
-    s.players[0].energy = 0;
+    s.players[0].elixir = 0;
     endTurn(s);
     endTurn(s); // Luca's turn start: +3 turn, +1 fountain, heal 1
-    expect(s.players[0].energy).toBe(4);
+    expect(s.players[0].elixir).toBe(4);
     expect(s.players[0].hp).toBe(11);
   });
 });
 
 describe('expansion: more Ultimi Respiri and aura bounce', () => {
-  it('Sirena heals the god, Sciacallo gives energy, Cervo empowers the others', () => {
+  it('Sirena heals the god, Sciacallo gives elixir, Cervo empowers the others', () => {
     const s = newGame();
     s.players[0].hp = 10;
     giveLand(s, 3, 7, 0, 'acqua');
@@ -721,9 +721,9 @@ describe('expansion: more Ultimi Respiri and aura bounce', () => {
     giveLand(s, 4, 6, 0, 'deserto');
     playCard(s, giveCard(s, 'd-sciacallo'), { col: 4, row: 6 });
     cellAt(s, 4, 6).occupant!.hp = 1;
-    s.players[0].energy = 5;
+    s.players[0].elixir = 5;
     playCard(s, giveCard(s, 'f-eruzione', 5), { col: 4, row: 6 });
-    expect(s.players[0].energy).toBe(2); // 5 - 4 eruzione + 1 Ultimo Respiro
+    expect(s.players[0].elixir).toBe(2); // 5 - 4 eruzione + 1 Ultimo Respiro
   });
 
   it('Cervo Fiorito: on death, the other creatures get +1/+1', () => {

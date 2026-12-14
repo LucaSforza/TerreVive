@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { WELLS } from '../../engine';
 import type { SceneContext } from '../shared/context';
 import { clamp, lerp, easeOutBack, cellPos, cellKey } from '../shared/math';
@@ -6,6 +10,9 @@ import { TOP_Y, OWNER_COLORS } from '../shared/constants';
 import type { CreatureRec } from '../shared/types';
 
 /** Render loop: camera, environment, stadium, creatures and FX animation. */
+const INTRO_DUR = 3.6;
+const easeInOutSine = (k: number): number => 0.5 - 0.5 * Math.cos(Math.PI * k);
+
 export function createLoop(ctx: SceneContext) {
   const {
     renderer, scene, camera, camTarget, windUniform, instancedRecs, inScene,
@@ -22,6 +29,89 @@ export function createLoop(ctx: SceneContext) {
   let emberTimer = 0;
   let pruneTimer = 0;
   let envTime = 0;
+
+  /**
+   * Light bloom, High quality only. The composer is created lazily on the
+   * first High frame, disposed when quality drops, and any failure
+   * (creation or render) disables it for the rest of the scene and falls
+   * back to the plain direct render, so post-processing can never take
+   * the board down. RenderPass renders linear HDR into a HalfFloat MSAA
+   * target (tone mapping is skipped for render targets), UnrealBloomPass
+   * adds the glow, OutputPass applies the renderer's ACES tone mapping
+   * and sRGB output, matching the direct path's colours.
+   */
+  let composer: EffectComposer | null = null;
+  let bloomFailed = false;
+  let composerCssW = 0;
+  let composerCssH = 0;
+  let composerPixelRatio = 0;
+  const composerSize = new THREE.Vector2();
+
+  function disposeComposer(): void {
+    if (!composer) return;
+    for (const pass of composer.passes) pass.dispose();
+    composer.dispose();
+    composer = null;
+    composerCssW = 0;
+    composerCssH = 0;
+    composerPixelRatio = 0;
+  }
+
+  function ensureComposer(): boolean {
+    if (composer) return true;
+    try {
+      renderer.getSize(composerSize);
+      const target = new THREE.WebGLRenderTarget(
+        Math.max(1, composerSize.x),
+        Math.max(1, composerSize.y),
+        { type: THREE.HalfFloatType, samples: 4 },
+      );
+      composer = new EffectComposer(renderer, target);
+      composer.addPass(new RenderPass(scene, camera));
+      // Subtle: only the brightest emissives (well crystals, flames, sun
+      // glints) pass the threshold; strength stays low to avoid washing
+      // out the toon shading.
+      composer.addPass(
+        new UnrealBloomPass(new THREE.Vector2(composerSize.x, composerSize.y), 0.35, 0.55, 0.85),
+      );
+      composer.addPass(new OutputPass());
+      composerCssW = 0; // force the size sync below on this first frame
+      return true;
+    } catch {
+      bloomFailed = true;
+      disposeComposer();
+      return false;
+    }
+  }
+
+  function renderFrame(): void {
+    if (ctx.currentQuality === 'alta' && !bloomFailed && ensureComposer() && composer) {
+      renderer.getSize(composerSize);
+      const pixelRatio = renderer.getPixelRatio();
+      if (
+        composerSize.x !== composerCssW ||
+        composerSize.y !== composerCssH ||
+        pixelRatio !== composerPixelRatio
+      ) {
+        composerCssW = composerSize.x;
+        composerCssH = composerSize.y;
+        composerPixelRatio = pixelRatio;
+        composer.setPixelRatio(pixelRatio);
+        composer.setSize(composerSize.x, composerSize.y);
+      }
+      try {
+        composer.render();
+        return;
+      } catch {
+        bloomFailed = true;
+        disposeComposer();
+      }
+    } else if (composer) {
+      // Quality dropped below High: free the render targets.
+      disposeComposer();
+    }
+    renderer.render(scene, camera);
+  }
 
   function applyCreatureVisual(rec: CreatureRec, t: number, dt: number): void {
     const s = rec.baseScale * Math.max(0.001, rec.visualScale);
@@ -61,7 +151,8 @@ export function createLoop(ctx: SceneContext) {
   function tick(now: number): void {
     if (ctx.disposed) return;
     raf = requestAnimationFrame(tick);
-    const dt = clamp((now - lastTime) / 1000, 0, 0.05);
+    const realDt = Math.max(0, (now - lastTime) / 1000);
+    const dt = clamp(realDt, 0, 0.05);
     lastTime = now;
     elapsed += dt;
     const t = elapsed;
@@ -70,9 +161,16 @@ export function createLoop(ctx: SceneContext) {
 
     // smooth camera toward the target azimuth, polar and distance
     const damp = 1 - Math.exp(-dt * 5.5);
-    ctx.azimuthCurrent = lerp(ctx.azimuthCurrent, ctx.azimuthBase + ctx.userYaw, damp);
-    ctx.polarCurrent = lerp(ctx.polarCurrent, 0.85 + ctx.userPitch, damp);
-    ctx.distCurrent = lerp(ctx.distCurrent, ctx.distTarget, damp);
+    // Opening shot: low over the sea with the sky and the stands, sweeping
+    // down onto the board (skipped when animations are off).
+    if (ctx.introT < INTRO_DUR && ctx.animationsEnabled) ctx.introT += Math.min(realDt, 0.5);
+    else ctx.introT = INTRO_DUR;
+    const intro = 1 - easeInOutSine(clamp(ctx.introT / INTRO_DUR, 0, 1));
+    const introDamp = intro > 0 ? 1 : damp;
+    ctx.azimuthCurrent = lerp(ctx.azimuthCurrent, ctx.azimuthBase + ctx.userYaw + intro * 0.95, introDamp);
+    ctx.polarCurrent = lerp(ctx.polarCurrent, 0.85 + ctx.userPitch + intro * 0.55, introDamp);
+    ctx.distCurrent = lerp(ctx.distCurrent, ctx.distTarget + intro * 9, introDamp);
+    camTarget.y = 0.3 + intro * 4.2;
     camera.position.set(
       camTarget.x + ctx.distCurrent * Math.sin(ctx.polarCurrent) * Math.sin(ctx.azimuthCurrent),
       camTarget.y + ctx.distCurrent * Math.cos(ctx.polarCurrent),
@@ -95,8 +193,12 @@ export function createLoop(ctx: SceneContext) {
     }
     // the stadium rotates with player 2's flip: the near side of the stands
     // always stays the one nearest the camera
-    ctx.stadiumYawCurrent = lerp(ctx.stadiumYawCurrent, ctx.azimuthBase, damp);
-    stadium.rotation.y = ctx.stadiumYawCurrent;
+    // The procedural stadium is asymmetric (low near side) and turns with the
+    // flip; the Blender amphitheatre is symmetric and stays put.
+    if (!stadium.userData.fixed) {
+      ctx.stadiumYawCurrent = lerp(ctx.stadiumYawCurrent, ctx.azimuthBase, damp);
+      stadium.rotation.y = ctx.stadiumYawCurrent;
+    }
 
     if (ctx.animationsEnabled) {
       envTime += dt;
@@ -225,27 +327,9 @@ export function createLoop(ctx: SceneContext) {
       const pos = cellPos(rec.col, rec.row);
       rec.shake = Math.max(0, rec.shake - dt * 2.4);
       const shakeX = rec.shake > 0 ? Math.sin(t * 52 + rec.phase) * 0.055 * rec.shake : 0;
-      const bob = ctx.animationsEnabled ? Math.sin(t * 1.15 + rec.phase) * 0.022 : 0;
-      rec.group.position.set(pos.x + shakeX, rec.baseY + bob, pos.z);
-      rec.group.rotation.x = ctx.animationsEnabled ? Math.sin(t * 0.9 + rec.phase) * 0.005 : 0;
-      rec.group.rotation.z = ctx.animationsEnabled ? Math.cos(t * 0.8 + rec.phase) * 0.005 : 0;
-      if (rec.crystals) {
-        if (ctx.animationsEnabled) rec.crystals.rotation.y += dt * 0.9;
-        rec.crystals.position.y = TOP_Y + 0.62 + (ctx.animationsEnabled ? Math.sin(t * 2 + rec.phase) * 0.07 : 0);
-        const active = wellActive.get(rec.key);
-        const pulse =
-          active !== null && active !== undefined && rec.charged !== false && ctx.animationsEnabled
-            ? 1 + Math.sin(t * 5 + rec.phase) * 0.13
-            : 1;
-        rec.crystals.scale.setScalar(pulse);
-      }
-      if (rec.elixir && rec.charged !== false) {
-        const bobE = ctx.animationsEnabled ? Math.sin(t * 2.4 + rec.phase) * 0.09 : 0;
-        rec.elixir.position.y = TOP_Y + 1.92 + bobE;
-        if (rec.elixirHaloMat) {
-          rec.elixirHaloMat.opacity = ctx.animationsEnabled ? 0.62 + Math.sin(t * 3.2 + rec.phase) * 0.2 : 0.75;
-        }
-      }
+      // Islets are rock columns standing in the sea: no bobbing, only the hit shake.
+      rec.group.position.set(pos.x + shakeX, rec.baseY, pos.z);
+      rec.well?.tick(t, dt, ctx.animationsEnabled);
       if (rec.orb && ctx.animationsEnabled) {
         rec.orb.position.y = 2.18 + Math.sin(t * 2.2 + rec.phase) * 0.07;
       }
@@ -309,7 +393,8 @@ export function createLoop(ctx: SceneContext) {
       ft.sprite.scale.set(1.4 * ft.baseScale * pop, 0.7 * ft.baseScale * pop, 1);
     }
 
-    renderer.render(scene, camera);
+    ctx.updateAtmosphere(dt, envTime);
+    renderFrame();
   }
 
   return {
