@@ -73,6 +73,14 @@ export function buildArena(ctx: SceneContext) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.raycast = () => undefined;
+    // The stadium atlas is soft (~17 px/unit); anisotropic filtering keeps
+    // the stone readable at the grazing angles the stands are seen from.
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats as THREE.MeshStandardMaterial[]) {
+      for (const tex of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap]) {
+        if (tex) tex.anisotropy = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy());
+      }
+    }
   });
   stadium.add(arena);
 
@@ -202,7 +210,8 @@ export function buildArena(ctx: SceneContext) {
         shader.vertexShader = `uniform float uCrowdTime;\n${shader.vertexShader}`.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-          float hang = clamp(1.0 - uv.y, 0.0, 1.0);
+          // Banner UVs: uv.y = 0 at the fixed top edge, 1 at the free bottom.
+          float hang = clamp(uv.y, 0.0, 1.0);
           transformed.z += sin(uCrowdTime * 2.3 + uv.y * 5.0 + uv.x * 2.0) * 0.06 * hang;
           transformed.x += sin(uCrowdTime * 1.6 + uv.y * 3.0) * 0.02 * hang;`,
         );

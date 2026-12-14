@@ -14,7 +14,7 @@ import { createCloudNoiseTexture } from './cloudNoise';
  */
 export const SUN_DIR = new THREE.Vector3(0.86, 0.44, 0.24).normalize();
 
-const CLOUD_STEPS: Record<Quality, number> = { bassa: 12, media: 28, alta: 56 };
+const CLOUD_STEPS: Record<Quality, number> = { bassa: 8, media: 28, alta: 56 };
 const LIGHT_STEPS: Record<Quality, number> = { bassa: 1, media: 3, alta: 5 };
 
 const vertexShader = /* glsl */ `
