@@ -1,0 +1,1111 @@
+// Internazionalizzazione di Terre Vive: inglese (default) e italiano.
+//
+// Architettura:
+// - Tutti i testi visibili all'utente vivono qui, in dizionari a chiavi.
+//   `en` è la fonte di verità: il tipo MsgKey deriva dalle sue chiavi e il
+//   dizionario `it` deve coprirle tutte (controllo a compile-time).
+// - t(key, params) interpola i segnaposto {nome}. Alcuni parametri sono
+//   speciali e vengono localizzati al momento della resa: `card`/`card2`
+//   contengono id carta, `element`/`element2` id elemento, `land` un tipo
+//   di terra. Così motore e validazione emettono messaggi {key, params}
+//   senza conoscere la lingua, e il log si ri-localizza al cambio lingua.
+// - Nomi/testi delle carte: dizionario per id carta (gli id non cambiano,
+//   mazzi salvati e codici import/export restano validi).
+// - La lingua corrente è reattiva: setLang() salva la scelta nelle
+//   impostazioni (localStorage), aggiorna <html lang> e notifica gli
+//   ascoltatori, che ri-renderizzano senza ricaricare la pagina.
+// - Per aggiungere una lingua: nuovo dizionario Record<MsgKey, string>,
+//   nuova voce in CARD_TEXT e in LANGS.
+import { loadSettings, saveSettings } from './storage';
+import type { CardElement, Element, Keyword } from './cards';
+
+export type Lang = 'en' | 'it';
+export const LANGS: Lang[] = ['en', 'it'];
+export const DEFAULT_LANG: Lang = 'en';
+
+/** Messaggio localizzabile prodotto da motore/validazione, reso in UI. */
+export interface Message {
+  key: MsgKey;
+  /** Parametri di interpolazione; un valore Message viene reso ricorsivamente. */
+  params?: Record<string, string | number | Message>;
+  /** Dettagli aggiuntivi resi dopo il messaggio (es. errori di validazione). */
+  details?: Message[];
+}
+
+/** Errore con chiave di messaggio: la UI lo rende nella lingua corrente. */
+export class LocalizedError extends Error {
+  readonly key: MsgKey;
+  readonly params?: Record<string, string | number | Message>;
+  readonly details?: Message[];
+
+  constructor(key: MsgKey, params?: Record<string, string | number | Message>, details?: Message[]) {
+    super(key);
+    this.name = 'LocalizedError';
+    this.key = key;
+    this.params = params;
+    this.details = details;
+  }
+}
+
+// ---------- dizionario inglese (fonte di verità delle chiavi) ----------
+
+const en = {
+  'meta.description':
+    'Terre Vive: a card game on 3D hexagonal islets, fully local. Build the board, create your decks and play against the AI or with a friend on the same phone.',
+
+  'common.back': 'Back',
+  'common.close': 'Close',
+  'common.cancel': 'Cancel',
+  'common.rules': 'Rules',
+  'common.settings': 'Settings',
+  'common.language': 'Language',
+  'common.invalidAction': 'Invalid action.',
+  'common.energy': 'Energy',
+  'common.cards': '{count} cards',
+
+  'home.tagline':
+    'Cards, hexagonal islets and crystal wells. Build the board, summon your creatures and reach the enemy god.',
+  'home.playVsAi': "Play against the AI",
+  'home.twoPlayers': '2 players',
+  'home.collection': 'Collection',
+  'home.myDecks': 'My decks',
+  'home.customCount': '{count} custom',
+  'home.statistics': 'Statistics',
+  'home.matchesCount': '{count} matches',
+  'home.privacy':
+    'Everything stays local: no account, no tracking. Your decks and statistics remain on this device.',
+
+  'setup.vsAi': 'Against the AI',
+  'setup.twoPlayers': '2 players',
+  'setup.mode': 'Mode',
+  'setup.you': 'You',
+  'setup.player1': 'Player 1',
+  'setup.player2': 'Player 2',
+  'setup.theAi': 'The AI',
+  'setup.name': 'Name',
+  'setup.deck': 'Deck',
+  'setup.aiDifficulty': 'AI difficulty',
+  'setup.startMatch': 'Start the match',
+  'setup.manageDecks': 'Manage decks',
+  'difficulty.facile': 'Easy',
+  'difficulty.normale': 'Normal',
+  'difficulty.difficile': 'Hard',
+
+  'element.fuoco': 'Fire',
+  'element.acqua': 'Water',
+  'element.natura': 'Nature',
+  'element.deserto': 'Desert',
+  'element.neutra': 'Neutral',
+  'elementStyle.fuoco': 'Aggressive: direct damage and fast creatures.',
+  'elementStyle.acqua': 'Control: flying, healing and extra cards.',
+  'elementStyle.natura': 'Big creatures, taunt and buffs.',
+  'elementStyle.deserto': 'Value: shields, ranged attacks and treasures.',
+  // Aggettivo per "terra X" / "X land".
+  'land.neutra': 'neutral',
+  'land.fuoco': 'Fire',
+  'land.acqua': 'Water',
+  'land.natura': 'Nature',
+  'land.deserto': 'Desert',
+
+  'type.creatura': 'Creature',
+  'type.evento': 'Event',
+  'type.struttura': 'Structure',
+  'typePlural.creatura': 'Creatures',
+  'typePlural.evento': 'Events',
+  'typePlural.struttura': 'Structures',
+
+  'keyword.scatto.name': 'Haste',
+  'keyword.scatto.desc': 'can move and attack right away.',
+  'keyword.volo.name': 'Flying',
+  'keyword.volo.desc': 'can also move onto tiles without land.',
+  'keyword.provocazione.name': 'Taunt',
+  'keyword.provocazione.desc': 'adjacent enemies can only attack this creature.',
+  'keyword.distanza.name': 'Ranged',
+  'keyword.distanza.desc':
+    'attacks up to 3 hexes away; only takes retaliation damage when adjacent.',
+  'keyword.carica.name': 'Swift',
+  'keyword.carica.desc': 'can move twice per turn.',
+  'keyword.scudo.name': 'Shield',
+  'keyword.scudo.desc': 'prevents the first damage it would take.',
+  'keyword.struttura.name': 'Structure',
+  'keyword.struttura.desc': 'cannot move or attack.',
+  'keyword.ultimo-respiro.name': 'Last Breath',
+  'keyword.ultimo-respiro.desc': 'triggers an effect when the creature dies.',
+  'keyword.leggendaria.name': 'Legendary',
+  'keyword.leggendaria.desc': 'at most 1 copy in a deck.',
+
+  'card.eventPlaque': 'Event',
+  'card.structureTitle': 'Structure: cannot move or attack',
+  'card.attackTitle': 'Attack {atk}',
+  'card.healthTitle': 'Health {hp}',
+  'card.costTitle': 'Energy cost: {cost}',
+  'card.reqTitle': 'Requires {req} {element} land(s)',
+  'card.noReqTitle': '{element} card: no land required',
+  'card.copiesTitle': 'Copies in the deck',
+  'card.legendaryTitle': 'Legendary: at most 1 copy in a deck',
+  'card.detailAria': 'Card details',
+
+  'collection.title': 'Collection',
+  'collection.shownOfTotal': '{shown}/{total} cards',
+  'collection.searchPlaceholder': '🔎 Search name or text…',
+  'collection.allElements': 'All',
+  'collection.neutralPlural': 'Neutral',
+  'collection.allTypes': 'All types',
+  'collection.maxCost': 'Max cost',
+  'collection.anyCost': 'any',
+  'collection.sort': 'Sort',
+  'sort.costo': 'cost',
+  'sort.nome': 'name',
+  'sort.attacco': 'attack',
+  'sort.vita': 'health',
+  'collection.noCards': 'No cards match these filters.',
+  'collection.legendaryOnly': 'Legendary',
+  'collection.glossaryTitle': 'Keyword glossary',
+
+  'decks.title': 'My decks',
+  'decks.new': '＋ New deck',
+  'decks.custom': 'Custom',
+  'decks.presets': 'Prebuilt',
+  'decks.noCustom': 'No custom decks yet: create one or duplicate a prebuilt deck.',
+  'decks.importTitle': 'Import from code',
+  'decks.importPlaceholder': 'Paste a TV1.… deck code here',
+  'decks.import': 'Import deck',
+  'decks.duplicate': 'Duplicate',
+  'decks.edit': 'Edit',
+  'decks.delete': 'Delete',
+  'decks.rowMeta': '{element} · {count}/{size} cards · average cost {avg}',
+  'decks.rowInvalid': ' · ⚠️ invalid',
+  'decks.newDeckName': 'New deck',
+  'decks.copyName': '{name} (copy)',
+  'decks.unnamed': 'Unnamed deck',
+  'decks.presetName': '{element} Deck',
+  'decks.importedName': 'Imported deck',
+  'decks.invalidToast': 'Invalid deck: {error}',
+  'decks.exportReady': 'Code ready: copy it and share it.',
+  'decks.invalidCode': 'Invalid deck code.',
+
+  'deckEdit.title': 'Edit deck',
+  'deckEdit.name': 'Name',
+  'deckEdit.element': 'Element',
+  'deckEdit.costCurve': 'Cost curve',
+  'deckEdit.summary': 'Average cost {avg} · Creatures {creatures} · Events {events} · Structures {structures}',
+  'deckEdit.valid': '✅ Deck is valid and ready to play.',
+  'deckEdit.save': '💾 Save deck',
+  'deckEdit.export': '📋 Export code',
+  'deckEdit.available': 'Available cards',
+  'deckEdit.availableHint': '(tap ＋/−, max {max} copies)',
+  'deckEdit.removeCard': 'Remove {card}',
+  'deckEdit.addCard': 'Add {card}',
+
+  'stats.title': 'Statistics',
+  'stats.matches': 'matches',
+  'stats.winsVsAi': 'wins vs AI',
+  'stats.lossesVsAi': 'losses vs AI',
+  'stats.winRateVsAi': 'win rate vs AI',
+  'stats.byElement': 'By element',
+  'stats.winsOf': '{won}/{played} wins',
+  'stats.recent': 'Recent matches',
+  'stats.vsAi': 'vs AI',
+  'stats.twoPlayers': '2 players',
+  'stats.turns': '{turns} turns',
+  'stats.none': 'No completed matches yet.',
+
+  'settings.title': 'Settings',
+  'settings.languageHint': 'Interface and card language.',
+  'settings.quality': '3D graphics quality',
+  'quality.bassa': 'Low',
+  'quality.media': 'Medium',
+  'quality.alta': 'High',
+  'settings.qualityHint': 'Low is recommended on older phones: no shadows, fewer details.',
+  'settings.animations': 'Animations',
+  'settings.animationsHint': 'Movement, summons and effects on the 3D board.',
+  'settings.sound': 'Sound effects',
+  'settings.music': 'Background music',
+  'settings.musicHint': 'Ambient loop generated by the browser; stops with the master mute.',
+  'collection.expansion': 'Expansion',
+  'collection.allCards': 'All cards',
+  'settings.soundHint': 'Sounds generated by your device, no files downloaded.',
+  'settings.tutorialAgain': 'Replay the tutorial in the next match',
+  'settings.tutorialReactivated': 'Tutorial reactivated for the next match.',
+  'settings.tutorialNextMatch': 'The tutorial will start in your next match.',
+
+  'rules.aria': 'Rules',
+  'rules.title': 'How to play',
+  'rules.objective': '<strong>Goal:</strong> reduce the enemy god’s health (20) to 0.',
+  'rules.turn':
+    '<strong>Each turn</strong> you gain +3 energy 💎 and draw 1 card. Then, once per turn, choose a <strong>land action</strong>: create 2 neutral lands, 1 land of your element, draw 1 card, or gain +1 energy. Lands rise on empty tiles adjacent to one of your lands or your god: you build the board.',
+  'rules.cards':
+    '<strong>Cards:</strong> creatures and structures are summoned by paying energy onto one of your free lands; some require a number of lands of their element. Events take effect immediately.',
+  'rules.creatures':
+    '<strong>Creatures:</strong> each turn, each creature can move 1 hex onto a free land and attack once (in any order), but not on the turn it is summoned, unless it has Haste. Combat damage is mutual and simultaneous. A creature adjacent to the enemy god can attack it.',
+  'rules.wells':
+    '<strong>Wells 💎:</strong> each well holds a charge of elixir. At the end of your turn, for each <strong>charged</strong> well with at least one of your creatures adjacent to it, gain +1 energy and the well empties (at most 1 energy per well, however many creatures are adjacent). If nobody is adjacent, the charge stays. Empty wells refill at the start of the next turn.',
+  'rules.decks':
+    '<strong>Decks:</strong> {size} cards, at most {max} copies of each card (Legendary cards: at most 1 copy), only neutral cards and cards of one element. You can build your own in the Decks section.',
+  'rules.keywords': 'Keywords',
+  'rules.handFatigue':
+    'Maximum hand size is 8 cards. If your deck runs out, each failed draw deals increasing damage to your god (fatigue).',
+  'rules.reviewTutorial': 'Replay the tutorial',
+  'rules.gotIt': 'Got it',
+
+  'tutorial.aria': 'Tutorial',
+  'tutorial.step': 'Tutorial {step}/{total}',
+  'tutorial.skip': 'Skip',
+  'tutorial.next': 'Next',
+  'tutorial.start': 'Start!',
+  'tutorial.step1':
+    'Welcome to Terre Vive! Your god is at the bottom (❤️ 20), the enemy god at the top. Reduce the enemy god’s health to 0 to win.',
+  'tutorial.step2':
+    'Each turn you gain +3 energy 💎 and draw a card. First, use the land action to raise new islets from the sea, starting from your god.',
+  'tutorial.step3':
+    'Summon creatures onto your lands by paying energy. Some cards require lands of their element: you can see them carved on the sides of the card frame.',
+  'tutorial.step4':
+    'Tap one of your creatures to move it (blue tiles) or attack (red tiles). Combat damage is mutual!',
+  'tutorial.step5':
+    'Move creatures next to the crystal wells 💎: at the end of your turn you will collect their elixir (+1 energy per charged well, which then refills at the start of the next turn). Then cross the board and attack the enemy god. Have a great match!',
+
+  'game.quit': 'Leave the match',
+  'game.opponent': 'opponent',
+  'game.you': 'you',
+  'game.yourTurnLabel': 'to move',
+  'game.aiThinking': '🤖 The AI is playing…',
+  'game.boardFallback': '3D graphics unavailable on this device: 2D board.',
+  'game.boardAria': 'Board',
+  'game.hideLog': 'Hide log',
+  'game.showLog': '📜 Log',
+  'game.endTurn': 'End turn',
+  'game.confirmEndTurn': 'You have not used your land action. Tap “End turn” again to pass anyway.',
+  'game.passTitle': 'Pass the phone to {player}',
+  'game.passBody': 'The other player’s hand stays hidden.',
+  'game.passReady': 'I am {player}, play',
+  'game.winner': '{player} wins!',
+  'game.finalScore': '{player} ❤️{hp} · {player2} ❤️{hp2} · {turns} turns',
+  'game.rematch': 'Rematch',
+  'game.changeSettings': 'Change settings',
+  'game.mainMenu': 'Main menu',
+  'game.godHealth': 'God health',
+  'game.energyAria': 'Energy {energy}',
+  'game.opponentHandAria': 'Cards in the opponent’s hand: {count}',
+  'game.noCards': 'no cards',
+  'game.cellAria': 'Tile {col},{row}',
+
+  'detail.needEnergy': 'You need {cost} energy.',
+  'detail.needLands': 'You need {req} {element} land(s).',
+  'detail.noFreeLand': 'No free land of yours to summon onto.',
+  'detail.tapLand': 'Tap one of your highlighted lands to summon.',
+  'detail.tapTarget': 'Tap a highlighted target.',
+  'detail.play': 'Play',
+  'detail.godOf': '👑 {player}’s god',
+  'detail.godBody': '❤️ {hp} · 💎 {energy}. Attack it with an adjacent creature.',
+  'detail.wellTitle': '💎 Crystal well',
+  'detail.wellBody':
+    'Each well holds a charge of elixir. At the end of your turn, if one of your creatures is adjacent to a charged well, you collect +1 energy and the well empties; it refills at the start of the next turn. At most 1 energy per well.',
+  'detail.wellCharged': 'Charged with elixir.',
+  'detail.wellDischarged': 'Empty: it refills at the start of the next turn.',
+  'detail.canMove': 'Can move (blue). ',
+  'detail.canAttack': 'Can attack (red).',
+  'detail.alreadyActed': 'It has already acted this turn.',
+
+  'hand.deck': 'Deck',
+  'hand.discard': 'Discard',
+  'hand.pileAria': '{label}: {count} cards',
+  'hand.yourHand': 'Your hand',
+  'hand.empty': 'No cards in hand.',
+
+  'land.place': '🏝️ Place {remaining} {land} land(s) on the highlighted tiles.',
+  'land.giveUpRest': 'Give up the rest',
+  'land.used': '✓ Land action used.',
+  'land.twoNeutral': '🏝️ 2 neutral lands',
+  'land.oneElement': '1 {element} land',
+  'land.draw': '🃏 Draw',
+  'land.plusEnergy': '💎 +1 energy',
+  'land.actionAria': 'Land action',
+
+  // Registro di partita (motore).
+  'log.gameStarted': 'Match started: {player} against {player2}.',
+  'log.fatigue': '{player} is out of cards: fatigue, {amount} damage to the god.',
+  'log.handFullDiscard': '{player}’s hand is full: {card} is discarded.',
+  'log.structureEnergy': '{card}: +{amount} energy.',
+  'log.structureHealGod': '{card}: god healed by {amount}.',
+  'log.structureHealCreatures': '{card}: creatures healed by {amount}.',
+  'log.structureBuffCreatures': '{card}: creatures buffed.',
+  'log.turnOf': '{player}’s turn ({energy} energy).',
+  'log.shieldBlocks': '{card}’s shield prevents the damage.',
+  'log.destroyed': '{card} is destroyed.',
+  'log.wins': '{player} wins the match!',
+  'log.landActionDraw': '{player} uses the land action to draw.',
+  'log.landActionEnergy': '{player} uses the land action for +1 energy.',
+  'log.landCreated': '{player} creates a {land} land.',
+  'log.summon': '{player} summons {card} ({atk}/{hp}).',
+  'log.playEvent': '{player} plays {card}.',
+  'log.move': '{card} moves.',
+  'log.attackGod': '{card} attacks the god for {amount}.',
+  'log.attack': '{card} attacks {card2} ({amount} damage).',
+  'log.attackRetaliation': '{card} attacks {card2} ({amount} damage, {retaliation} retaliation).',
+  'log.harvest': '{player} collects {amount} energy from the wells.',
+  'log.harvestWell': '{player} collects the elixir from the well at {col},{row} (+1 energy).',
+  'log.wellsRecharged': 'The wells refill with elixir ({amount}).',
+  'log.lastBreath': '{card}’s Last Breath triggers.',
+  'log.tokenSummon': '{player} summons {card}.',
+  'log.bounce': '{card} returns to {player}’s hand.',
+  'log.bounceHandFull': '{player}’s hand is full: {card} stays on the board.',
+  'log.shieldGranted': '{card} gains Shield.',
+  'log.summonStrike': '{card} strikes {card2} for {amount} damage.',
+  'log.structureDamageEnemies': '{card}: {amount} damage to all enemy creatures.',
+  'log.structureDamageGod': '{card}: {amount} damage to the enemy god.',
+
+  // Errori del motore.
+  'err.gameOver': 'The match is over.',
+  'err.landActionUsed': 'You have already used your land action this turn.',
+  'err.chooseLandFirst': 'Choose a land action first.',
+  'err.landNotPlaceable':
+    'Land cannot be placed there: it needs an empty tile adjacent to one of your lands or your god.',
+  'err.cardNotInHand': 'Card not in hand.',
+  'err.notEnoughEnergy': 'You need {cost} energy, you have {have}.',
+  'err.needLands': 'You need {req} {element} land(s).',
+  'err.chooseSummonLand': 'Choose one of your free lands to summon onto.',
+  'err.summonOwnLandOnly': 'You can only summon onto one of your free lands.',
+  'err.eventNoEffect': 'Event with no effect.',
+  'err.chooseTarget': 'Choose a target.',
+  'err.buffOwnOnly': 'You can only buff one of your creatures.',
+  'err.invalidTarget': 'Invalid target: choose a creature or a god.',
+  'err.creatureOnlyTarget': 'This card can only hit a creature.',
+  'err.invalidMove':
+    'Invalid move: creatures move 1 hex onto a free land (Flying can move without land).',
+  'err.invalidAttack': 'Invalid attack.',
+  'err.enemyCreatureOnly': 'This card can only target an enemy creature.',
+
+  // Validazione mazzi e codici.
+  'deckErr.invalidElement': 'Invalid deck element.',
+  'deckErr.tooFew': 'The deck has {count} cards: exactly {size} are needed ({missing} missing).',
+  'deckErr.tooMany': 'The deck has {count} cards: exactly {size} are needed ({extra} too many).',
+  'deckErr.unknownCard': 'Unknown card: "{id}".',
+  'deckErr.tooManyCopies': 'Too many copies of {card}: you have {count}, the maximum is {max}.',
+  'deckErr.legendaryCopies': '{card} is Legendary: you have {count} copies, the maximum is {max}.',
+  'deckErr.wrongElement':
+    '{card} is a {element} card: in a {element2} deck you can only use neutral or {element2} cards.',
+  'deckErr.codePrefix': 'Invalid deck code: it must start with "{prefix}".',
+  'deckErr.codeUnreadable': 'Invalid deck code: unreadable content.',
+  'deckErr.codeIncomplete': 'Invalid deck code: deck data is incomplete or corrupted.',
+  'deckErr.codeInvalid': 'Invalid deck code:',
+} as const;
+
+export type MsgKey = keyof typeof en;
+
+// ---------- dizionario italiano ----------
+
+const it: Record<MsgKey, string> = {
+  'meta.description':
+    'Terre Vive: gioco di carte e isolette esagonali in 3D, tutto in locale. Costruisci la plancia, crea i tuoi mazzi e gioca contro l’AI o in due sullo stesso telefono.',
+
+  'common.back': 'Indietro',
+  'common.close': 'Chiudi',
+  'common.cancel': 'Annulla',
+  'common.rules': 'Regole',
+  'common.settings': 'Impostazioni',
+  'common.language': 'Lingua',
+  'common.invalidAction': 'Azione non valida.',
+  'common.energy': 'Energia',
+  'common.cards': '{count} carte',
+
+  'home.tagline':
+    'Carte, isolette esagonali e pozzi di cristallo. Costruisci la plancia, evoca le tue creature e raggiungi il dio nemico.',
+  'home.playVsAi': 'Gioca contro l’AI',
+  'home.twoPlayers': '2 giocatori',
+  'home.collection': 'Collezione',
+  'home.myDecks': 'I miei mazzi',
+  'home.customCount': '{count} personalizzati',
+  'home.statistics': 'Statistiche',
+  'home.matchesCount': '{count} partite',
+  'home.privacy':
+    'Tutto in locale: niente account, niente tracciamento. I mazzi e le statistiche restano su questo dispositivo.',
+
+  'setup.vsAi': 'Contro l’AI',
+  'setup.twoPlayers': '2 giocatori',
+  'setup.mode': 'Modalità',
+  'setup.you': 'Tu',
+  'setup.player1': 'Giocatore 1',
+  'setup.player2': 'Giocatore 2',
+  'setup.theAi': 'L’AI',
+  'setup.name': 'Nome',
+  'setup.deck': 'Mazzo',
+  'setup.aiDifficulty': 'Difficoltà AI',
+  'setup.startMatch': 'Inizia la partita',
+  'setup.manageDecks': 'Gestisci i mazzi',
+  'difficulty.facile': 'Facile',
+  'difficulty.normale': 'Normale',
+  'difficulty.difficile': 'Difficile',
+
+  'element.fuoco': 'Fuoco',
+  'element.acqua': 'Acqua',
+  'element.natura': 'Natura',
+  'element.deserto': 'Deserto',
+  'element.neutra': 'Neutra',
+  'elementStyle.fuoco': 'Aggressivo: danni diretti e creature veloci.',
+  'elementStyle.acqua': 'Controllo: volo, cure e carte extra.',
+  'elementStyle.natura': 'Creature grosse, provocazione e potenziamenti.',
+  'elementStyle.deserto': 'Valore: scudi, distanza e tesori.',
+  'land.neutra': 'neutrale',
+  'land.fuoco': 'Fuoco',
+  'land.acqua': 'Acqua',
+  'land.natura': 'Natura',
+  'land.deserto': 'Deserto',
+
+  'type.creatura': 'Creatura',
+  'type.evento': 'Evento',
+  'type.struttura': 'Struttura',
+  'typePlural.creatura': 'Creature',
+  'typePlural.evento': 'Eventi',
+  'typePlural.struttura': 'Strutture',
+
+  'keyword.scatto.name': 'Scatto',
+  'keyword.scatto.desc': 'può muovere e attaccare subito.',
+  'keyword.volo.name': 'Volo',
+  'keyword.volo.desc': 'può muovere anche su celle senza terra.',
+  'keyword.provocazione.name': 'Provocazione',
+  'keyword.provocazione.desc': 'i nemici adiacenti possono attaccare solo questa creatura.',
+  'keyword.distanza.name': 'Distanza',
+  'keyword.distanza.desc': 'attacca fino a 3 esagoni; subisce il contrattacco solo se adiacente.',
+  'keyword.carica.name': 'Carica',
+  'keyword.carica.desc': 'può muovere 2 volte per turno.',
+  'keyword.scudo.name': 'Scudo',
+  'keyword.scudo.desc': 'annulla il primo danno subito.',
+  'keyword.struttura.name': 'Struttura',
+  'keyword.struttura.desc': 'immobile, non attacca.',
+  'keyword.ultimo-respiro.name': 'Ultimo Respiro',
+  'keyword.ultimo-respiro.desc': 'attiva un effetto quando la creatura muore.',
+  'keyword.leggendaria.name': 'Leggendaria',
+  'keyword.leggendaria.desc': 'al massimo 1 copia nel mazzo.',
+
+  'card.eventPlaque': 'Evento',
+  'card.structureTitle': 'Struttura: immobile, non attacca',
+  'card.attackTitle': 'Attacco {atk}',
+  'card.healthTitle': 'Vita {hp}',
+  'card.costTitle': 'Costo in energia: {cost}',
+  'card.reqTitle': 'Richiede {req} terra/e {element}',
+  'card.noReqTitle': 'Carta {element}: nessuna terra richiesta',
+  'card.copiesTitle': 'Copie nel mazzo',
+  'card.legendaryTitle': 'Leggendaria: al massimo 1 copia nel mazzo',
+  'card.detailAria': 'Dettaglio carta',
+
+  'collection.title': 'Collezione',
+  'collection.shownOfTotal': '{shown}/{total} carte',
+  'collection.searchPlaceholder': '🔎 Cerca nome o testo…',
+  'collection.allElements': 'Tutti',
+  'collection.neutralPlural': 'Neutre',
+  'collection.allTypes': 'Tutti i tipi',
+  'collection.maxCost': 'Costo max',
+  'collection.anyCost': 'qualsiasi',
+  'collection.sort': 'Ordina',
+  'sort.costo': 'costo',
+  'sort.nome': 'nome',
+  'sort.attacco': 'attacco',
+  'sort.vita': 'vita',
+  'collection.noCards': 'Nessuna carta con questi filtri.',
+  'collection.legendaryOnly': 'Leggendarie',
+  'collection.glossaryTitle': 'Glossario parole chiave',
+
+  'decks.title': 'I miei mazzi',
+  'decks.new': '＋ Nuovo mazzo',
+  'decks.custom': 'Personalizzati',
+  'decks.presets': 'Predefiniti',
+  'decks.noCustom': 'Nessun mazzo personalizzato: creane uno o duplica un predefinito.',
+  'decks.importTitle': 'Importa da codice',
+  'decks.importPlaceholder': 'Incolla qui un codice mazzo TV1.…',
+  'decks.import': 'Importa mazzo',
+  'decks.duplicate': 'Duplica',
+  'decks.edit': 'Modifica',
+  'decks.delete': 'Elimina',
+  'decks.rowMeta': '{element} · {count}/{size} carte · costo medio {avg}',
+  'decks.rowInvalid': ' · ⚠️ non valido',
+  'decks.newDeckName': 'Nuovo mazzo',
+  'decks.copyName': '{name} (copia)',
+  'decks.unnamed': 'Mazzo senza nome',
+  'decks.presetName': 'Mazzo {element}',
+  'decks.importedName': 'Mazzo importato',
+  'decks.invalidToast': 'Mazzo non valido: {error}',
+  'decks.exportReady': 'Codice pronto: copialo e condividilo.',
+  'decks.invalidCode': 'Codice mazzo non valido.',
+
+  'deckEdit.title': 'Modifica mazzo',
+  'deckEdit.name': 'Nome',
+  'deckEdit.element': 'Elemento',
+  'deckEdit.costCurve': 'Curva dei costi',
+  'deckEdit.summary': 'Costo medio {avg} · Creature {creatures} · Eventi {events} · Strutture {structures}',
+  'deckEdit.valid': '✅ Mazzo valido e pronto da giocare.',
+  'deckEdit.save': '💾 Salva mazzo',
+  'deckEdit.export': '📋 Codice di esportazione',
+  'deckEdit.available': 'Carte disponibili',
+  'deckEdit.availableHint': '(tocca ＋/−, max {max} copie)',
+  'deckEdit.removeCard': 'Rimuovi {card}',
+  'deckEdit.addCard': 'Aggiungi {card}',
+
+  'stats.title': 'Statistiche',
+  'stats.matches': 'partite',
+  'stats.winsVsAi': 'vittorie vs AI',
+  'stats.lossesVsAi': 'sconfitte vs AI',
+  'stats.winRateVsAi': 'successo vs AI',
+  'stats.byElement': 'Per elemento',
+  'stats.winsOf': '{won}/{played} vittorie',
+  'stats.recent': 'Ultime partite',
+  'stats.vsAi': 'vs AI',
+  'stats.twoPlayers': '2 giocatori',
+  'stats.turns': '{turns} turni',
+  'stats.none': 'Ancora nessuna partita completata.',
+
+  'settings.title': 'Impostazioni',
+  'settings.languageHint': 'Lingua di interfaccia e carte.',
+  'settings.quality': 'Qualità grafica 3D',
+  'quality.bassa': 'Bassa',
+  'quality.media': 'Media',
+  'quality.alta': 'Alta',
+  'settings.qualityHint': 'Bassa consigliata su telefoni datati: niente ombre, meno dettagli.',
+  'settings.animations': 'Animazioni',
+  'settings.animationsHint': 'Movimenti, evocazioni ed effetti sulla plancia 3D.',
+  'settings.sound': 'Effetti sonori',
+  'settings.music': 'Musica di sottofondo',
+  'settings.musicHint': 'Loop ambient generato dal browser; si ferma col mute generale.',
+  'collection.expansion': 'Espansione',
+  'collection.allCards': 'Tutte le carte',
+  'settings.soundHint': 'Suoni generati dal dispositivo, nessun file scaricato.',
+  'settings.tutorialAgain': 'Rivedi il tutorial alla prossima partita',
+  'settings.tutorialReactivated': 'Tutorial riattivato per la prossima partita.',
+  'settings.tutorialNextMatch': 'Il tutorial partirà alla prossima partita.',
+
+  'rules.aria': 'Regole',
+  'rules.title': 'Come si gioca',
+  'rules.objective': '<strong>Obiettivo:</strong> ridurre a 0 la vita (20) del dio avversario.',
+  'rules.turn':
+    '<strong>Ogni turno</strong> ricevi +3 energia 💎 e peschi 1 carta. Poi, una volta per turno, scegli un’<strong>azione terra</strong>: crea 2 terre neutrali, 1 terra del tuo elemento, pesca 1 carta oppure +1 energia. Le terre emergono su celle vuote adiacenti a una tua terra o al tuo dio: la plancia la costruisci tu.',
+  'rules.cards':
+    '<strong>Carte:</strong> creature e strutture si evocano pagando energia su una tua terra libera; alcune richiedono un certo numero di terre del loro elemento. Gli eventi hanno effetto immediato.',
+  'rules.creatures':
+    '<strong>Creature:</strong> ogni turno ciascuna può muovere di 1 esagono su una terra libera e attaccare 1 volta (in qualsiasi ordine), ma non nel turno in cui è evocata, salvo Scatto. In combattimento il danno è reciproco e simultaneo. Una creatura adiacente al dio nemico può attaccarlo.',
+  'rules.wells':
+    '<strong>Pozzi 💎:</strong> ogni pozzo contiene una carica di elisir. A fine turno, per ogni pozzo <strong>carico</strong> con almeno una tua creatura adiacente raccogli +1 energia e il pozzo si svuota (massimo 1 energia per pozzo, anche con più creature adiacenti). Se nessuno è adiacente, la carica resta. I pozzi scarichi si ricaricano a inizio del turno successivo.',
+  'rules.decks':
+    '<strong>Mazzi:</strong> {size} carte, massimo {max} copie per carta (carte leggendarie: massimo 1 copia), solo carte neutre e di un elemento. Puoi crearne di tuoi nella sezione Mazzi.',
+  'rules.keywords': 'Parole chiave',
+  'rules.handFatigue':
+    'Mano massima 8 carte. Se il mazzo finisce, a ogni pesca mancata il tuo dio subisce danno crescente (fatica).',
+  'rules.reviewTutorial': 'Rivedi il tutorial',
+  'rules.gotIt': 'Ho capito',
+
+  'tutorial.aria': 'Tutorial',
+  'tutorial.step': 'Tutorial {step}/{total}',
+  'tutorial.skip': 'Salta',
+  'tutorial.next': 'Avanti',
+  'tutorial.start': 'Inizia!',
+  'tutorial.step1':
+    'Benvenuto a Terre Vive! Il tuo dio è in basso (❤️ 20), quello nemico in alto. Vince chi riduce a 0 la vita del dio avversario.',
+  'tutorial.step2':
+    'Ogni turno ricevi +3 energia 💎 e peschi una carta. Prima cosa: usa l’azione terra per far emergere nuove isolette dal mare, partendo dal tuo dio.',
+  'tutorial.step3':
+    'Evoca le creature sulle tue terre pagando energia. Alcune carte richiedono terre del loro elemento: le vedi incise sui lati della cornice della carta.',
+  'tutorial.step4':
+    'Tocca una tua creatura per muoverla (celle azzurre) o attaccare (celle rosse). Il danno in combattimento è reciproco!',
+  'tutorial.step5':
+    'Avvicina le creature ai pozzi di cristallo 💎: a fine turno raccoglierai il loro elisir (+1 energia per pozzo carico, che si ricarica a inizio del turno successivo). Poi attraversa la plancia e attacca il dio nemico. Buona partita!',
+
+  'game.quit': 'Esci dalla partita',
+  'game.opponent': 'avversario',
+  'game.you': 'tu',
+  'game.yourTurnLabel': 'di turno',
+  'game.aiThinking': '🤖 L’AI sta giocando…',
+  'game.boardFallback': 'Grafica 3D non disponibile su questo dispositivo: plancia 2D.',
+  'game.boardAria': 'Plancia',
+  'game.hideLog': 'Nascondi registro',
+  'game.showLog': '📜 Registro',
+  'game.endTurn': 'Fine turno',
+  'game.confirmEndTurn':
+    'Non hai usato l’azione terra. Tocca di nuovo «Fine turno» per passare comunque.',
+  'game.passTitle': 'Passa il telefono a {player}',
+  'game.passBody': 'La mano dell’altro giocatore resta nascosta.',
+  'game.passReady': 'Sono {player}, gioca',
+  'game.winner': '{player} vince!',
+  'game.finalScore': '{player} ❤️{hp} · {player2} ❤️{hp2} · {turns} turni',
+  'game.rematch': 'Rivincita',
+  'game.changeSettings': 'Cambia impostazioni',
+  'game.mainMenu': 'Menu principale',
+  'game.godHealth': 'Vita del dio',
+  'game.energyAria': 'Energia {energy}',
+  'game.opponentHandAria': 'Carte in mano all’avversario: {count}',
+  'game.noCards': 'nessuna carta',
+  'game.cellAria': 'Cella {col},{row}',
+
+  'detail.needEnergy': 'Servono {cost} energia.',
+  'detail.needLands': 'Servono {req} terre {element}.',
+  'detail.noFreeLand': 'Nessuna tua terra libera dove evocare.',
+  'detail.tapLand': 'Tocca una tua terra evidenziata per evocare.',
+  'detail.tapTarget': 'Tocca un bersaglio evidenziato.',
+  'detail.play': 'Gioca',
+  'detail.godOf': '👑 Dio di {player}',
+  'detail.godBody': '❤️ {hp} · 💎 {energy}. Attaccalo con una creatura adiacente.',
+  'detail.wellTitle': '💎 Pozzo di cristallo',
+  'detail.wellBody':
+    'Ogni pozzo contiene una carica di elisir. A fine turno, se una tua creatura è adiacente a un pozzo carico, raccogli +1 energia e il pozzo si svuota; si ricarica a inizio del turno successivo. Massimo 1 energia per pozzo.',
+  'detail.wellCharged': 'Carico di elisir.',
+  'detail.wellDischarged': 'Scarico: si ricarica a inizio del turno successivo.',
+  'detail.canMove': 'Può muovere (azzurro). ',
+  'detail.canAttack': 'Può attaccare (rosso).',
+  'detail.alreadyActed': 'Ha già agito in questo turno.',
+
+  'hand.deck': 'Mazzo',
+  'hand.discard': 'Scarti',
+  'hand.pileAria': '{label}: {count} carte',
+  'hand.yourHand': 'La tua mano',
+  'hand.empty': 'Nessuna carta in mano.',
+
+  'land.place': '🏝️ Piazza {remaining} terra/e {land} sulle celle evidenziate.',
+  'land.giveUpRest': 'Rinuncia al resto',
+  'land.used': '✓ Azione terra usata.',
+  'land.twoNeutral': '🏝️ 2 terre neutrali',
+  'land.oneElement': '1 terra {element}',
+  'land.draw': '🃏 Pesca',
+  'land.plusEnergy': '💎 +1 energia',
+  'land.actionAria': 'Azione terra',
+
+  'log.gameStarted': 'Partita iniziata: {player} contro {player2}.',
+  'log.fatigue': '{player} non ha più carte: fatica, {amount} danni al dio.',
+  'log.handFullDiscard': '{player} ha la mano piena: {card} viene scartata.',
+  'log.structureEnergy': '{card}: +{amount} energia.',
+  'log.structureHealGod': '{card}: dio curato di {amount}.',
+  'log.structureHealCreatures': '{card}: creature curate di {amount}.',
+  'log.structureBuffCreatures': '{card}: creature potenziate.',
+  'log.turnOf': 'Turno di {player} ({energy} energia).',
+  'log.shieldBlocks': 'Lo scudo di {card} annulla il danno.',
+  'log.destroyed': '{card} viene distrutta.',
+  'log.wins': '{player} vince la partita!',
+  'log.landActionDraw': '{player} usa l’azione terra per pescare.',
+  'log.landActionEnergy': '{player} usa l’azione terra per +1 energia.',
+  'log.landCreated': '{player} crea una terra {land}.',
+  'log.summon': '{player} evoca {card} ({atk}/{hp}).',
+  'log.playEvent': '{player} gioca {card}.',
+  'log.move': '{card} si muove.',
+  'log.attackGod': '{card} attacca il dio per {amount}.',
+  'log.attack': '{card} attacca {card2} ({amount} danni).',
+  'log.attackRetaliation': '{card} attacca {card2} ({amount} danni, contrattacco {retaliation}).',
+  'log.harvest': '{player} raccoglie {amount} energia dai pozzi.',
+  'log.harvestWell': '{player} raccoglie l’elisir dal pozzo in {col},{row} (+1 energia).',
+  'log.wellsRecharged': 'I pozzi si ricaricano di elisir ({amount}).',
+  'log.lastBreath': 'Ultimo Respiro di {card}.',
+  'log.tokenSummon': '{player} evoca {card}.',
+  'log.bounce': '{card} torna in mano a {player}.',
+  'log.bounceHandFull': '{player} ha la mano piena: {card} resta in campo.',
+  'log.shieldGranted': '{card} ottiene Scudo.',
+  'log.summonStrike': '{card} colpisce {card2} per {amount} danni.',
+  'log.structureDamageEnemies': '{card}: {amount} danni a tutte le creature nemiche.',
+  'log.structureDamageGod': '{card}: {amount} danni al dio nemico.',
+
+  'err.gameOver': 'La partita è finita.',
+  'err.landActionUsed': 'Hai già usato l’azione terra in questo turno.',
+  'err.chooseLandFirst': 'Scegli prima un’azione terra.',
+  'err.landNotPlaceable':
+    'Terra non piazzabile lì: serve una cella vuota adiacente a una tua terra o al tuo dio.',
+  'err.cardNotInHand': 'Carta non in mano.',
+  'err.notEnoughEnergy': 'Servono {cost} energia, ne hai {have}.',
+  'err.needLands': 'Servono {req} terre {element}.',
+  'err.chooseSummonLand': 'Scegli una tua terra libera dove evocare.',
+  'err.summonOwnLandOnly': 'Puoi evocare solo su una tua terra libera.',
+  'err.eventNoEffect': 'Evento senza effetto.',
+  'err.chooseTarget': 'Scegli un bersaglio.',
+  'err.buffOwnOnly': 'Puoi potenziare solo una tua creatura.',
+  'err.invalidTarget': 'Bersaglio non valido: scegli una creatura o un dio.',
+  'err.creatureOnlyTarget': 'Questa carta può colpire solo una creatura.',
+  'err.invalidMove':
+    'Mossa non valida: le creature muovono di 1 esagono su una terra libera (Volo anche senza terra).',
+  'err.invalidAttack': 'Attacco non valido.',
+  'err.enemyCreatureOnly': 'Questa carta può colpire solo una creatura nemica.',
+
+  'deckErr.invalidElement': 'Elemento del mazzo non valido.',
+  'deckErr.tooFew': 'Il mazzo ha {count} carte: ne servono esattamente {size} (ne mancano {missing}).',
+  'deckErr.tooMany':
+    'Il mazzo ha {count} carte: ne servono esattamente {size} (ne hai {extra} di troppo).',
+  'deckErr.unknownCard': 'Carta sconosciuta: "{id}".',
+  'deckErr.tooManyCopies': 'Troppe copie di {card}: ne hai {count}, il massimo è {max}.',
+  'deckErr.legendaryCopies': '{card} è leggendaria: ne hai {count} copie, il massimo è {max}.',
+  'deckErr.wrongElement':
+    '{card} è una carta {element}: in un mazzo {element2} puoi usare solo carte neutre o {element2}.',
+  'deckErr.codePrefix': 'Codice mazzo non valido: deve iniziare con "{prefix}".',
+  'deckErr.codeUnreadable': 'Codice mazzo non valido: contenuto illeggibile.',
+  'deckErr.codeIncomplete': 'Codice mazzo non valido: dati del mazzo incompleti o corrotti.',
+  'deckErr.codeInvalid': 'Codice mazzo non valido:',
+};
+
+const DICTS: Record<Lang, Record<MsgKey, string>> = { en, it };
+
+// ---------- nomi e testi delle carte (per id, id invariati) ----------
+
+export interface CardText {
+  name: string;
+  text: string;
+}
+
+const CARD_TEXT_EN: Record<string, CardText> = {
+  'n-recluta': { name: 'Wandering Recruit', text: 'Ready for anything, as long as it means setting out.' },
+  'n-guardiano': { name: 'Bridge Guardian', text: 'Taunt.' },
+  'n-falco': { name: 'Messenger Falcon', text: 'Flying.' },
+  'n-arciere': { name: 'Frontier Archer', text: 'Ranged.' },
+  'n-bruto': { name: 'Hill Brute', text: 'Doesn’t ask questions. Just pushes.' },
+  'n-saggia': { name: 'Wandering Sage', text: 'When summoned: draw 1 card.' },
+  'n-cavaliere': { name: 'Dusk Knight', text: 'Haste.' },
+  'n-colosso': { name: 'Stone Colossus', text: 'Slow to wake, hard to stop.' },
+  'n-torre': { name: 'Watchtower', text: 'Structure. At the start of your turn: +1 energy.' },
+  'n-rifornimenti': { name: 'Supplies', text: 'Draw 2 cards.' },
+  'n-pozione': { name: 'Vigor Potion', text: 'Heal a creature or a god by 4.' },
+  'n-allenamento': { name: 'Hard Training', text: 'Give one of your creatures +2/+2.' },
+  'n-mercato': { name: 'Wandering Market', text: 'Gain 2 energy.' },
+  'n-alchimista': { name: 'Wandering Alchemist', text: 'Last Breath: draw 1 card.' },
+  'n-bardo': { name: 'Bard of the Lands', text: 'Your other creatures have +0/+1.' },
+  'n-cacciatore': {
+    name: 'Beast Hunter',
+    text: 'When summoned: deal 2 damage to the enemy creature with the highest attack.',
+  },
+  'n-regina': {
+    name: 'Queen of the Isles',
+    text: 'Legendary. Flying. When summoned: your other creatures get +1/+1.',
+  },
+
+  'f-imp': { name: 'Ember Imp', text: 'Haste.' },
+  'f-lanciere': { name: 'Magma Lancer', text: 'His lance never cools.' },
+  'f-draghetto': { name: 'Cinder Dragonet', text: 'Ranged.' },
+  'f-fenice': {
+    name: 'Young Phoenix',
+    text: 'Flying. When summoned: deal 1 damage to all enemy creatures.',
+  },
+  'f-golem': { name: 'Lava Golem', text: 'It walks, and the ground remembers.' },
+  'f-forgia': { name: 'Blazing Forge', text: 'Structure. Your creatures have +1 attack.' },
+  'f-eruzione': { name: 'Minor Eruption', text: 'Deal 3 damage to a creature or a god.' },
+  'f-scintille': { name: 'Shower of Sparks', text: 'Deal 2 damage to all enemy creatures.' },
+  'f-salamandra': {
+    name: 'Ember Salamander',
+    text: 'Last Breath: deal 1 damage to all enemy creatures.',
+  },
+  'f-piromante': { name: 'Pyromancer', text: 'Ranged. When summoned: deal 1 damage to the enemy god.' },
+  'f-fenice-antica': {
+    name: 'Ancient Phoenix',
+    text: 'Legendary. Flying. Last Breath: summon a Young Phoenix on its tile if possible.',
+  },
+  'f-vulcano-vivo': {
+    name: 'Living Volcano',
+    text: 'Structure. At the start of your turn: deal 1 damage to all enemy creatures.',
+  },
+  'f-lama-brace': { name: 'Ember Blade', text: 'Deal 3 damage to a creature and draw 1 card.' },
+
+  'a-ondina': { name: 'Undine', text: 'Flying. When summoned: +1 energy.' },
+  'a-tartaruga': { name: 'Armored Turtle', text: 'Taunt.' },
+  'a-serpente': { name: 'Current Serpent', text: 'Swift.' },
+  'a-maga': { name: 'Tide Mage', text: 'Ranged. When summoned: draw 1 card.' },
+  'a-leviatano': { name: 'Young Leviathan', text: 'Young, they say. Imagine it grown.' },
+  'a-faro': { name: 'Mist Lighthouse', text: 'Structure. At the start of your turn: heal your god by 1.' },
+  'a-getto': { name: 'Icy Jet', text: 'Deal 2 damage to a creature or a god.' },
+  'a-marea': { name: 'Restoring Tide', text: 'Heal your god by 5 and draw 1 card.' },
+  'a-sirena': { name: 'Siren', text: 'Last Breath: heal your god by 3.' },
+  'a-kraken': { name: 'Kraken', text: 'Legendary. Swift.' },
+  'a-guardiano-marea': { name: 'Tide Guardian', text: 'Shield. Taunt.' },
+  'a-fontana': {
+    name: 'Moon Fountain',
+    text: 'Structure. At the start of your turn: +1 energy and heal your god by 1.',
+  },
+  'a-ondata': {
+    name: 'Surge',
+    text: 'Return an enemy creature to its owner’s hand (it stays if that hand is full).',
+  },
+
+  'v-orso': { name: 'Bear Cub', text: 'Small, for now.' },
+  'v-driade': { name: 'Dryad', text: 'When summoned: heal your god by 2.' },
+  'v-cinghiale': { name: 'Wild Boar', text: 'Swift.' },
+  'v-lupo': { name: 'Alpha Wolf', text: 'When summoned: your other creatures get +1/+1.' },
+  'v-albero': { name: 'Ancient Tree', text: 'Taunt.' },
+  'v-bosco': { name: 'Sacred Grove', text: 'Structure. At the start of your turn: your creatures get +0/+1.' },
+  'v-crescita': { name: 'Lush Growth', text: 'Give one of your creatures +2/+3.' },
+  'v-radici': { name: 'Grasping Roots', text: 'Deal 4 damage to a creature.' },
+  'v-cervo': { name: 'Blooming Stag', text: 'Swift. Last Breath: your other creatures get +1/+1.' },
+  'v-madre-foresta': {
+    name: 'Mother of the Forest',
+    text: 'Legendary. Taunt. When summoned: summon 2 Bear Cubs on adjacent free lands of yours, if possible.',
+  },
+  'v-spirito-foglia': { name: 'Leaf Spirit', text: 'Flying. Last Breath: draw 1 card.' },
+  'v-semi': { name: 'Magic Seeds', text: 'Give one of your creatures +1/+3 and draw 1 card.' },
+  'v-tasso': { name: 'Armored Badger', text: 'Shield.' },
+
+  'd-scorpione': { name: 'Sand Scorpion', text: 'Haste.' },
+  'd-nomade': { name: 'Nomad Archer', text: 'Ranged.' },
+  'd-predone': { name: 'Mirage Raider', text: 'Swift.' },
+  'd-golem': { name: 'Sandstone Golem', text: 'Shield.' },
+  'd-sfinge': { name: 'Lesser Sphinx', text: 'Flying. When summoned: draw 1 card.' },
+  'd-oasi': { name: 'Hidden Oasis', text: 'Structure. At the start of your turn: heal your creatures by 1.' },
+  'd-tesoro': { name: 'Buried Treasure', text: 'Draw 2 cards.' },
+  'd-tempesta': { name: 'Sandstorm', text: 'Deal 3 damage to all creatures.' },
+  'd-ginn': { name: 'Lamp Djinn', text: 'Legendary. Flying. When summoned: draw 2 cards.' },
+  'd-sciacallo': { name: 'Golden Jackal', text: 'Haste. Last Breath: +1 energy.' },
+  'd-custode': { name: 'Treasure Keeper', text: 'Last Breath: draw 2 cards.' },
+  'd-miraggio': { name: 'Mirage', text: 'One of your creatures gains Shield and +1/+1.' },
+  'd-obelisco': {
+    name: 'Sandstone Obelisk',
+    text: 'Structure. Taunt. At the start of your turn: deal 1 damage to the enemy god.',
+  },
+};
+
+const CARD_TEXT_IT: Record<string, CardText> = {
+  'n-recluta': { name: 'Recluta Errante', text: 'Pronta a tutto, pur di partire.' },
+  'n-guardiano': { name: 'Guardiano del Ponte', text: 'Provocazione.' },
+  'n-falco': { name: 'Falco Messaggero', text: 'Volo.' },
+  'n-arciere': { name: 'Arciere di Frontiera', text: 'Distanza.' },
+  'n-bruto': { name: 'Bruto delle Colline', text: 'Non fa domande. Spinge.' },
+  'n-saggia': { name: 'Saggia Viandante', text: 'All’evocazione: pesca 1 carta.' },
+  'n-cavaliere': { name: 'Cavaliere del Vespro', text: 'Scatto.' },
+  'n-colosso': { name: 'Colosso di Pietra', text: 'Lento a svegliarsi, difficile da fermare.' },
+  'n-torre': { name: 'Torre di Guardia', text: 'Struttura. A inizio turno: +1 energia.' },
+  'n-rifornimenti': { name: 'Rifornimenti', text: 'Pesca 2 carte.' },
+  'n-pozione': { name: 'Pozione di Vigore', text: 'Cura 4 a una creatura o a un dio.' },
+  'n-allenamento': { name: 'Allenamento Duro', text: 'Una tua creatura ottiene +2/+2.' },
+  'n-mercato': { name: 'Mercato Itinerante', text: 'Ottieni 2 energia.' },
+  'n-alchimista': { name: 'Alchimista Errante', text: 'Ultimo Respiro: pesca 1 carta.' },
+  'n-bardo': { name: 'Bardo delle Terre', text: 'Le altre tue creature hanno +0/+1.' },
+  'n-cacciatore': {
+    name: 'Cacciatore di Bestie',
+    text: 'All’evocazione: 2 danni alla creatura nemica con più attacco.',
+  },
+  'n-regina': {
+    name: 'Regina delle Isole',
+    text: 'Leggendaria. Volo. All’evocazione: le altre tue creature ottengono +1/+1.',
+  },
+
+  'f-imp': { name: 'Imp di Brace', text: 'Scatto.' },
+  'f-lanciere': { name: 'Lanciere di Magma', text: 'La sua lancia non si raffredda mai.' },
+  'f-draghetto': { name: 'Draghetto di Cenere', text: 'Distanza.' },
+  'f-fenice': {
+    name: 'Fenice Giovane',
+    text: 'Volo. All’evocazione: 1 danno a tutte le creature nemiche.',
+  },
+  'f-golem': { name: 'Golem di Lava', text: 'Cammina, e il terreno ricorda.' },
+  'f-forgia': { name: 'Forgia Ardente', text: 'Struttura. Le tue creature hanno +1 attacco.' },
+  'f-eruzione': { name: 'Eruzione Minore', text: 'Infliggi 3 danni a una creatura o a un dio.' },
+  'f-scintille': { name: 'Pioggia di Scintille', text: 'Infliggi 2 danni a tutte le creature nemiche.' },
+  'f-salamandra': {
+    name: 'Salamandra di Brace',
+    text: 'Ultimo Respiro: 1 danno a tutte le creature nemiche.',
+  },
+  'f-piromante': { name: 'Piromante', text: 'Distanza. All’evocazione: 1 danno al dio nemico.' },
+  'f-fenice-antica': {
+    name: 'Fenice Antica',
+    text: 'Leggendaria. Volo. Ultimo Respiro: evoca una Fenice Giovane sulla sua casella, se possibile.',
+  },
+  'f-vulcano-vivo': {
+    name: 'Vulcano Vivo',
+    text: 'Struttura. A inizio turno: 1 danno a tutte le creature nemiche.',
+  },
+  'f-lama-brace': { name: 'Lama di Brace', text: 'Infliggi 3 danni a una creatura e pesca 1 carta.' },
+
+  'a-ondina': { name: 'Ondina', text: 'Volo. All’evocazione: +1 energia.' },
+  'a-tartaruga': { name: 'Tartaruga Corazzata', text: 'Provocazione.' },
+  'a-serpente': { name: 'Serpente di Corrente', text: 'Carica.' },
+  'a-maga': { name: 'Maga delle Maree', text: 'Distanza. All’evocazione: pesca 1 carta.' },
+  'a-leviatano': { name: 'Leviatano Giovane', text: 'Giovane, dicono. Immagina da adulto.' },
+  'a-faro': { name: 'Faro delle Nebbie', text: 'Struttura. A inizio turno: cura il tuo dio di 1.' },
+  'a-getto': { name: 'Getto Gelido', text: 'Infliggi 2 danni a una creatura o a un dio.' },
+  'a-marea': { name: 'Marea Ristoratrice', text: 'Cura il tuo dio di 5 e pesca 1 carta.' },
+  'a-sirena': { name: 'Sirena', text: 'Ultimo Respiro: cura il tuo dio di 3.' },
+  'a-kraken': { name: 'Kraken', text: 'Leggendaria. Carica.' },
+  'a-guardiano-marea': { name: 'Guardiano di Marea', text: 'Scudo. Provocazione.' },
+  'a-fontana': {
+    name: 'Fontana di Luna',
+    text: 'Struttura. A inizio turno: +1 energia e cura il tuo dio di 1.',
+  },
+  'a-ondata': {
+    name: 'Ondata',
+    text: 'Rimanda una creatura nemica in mano al proprietario (se la mano è piena, resta in campo).',
+  },
+
+  'v-orso': { name: 'Cucciolo d’Orso', text: 'Piccolo solo per ora.' },
+  'v-driade': { name: 'Driade', text: 'All’evocazione: cura il tuo dio di 2.' },
+  'v-cinghiale': { name: 'Cinghiale Selvaggio', text: 'Carica.' },
+  'v-lupo': { name: 'Lupo Alfa', text: 'All’evocazione: le altre tue creature ottengono +1/+1.' },
+  'v-albero': { name: 'Antico Albero', text: 'Provocazione.' },
+  'v-bosco': { name: 'Bosco Sacro', text: 'Struttura. A inizio turno: le tue creature ottengono +0/+1.' },
+  'v-crescita': { name: 'Crescita Rigogliosa', text: 'Una tua creatura ottiene +2/+3.' },
+  'v-radici': { name: 'Radici Avvinghianti', text: 'Infliggi 4 danni a una creatura.' },
+  'v-cervo': { name: 'Cervo Fiorito', text: 'Carica. Ultimo Respiro: le altre tue creature ottengono +1/+1.' },
+  'v-madre-foresta': {
+    name: 'Madre della Foresta',
+    text: 'Leggendaria. Provocazione. All’evocazione: evoca 2 Cuccioli d’Orso su tue terre libere adiacenti, se possibile.',
+  },
+  'v-spirito-foglia': { name: 'Spirito Foglia', text: 'Volo. Ultimo Respiro: pesca 1 carta.' },
+  'v-semi': { name: 'Semi Magici', text: 'Una tua creatura ottiene +1/+3 e pesca 1 carta.' },
+  'v-tasso': { name: 'Tasso Corazzato', text: 'Scudo.' },
+
+  'd-scorpione': { name: 'Scorpione delle Sabbie', text: 'Scatto.' },
+  'd-nomade': { name: 'Nomade Arciere', text: 'Distanza.' },
+  'd-predone': { name: 'Predone del Miraggio', text: 'Carica.' },
+  'd-golem': { name: 'Golem di Arenaria', text: 'Scudo.' },
+  'd-sfinge': { name: 'Sfinge Minore', text: 'Volo. All’evocazione: pesca 1 carta.' },
+  'd-oasi': { name: 'Oasi Nascosta', text: 'Struttura. A inizio turno: cura le tue creature di 1.' },
+  'd-tesoro': { name: 'Tesoro Sepolto', text: 'Pesca 2 carte.' },
+  'd-tempesta': { name: 'Tempesta di Sabbia', text: 'Infliggi 3 danni a tutte le creature.' },
+  'd-ginn': { name: 'Ginn della Lampada', text: 'Leggendaria. Volo. All’evocazione: pesca 2 carte.' },
+  'd-sciacallo': { name: 'Sciacallo Dorato', text: 'Scatto. Ultimo Respiro: +1 energia.' },
+  'd-custode': { name: 'Custode del Tesoro', text: 'Ultimo Respiro: pesca 2 carte.' },
+  'd-miraggio': { name: 'Miraggio', text: 'Una tua creatura ottiene Scudo e +1/+1.' },
+  'd-obelisco': {
+    name: 'Obelisco di Arenaria',
+    text: 'Struttura. Provocazione. A inizio turno: 1 danno al dio nemico.',
+  },
+};
+
+export const CARD_TEXT: Record<Lang, Record<string, CardText>> = { en: CARD_TEXT_EN, it: CARD_TEXT_IT };
+
+// ---------- stato lingua corrente ----------
+
+let current: Lang = DEFAULT_LANG;
+const listeners = new Set<(lang: Lang) => void>();
+
+export function getLang(): Lang {
+  return current;
+}
+
+export function isLang(value: unknown): value is Lang {
+  return value === 'en' || value === 'it';
+}
+
+/** Locale per date/ordinamenti nella lingua corrente. */
+export function dateLocale(): string {
+  return current === 'it' ? 'it-IT' : 'en-GB';
+}
+
+function applyDocumentLang(): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = current;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+  if (meta) meta.content = t('meta.description');
+}
+
+/**
+ * Legge la lingua salvata nelle impostazioni (default inglese alla prima
+ * apertura) e la applica al documento. Da chiamare all'avvio, prima del
+ * primo render.
+ */
+export function initI18n(): Lang {
+  const stored = loadSettings().language;
+  current = isLang(stored) ? stored : DEFAULT_LANG;
+  applyDocumentLang();
+  return current;
+}
+
+/**
+ * Cambia lingua: salva la scelta (localStorage via impostazioni), aggiorna
+ * l'attributo lang del documento e notifica gli ascoltatori per il
+ * ri-render immediato, senza ricarica.
+ */
+export function setLang(lang: Lang): void {
+  if (!isLang(lang)) return;
+  current = lang;
+  saveSettings({ language: lang });
+  applyDocumentLang();
+  for (const fn of listeners) fn(lang);
+}
+
+/** Si iscrive ai cambi lingua; restituisce la funzione di disiscrizione. */
+export function onLangChange(fn: (lang: Lang) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+// ---------- resa dei messaggi ----------
+
+function resolveParam(name: string, value: string | number | Message): string {
+  if (typeof value === 'object') return formatMessage(value);
+  if (name === 'card' || name === 'card2') return cardName(String(value));
+  if (name === 'element' || name === 'element2') return elementName(String(value) as CardElement);
+  if (name === 'land') return landName(String(value) as CardElement);
+  return String(value);
+}
+
+/** Traduce una chiave nella lingua corrente, interpolando {parametri}. */
+export function t(key: MsgKey, params?: Record<string, string | number | Message>): string {
+  const template = DICTS[current][key] ?? DICTS.en[key] ?? key;
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
+    name in params ? resolveParam(name, params[name]) : whole,
+  );
+}
+
+/** Rende un messaggio {key, params} (log, validazione) nella lingua corrente. */
+export function formatMessage(message: Message): string {
+  const head = t(message.key, message.params);
+  if (message.details?.length) return `${head} ${message.details.map(formatMessage).join(' ')}`;
+  return head;
+}
+
+/** Rende un errore lanciato da motore/deckbuilder nella lingua corrente. */
+export function formatError(err: unknown, fallbackKey: MsgKey = 'common.invalidAction'): string {
+  if (err instanceof LocalizedError) {
+    return formatMessage({ key: err.key, params: err.params, details: err.details });
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return t(fallbackKey);
+}
+
+// ---------- helper su carte, elementi, parole chiave ----------
+
+const cardIdOf = (card: string | { id: string }): string =>
+  typeof card === 'string' ? card : card.id;
+
+/** Nome localizzato di una carta (per id o definizione). */
+export function cardName(card: string | { id: string }): string {
+  const id = cardIdOf(card);
+  return CARD_TEXT[current][id]?.name ?? CARD_TEXT.en[id]?.name ?? id;
+}
+
+/** Testo localizzato di una carta (per id o definizione). */
+export function cardText(card: string | { id: string }): string {
+  const id = cardIdOf(card);
+  return CARD_TEXT[current][id]?.text ?? CARD_TEXT.en[id]?.text ?? '';
+}
+
+/** Nome/testo di una carta in una lingua precisa (ricerca collezione). */
+export function cardTextIn(lang: Lang, card: string | { id: string }): CardText | undefined {
+  return CARD_TEXT[lang][cardIdOf(card)];
+}
+
+export function elementName(element: CardElement): string {
+  return t(`element.${element}` as MsgKey);
+}
+
+export function elementStyle(element: Element): string {
+  return t(`elementStyle.${element}` as MsgKey);
+}
+
+/** Aggettivo del tipo di terra, es. "neutral/Fire land", "terra neutrale/Fuoco". */
+export function landName(land: CardElement): string {
+  return t(`land.${land}` as MsgKey);
+}
+
+export function typeName(type: 'creatura' | 'evento' | 'struttura'): string {
+  return t(`type.${type}` as MsgKey);
+}
+
+export function keywordName(keyword: Keyword): string {
+  return t(`keyword.${keyword}.name` as MsgKey);
+}
+
+export function keywordDesc(keyword: Keyword): string {
+  return t(`keyword.${keyword}.desc` as MsgKey);
+}
+
+/** Riga di glossario: "Haste: can move and attack right away." */
+export function keywordInfo(keyword: Keyword): string {
+  return `${keywordName(keyword)}: ${keywordDesc(keyword)}`;
+}
+
+export const ALL_KEYWORDS: Keyword[] = [
+  'scatto',
+  'volo',
+  'provocazione',
+  'distanza',
+  'carica',
+  'scudo',
+  'struttura',
+  'ultimo-respiro',
+  'leggendaria',
+];

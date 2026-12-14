@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Terre Vive">
+  <!-- Versione maskable: sfondo a tutto campo, soggetto nella zona sicura centrale. -->
+  <rect width="512" height="512" fill="#0D2F33"/>
+  <g transform="translate(256 256) scale(0.76) translate(-256 -256)">
+    <circle cx="256" cy="196" r="118" fill="#E8A04C"/>
+    <path d="M24 438q58-26 116 0t116 0 116 0 116 0" fill="none" stroke="#17616B" stroke-width="18" stroke-linecap="round"/>
+    <path d="M64 478q48-20 96 0t96 0 96 0 96 0" fill="none" stroke="#BFE3D8" stroke-width="12" stroke-linecap="round" opacity="0.55"/>
+    <polygon points="112,330 400,330 256,466" fill="#8A5A33"/>
+    <path d="M176 382h160M214 420h84" stroke="#6B4226" stroke-width="12" stroke-linecap="round"/>
+    <polygon points="256,196 404,262 404,340 256,406 108,340 108,262"
+             fill="#2E8B4F" stroke="#17301F" stroke-width="14" stroke-linejoin="round"/>
+    <polygon points="256,228 368,278 368,330 256,380 144,330 144,278" fill="#8FC97A"/>
+    <path d="M256 380q-14-44 6-78" fill="none" stroke="#F3E5C3" stroke-width="20" stroke-linecap="round"/>
+    <path d="M196 318v-62" stroke="#6B4226" stroke-width="20" stroke-linecap="round"/>
+    <circle cx="196" cy="216" r="52" fill="#1E5C38"/>
+    <circle cx="152" cy="244" r="36" fill="#2E8B4F"/>
+    <circle cx="240" cy="244" r="36" fill="#2E8B4F"/>
+    <circle cx="178" cy="200" r="10" fill="#E8A04C"/>
+    <circle cx="218" cy="228" r="10" fill="#C94F2E"/>
+    <polygon points="326,238 356,292 326,352 296,292" fill="#D9A441" stroke="#8A6A24" stroke-width="8" stroke-linejoin="round"/>
+    <polygon points="326,238 356,292 326,292" fill="#F3E5C3" opacity="0.65"/>
+  </g>
+</svg>

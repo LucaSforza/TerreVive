@@ -1,0 +1,1019 @@
+/* Terre Vive — direzione visiva: libro di fiabe caldo, pergamena e verde-acqua profondo.
+   Pochi colori, silhouettes chiare, niente glow casuali. Vedi docs/DESIGN.md. */
+:root {
+  color-scheme: dark;
+  --sea: #0e2a30;
+  --sea-2: #123a3a;
+  --panel: #f3e5c3;
+  --panel-2: #ecd9ae;
+  --ink: #2e2418;
+  --ink-soft: #5c4a33;
+  --cream: #f7ecd2;
+  --muted: #b9c4b4;
+  --accent: #e0a83c;
+  --accent-ink: #3a2703;
+  --line: #c9b183;
+  --danger: #b3402a;
+  --ok: #2e7d46;
+  font-family: 'Avenir Next', ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  color: var(--cream);
+  background:
+    radial-gradient(70rem 34rem at 50% -12%, #2a5a52 0%, transparent 62%),
+    radial-gradient(50rem 26rem at 85% 110%, #274b3f 0%, transparent 60%),
+    linear-gradient(180deg, #14343c 0%, var(--sea) 55%, #0a2026 100%);
+  background-attachment: fixed;
+}
+
+.shell {
+  width: min(36rem, 100%);
+  margin: 0 auto;
+  padding: max(0.9rem, env(safe-area-inset-top)) 0.9rem calc(1.4rem + env(safe-area-inset-bottom));
+}
+.shell.wide { width: min(62rem, 100%); }
+.shell.game-shell { width: min(44rem, 100%); }
+
+h1, h2, .logo { font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif; }
+
+/* ---------- home ---------- */
+.hero { text-align: center; padding: 1.2rem 0 1rem; }
+.hero-island { position: relative; height: 4.6rem; font-size: 3.4rem; line-height: 1; }
+.hero-hex { color: #7d9b5a; text-shadow: 0 0.5rem 0 #4c6338, 0 0.9rem 1.2rem rgb(0 0 0 / 0.45); }
+.hero-tree { position: absolute; left: 50%; top: -0.4rem; transform: translateX(-85%); font-size: 2.2rem; }
+.hero-crystal { position: absolute; left: 50%; top: 0.6rem; transform: translateX(45%); font-size: 1.5rem; }
+.logo {
+  margin: 0.2rem 0 0;
+  font-size: clamp(2.4rem, 10vw, 3.4rem);
+  letter-spacing: 0.02em;
+  color: var(--cream);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+}
+.logo span { color: var(--accent); }
+.tagline { color: var(--muted); line-height: 1.5; margin: 0.6rem auto 0; max-width: 28rem; }
+
+.home-menu { display: grid; gap: 0.6rem; margin-top: 1.2rem; }
+.menu-btn {
+  display: flex; align-items: center; gap: 0.7rem;
+  padding: 1rem 1.1rem;
+  font-size: 1.08rem; font-weight: 750; text-align: left;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+  border: 2px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: 0 0.35rem 0 rgb(0 0 0 / 0.28);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.menu-btn span { font-size: 1.35rem; }
+.menu-btn small { margin-left: auto; color: var(--ink-soft); font-weight: 600; }
+.menu-btn:active { transform: translateY(2px); box-shadow: 0 0.15rem 0 rgb(0 0 0 / 0.28); }
+.primary-menu { background: linear-gradient(180deg, #f0bc55 0%, var(--accent) 100%); border-color: #b97f22; color: var(--accent-ink); }
+.privacy { text-align: center; color: var(--muted); font-size: 0.88rem; line-height: 1.45; }
+
+/* ---------- pannelli e controlli ---------- */
+.panel {
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 1.25rem;
+  padding: 1.1rem;
+  box-shadow: 0 1rem 2.4rem rgb(0 0 0 / 0.35);
+  margin-top: 1rem;
+}
+.page-head { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.4rem; }
+.page-head h1 { margin: 0; font-size: 1.7rem; color: var(--cream); }
+.head-note { margin-left: auto; color: var(--muted); font-weight: 700; }
+.head-note.ok { color: #8fd49a; }
+.back {
+  width: 2.6rem; height: 2.6rem; flex: none;
+  border-radius: 50%; border: 2px solid var(--line);
+  background: var(--panel); color: var(--ink);
+  font-size: 1.2rem; font-weight: 800; cursor: pointer;
+}
+.section-title { color: var(--cream); margin: 1.3rem 0 0.6rem; font-size: 1.15rem; }
+.section-title small { color: var(--muted); font-family: inherit; font-size: 0.85rem; }
+
+fieldset { border: 0; padding: 0; margin: 1rem 0 0; }
+fieldset:first-child { margin-top: 0; }
+legend { font-weight: 800; margin-bottom: 0.5rem; }
+.choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; }
+button {
+  font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.choices button, .chip {
+  padding: 0.7rem 0.4rem;
+  background: #fff7e0; color: var(--ink);
+  border: 2px solid var(--line); border-radius: 0.9rem;
+  font-weight: 700;
+}
+.choices button.selected, .chip.selected { border-color: #b97f22; background: #f6d488; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px;
+}
+button:disabled { opacity: 0.4; cursor: default; }
+
+.primary {
+  width: 100%; margin-top: 1rem;
+  padding: 0.9rem;
+  background: linear-gradient(180deg, #f0bc55, var(--accent));
+  color: var(--accent-ink);
+  border: 2px solid #b97f22; border-radius: 1rem;
+  font-weight: 850; font-size: 1.05rem;
+  box-shadow: 0 0.3rem 0 rgb(0 0 0 / 0.25);
+}
+.primary.big { font-size: 1.15rem; padding: 1rem; }
+.primary.small, .ghost.small { width: auto; margin-top: 0; padding: 0.5rem 0.9rem; font-size: 0.95rem; }
+.ghost {
+  width: 100%; margin-top: 0.6rem; padding: 0.75rem;
+  background: transparent; color: inherit;
+  border: 2px solid var(--line); border-radius: 1rem; font-weight: 700;
+}
+.panel .ghost, .sheet .ghost { color: var(--ink); }
+.game-actions .ghost, .land-actions .ghost { color: var(--cream); }
+.ghost.danger { color: var(--danger); border-color: #d8a294; }
+.name-label { display: grid; gap: 0.35rem; font-weight: 700; margin-bottom: 0.6rem; }
+.name-label input, .name-label select, textarea, .filters input[type='search'] {
+  font: inherit; color: var(--ink);
+  background: #fffaf0;
+  border: 2px solid var(--line); border-radius: 0.8rem;
+  padding: 0.65rem 0.8rem; width: 100%;
+}
+.deck-style { margin: 0.2rem 0 0; color: var(--ink-soft); border-left: 4px solid var(--el, var(--accent)); padding-left: 0.6rem; }
+.hint { color: var(--ink-soft); font-size: 0.92rem; line-height: 1.45; }
+.status { margin: 0.7rem 0 0; line-height: 1.45; }
+.status.toast { color: #ffb59d; font-weight: 700; }
+.panel .status.toast, .sheet .status.toast { color: var(--danger); }
+.status.ok { color: var(--ok); font-weight: 750; }
+.empty { color: var(--muted); line-height: 1.5; }
+.errors { color: var(--danger); line-height: 1.5; margin: 0.6rem 0 0; padding-left: 1.2rem; }
+
+/* ---------- carte ---------- */
+/* Cornice dal concept approvato, tutta in codice: legno intagliato con
+   venature e foglie SVG agli angoli, gemma costo (colore per elemento),
+   nastro nome in pergamena, finestra illustrazione ad arco con banda
+   dorata incisa, icone elemento sui lati (= terre richieste), box testo
+   pergamena, scudi attacco/vita con numero su targhetta sotto.
+   L'illustrazione generata è pulita (niente testo incorporato): nome,
+   costo, regole e statistiche sono HTML sopra l'immagine, così restano
+   traducibili. Misure in cqw: scalano con la larghezza della carta
+   (mano a ventaglio, collezione, deckbuilder, dettaglio). */
+.card-face {
+  container-type: inline-size;
+  position: relative;
+  display: flex; flex-direction: column;
+  height: 100%;
+  /* % = frazione della larghezza: la cornice legno resta proporzionata */
+  padding: 4.2% 6.2% 4.8%;
+  color: var(--ink);
+  /* legno: venature verticali, nodi, luce calda dall'alto */
+  background:
+    radial-gradient(ellipse 16% 7% at 10% 34%, rgb(43 26 10 / 0.35), transparent 70%),
+    radial-gradient(ellipse 14% 6% at 92% 62%, rgb(43 26 10 / 0.3), transparent 70%),
+    radial-gradient(ellipse 22% 9% at 88% 12%, rgb(255 214 150 / 0.22), transparent 70%),
+    repeating-linear-gradient(93deg, rgb(59 36 18 / 0.16) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(88deg, rgb(255 220 170 / 0.06) 0 2px, transparent 2px 11px),
+    linear-gradient(162deg, var(--wood-hi, #a9743f) 0%, var(--wood, #7c4f27) 46%, var(--wood-deep, #5d3a1e) 82%, var(--wood, #7c4f27) 100%);
+  border: 2px solid #3d2712;
+  border-radius: 6.5% / 4.6%;
+  /* riusata dagli override mano/drag, che aggiungono anello e ombra esterna */
+  --frame-inset:
+    inset 0 0 0 2px rgb(255 214 150 / 0.35),
+    inset 0 0 0 4px rgb(61 39 18 / 0.5),
+    inset 0 0 22px rgb(43 26 10 / 0.5);
+  box-shadow: var(--frame-inset);
+  text-align: left;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Varianti per elemento: gemma costo, accenti, tinta del legno. */
+.el-fuoco   { --gem-hi: #ffb35c; --gem: #d63c1e; --gem-deep: #7e1a0c; --gem-ink: #fff3d4; --el-accent: #ffab6b; --wood-hi: #b06a35; --wood: #81481f; --wood-deep: #5f3013; }
+.el-acqua   { --gem-hi: #bfeef7; --gem: #2e9fc9; --gem-deep: #155a86; --gem-ink: #f2fbff; --el-accent: #9fd8ef; --wood-hi: #9c6f42; --wood: #73502c; --wood-deep: #4f3519; }
+.el-natura  { --gem-hi: #d8f2a0; --gem: #3f9e4d; --gem-deep: #1d5c2e; --gem-ink: #f4ffe0; --el-accent: #b5dd8a; --wood-hi: #9a743e; --wood: #6f5227; --wood-deep: #4c3717; }
+.el-deserto { --gem-hi: #ffe9a8; --gem: #d9a13b; --gem-deep: #8a5c14; --gem-ink: #4a3208; --el-accent: #f2cf7e; --wood-hi: #bb8a4c; --wood: #8a6234; --wood-deep: #63451f; }
+.el-neutra  { --gem-hi: #fff3d4; --gem: #c9b183; --gem-deep: #7d6c4e; --gem-ink: #4a3208; --el-accent: #e8d5a8; --wood-hi: #a9743f; --wood: #7c4f27; --wood-deep: #5d3a1e; }
+.card-face.dimmed { opacity: 0.55; filter: saturate(0.6); }
+
+/* Cornice dorata speciale per le carte Leggendarie (classe .legendary da
+   main.ts quando def.legendary / keyword 'leggendaria'): legno sostituito da
+   oro cesellato, nastro e arco più luminosi, alone caldo e riflesso che
+   scorre lentamente. Vale in mano, collezione, deckbuilder e dettaglio
+   perché tutto passa da .card-face. */
+.card-face.legendary {
+  border-color: #6e4a08;
+  background:
+    radial-gradient(ellipse 30% 12% at 50% 0%, rgb(255 246 205 / 0.85), transparent 70%),
+    radial-gradient(ellipse 16% 7% at 8% 36%, rgb(122 82 10 / 0.4), transparent 70%),
+    radial-gradient(ellipse 14% 6% at 94% 64%, rgb(122 82 10 / 0.35), transparent 70%),
+    repeating-linear-gradient(93deg, rgb(110 74 8 / 0.22) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(45deg, rgb(255 240 190 / 0.16) 0 2px, transparent 2px 9px),
+    linear-gradient(162deg, #f6dc94 0%, #d9a83e 34%, #a9761c 62%, #e8c476 84%, #b9862a 100%);
+  --frame-inset:
+    inset 0 0 0 2px rgb(255 248 220 / 0.85),
+    inset 0 0 0 4px rgb(110 74 8 / 0.65),
+    inset 0 0 0 6px rgb(246 220 148 / 0.55),
+    inset 0 0 26px rgb(146 98 16 / 0.55);
+  box-shadow: var(--frame-inset), 0 0 18px rgb(232 196 118 / 0.55);
+}
+/* Riflesso dorato che attraversa la carta (spento con animazioni off). */
+.card-face.legendary::after {
+  content: '';
+  position: absolute; inset: 0; z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgb(255 250 225 / 0.34) 47%, rgb(255 224 150 / 0.12) 54%, transparent 68%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  animation: legendary-shine 5.2s ease-in-out infinite;
+}
+@keyframes legendary-shine {
+  0%, 55% { background-position: 130% 0; }
+  85%, 100% { background-position: -60% 0; }
+}
+html.no-motion .card-face.legendary::after { animation: none; background-position: 130% 0; }
+@media (prefers-reduced-motion: reduce) {
+  .card-face.legendary::after { animation: none; background-position: 130% 0; }
+}
+.card-face.legendary .cf-corner { filter: drop-shadow(0 1px 1px rgb(80 52 4 / 0.7)) sepia(0.55) saturate(1.7) brightness(1.12); }
+.card-face.legendary .cf-ribbon {
+  background:
+    radial-gradient(70% 120% at 18% 0%, rgb(255 255 246 / 0.95), transparent 60%),
+    linear-gradient(180deg, #fdf0c4 0%, #f0d48a 100%);
+  border-color: #8a5c14;
+  box-shadow:
+    inset 0 0 0 2.5px rgb(253 240 196 / 0.95),
+    inset 0 0 0 3.5px rgb(138 92 20 / 0.7),
+    0 2px 5px rgb(80 52 4 / 0.5);
+}
+.card-face.legendary .cf-name { color: #4a3208; }
+.card-face.legendary .cf-arch {
+  background:
+    linear-gradient(180deg, rgb(255 248 220 / 0.75), transparent 26%, rgb(110 74 8 / 0.4)),
+    repeating-linear-gradient(45deg, #e8c476 0 3px, #b9862a 3px 6px, #f6dc94 6px 9px);
+  border-color: #6e4a08;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 248 220 / 0.9),
+    inset 0 0 0 3px rgb(110 74 8 / 0.55),
+    0 0 14px rgb(246 220 148 / 0.65);
+}
+.card-face.legendary .cf-art { border-color: #f6dc94; }
+.card-face.legendary .cf-keystone {
+  background: radial-gradient(circle at 50% 36%, #fff3c4, #e8c476 62%, #a9761c);
+  box-shadow: 0 0 10px rgb(246 220 148 / 0.9), 0 2px 4px rgb(80 52 4 / 0.5);
+}
+.card-face.legendary .cf-cost { border-color: #6e4a08; box-shadow: 0 0 0 0.55cqw #f6dc94, 0 0 0 1.05cqw #6e4a08, 0 0 12px rgb(246 220 148 / 0.8), inset 0 -2.4cqw 3.6cqw rgb(0 0 0 / 0.35); }
+.card-face.legendary .cf-body { border-color: #a9761c; }
+
+/* Foglie dorate agli angoli (SVG da cardart.ts, specchiate via transform). */
+.cf-corner {
+  position: absolute; z-index: 1;
+  width: 24cqw; height: 24cqw;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(43 26 10 / 0.55));
+}
+.cf-corner.tl { top: 0.4cqw; left: 0.4cqw; }
+.cf-corner.tr { top: 0.4cqw; right: 0.4cqw; transform: scaleX(-1); }
+.cf-corner.bl { bottom: 0.4cqw; left: 0.4cqw; transform: scaleY(-1); }
+.cf-corner.br { bottom: 0.4cqw; right: 0.4cqw; transform: scale(-1, -1); }
+.sprig-leaf { fill: #a8a04e; stroke: #5c5522; stroke-width: 1.1; }
+.sprig-leaf.alt { fill: #7d8f3f; }
+.sprig-stem, .sprig-curl { stroke: #c9a13b; stroke-width: 2.4; stroke-linecap: round; }
+.sprig-berry { fill: #e0a83c; stroke: #8a5c14; stroke-width: 0.8; }
+
+/* Testata: gemma costo + nastro nome pergamena con code. */
+.cf-head {
+  position: relative; z-index: 3;
+  display: flex; align-items: center; gap: 2cqw;
+}
+.cf-cost {
+  position: relative; flex: none;
+  width: 18.5cqw; height: 18.5cqw;
+  margin: -1.2cqw 0 -1.2cqw -2.4cqw; /* sporge sull'angolo come nel concept */
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.85) 0 12%, transparent 34%),
+    radial-gradient(circle at 50% 42%, var(--gem-hi) 0%, var(--gem) 52%, var(--gem-deep) 100%);
+  border: 0.9cqw solid #8a5a1d;
+  box-shadow:
+    0 0 0 0.55cqw #e8c476,
+    0 0 0 1.05cqw #6e4a1c,
+    inset 0 -2.4cqw 3.6cqw rgb(0 0 0 / 0.35),
+    0 2px 5px rgb(43 26 10 / 0.55);
+  color: var(--gem-ink);
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  font-weight: 900; font-size: 10.5cqw; line-height: 1;
+  text-shadow: 0 1px 2px rgb(43 26 10 / 0.65);
+}
+.cf-ribbon {
+  position: relative; flex: 1; min-width: 0;
+  display: grid; place-items: center;
+  min-height: 13.5cqw;
+  padding: 1.6cqw 3.2cqw;
+  text-align: center;
+  background:
+    radial-gradient(70% 120% at 18% 0%, rgb(255 252 240 / 0.9), transparent 60%),
+    radial-gradient(46% 90% at 88% 100%, rgb(190 150 90 / 0.28), transparent 65%),
+    repeating-linear-gradient(0deg, rgb(150 115 65 / 0.05) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #f7e8c8 0%, #ecd9ae 100%);
+  border: 1.5px solid #8a6a35;
+  border-radius: 2cqw;
+  box-shadow:
+    inset 0 0 0 2.5px rgb(247 232 200 / 0.9),
+    inset 0 0 0 3.5px rgb(138 106 53 / 0.55),
+    0 2px 5px rgb(43 26 10 / 0.4);
+}
+/* Code del nastro che spuntano sotto ai lati. */
+.cf-ribbon::before, .cf-ribbon::after {
+  content: '';
+  position: absolute; z-index: -1;
+  bottom: -2.8cqw;
+  width: 8cqw; height: 6.5cqw;
+  background: linear-gradient(180deg, #e2cb9c, #c9ab72);
+  border: 1.5px solid #8a6a35;
+}
+.cf-ribbon::before { left: -3.4cqw; clip-path: polygon(0 0, 100% 18%, 82% 100%, 14% 78%); }
+.cf-ribbon::after { right: -3.4cqw; clip-path: polygon(100% 0, 0 18%, 18% 100%, 86% 78%); }
+.cf-name {
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  font-weight: 800; line-height: 1.08;
+  color: #33240f;
+  /* Scala col numero di lettere (--name-chars da main.ts): mai tagliato,
+     i nomi lunghi vanno a capo su due righe invece di rimpicciolire troppo. */
+  font-size: min(1.7rem, clamp(7cqw, calc(130cqw / var(--name-chars, 12)), 8.9cqw));
+  overflow-wrap: break-word;
+}
+
+/* Finestra illustrazione ad arco con banda dorata incisa. */
+.cf-arch {
+  position: relative; z-index: 2;
+  flex: 1 1 auto; min-height: 46cqw;
+  display: flex;
+  margin-top: 2.2cqw;
+  padding: 1.7cqw;
+  border-radius: 50% 50% 3.5cqw 3.5cqw / 27% 27% 3.5cqw 3.5cqw;
+  background:
+    linear-gradient(180deg, rgb(255 230 170 / 0.5), transparent 26%, rgb(84 56 15 / 0.35)),
+    repeating-linear-gradient(45deg, #c49a4a 0 3px, #9a742f 3px 6px, #b98a3e 6px 9px);
+  border: 1.5px solid #54380f;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 230 170 / 0.65),
+    inset 0 0 0 3px rgb(84 56 15 / 0.45),
+    0 2px 6px rgb(43 26 10 / 0.45);
+}
+.cf-art {
+  position: relative; flex: 1; min-height: 0;
+  overflow: hidden;
+  border-radius: 50% 50% 2.4cqw 2.4cqw / 26% 26% 2.4cqw 2.4cqw;
+  border: 0.55cqw solid #e8c476;
+  background: color-mix(in srgb, var(--el) 40%, #f3e5c3);
+}
+/* Vignettatura interna: l'immagine sembra incassata nella cornice. */
+.cf-art::after {
+  content: '';
+  position: absolute; inset: 0; z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 4.5cqw rgb(43 26 10 / 0.45), inset 0 -3cqw 4cqw rgb(43 26 10 / 0.3);
+  pointer-events: none;
+}
+.cf-img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  transform: scale(1.07); /* ritaglia i bordi bianchi delle illustrazioni */
+  display: block;
+  pointer-events: none;
+}
+/* Fallback temporaneo (carte senza art): fondo pittorico procedurale
+   per elemento + emoji grande in medaglione pergamena, stessa cornice. */
+.cf-fallback { position: absolute; inset: 0; display: grid; place-items: center; }
+.cf-fallback::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: repeating-conic-gradient(from -8deg at 50% 44%, rgb(255 248 230 / 0.13) 0 6deg, transparent 6deg 13deg);
+}
+.el-fuoco .cf-fallback {
+  background:
+    radial-gradient(18% 14% at 22% 78%, rgb(255 190 80 / 0.85), transparent 70%),
+    radial-gradient(14% 11% at 78% 66%, rgb(255 140 50 / 0.8), transparent 70%),
+    radial-gradient(120% 90% at 50% 115%, #ff9a3c 0%, #c94f2e 52%, #6e2b1f 100%);
+}
+.el-acqua .cf-fallback {
+  background:
+    radial-gradient(90% 42% at 18% 108%, rgb(143 227 221 / 0.75), transparent 70%),
+    radial-gradient(90% 42% at 84% 96%, rgb(84 160 220 / 0.7), transparent 70%),
+    linear-gradient(180deg, #bfe3ee 0%, #3d8fc4 58%, #20506e 100%);
+}
+.el-natura .cf-fallback {
+  background:
+    radial-gradient(16% 12% at 16% 24%, rgb(216 242 160 / 0.8), transparent 70%),
+    radial-gradient(20% 15% at 86% 36%, rgb(168 216 110 / 0.75), transparent 70%),
+    radial-gradient(130% 95% at 50% 118%, #8fce62 0%, #2e8b4f 55%, #1d4d2e 100%);
+}
+.el-deserto .cf-fallback {
+  background:
+    radial-gradient(120% 55% at 12% 112%, #f7e7bd 0%, transparent 62%),
+    radial-gradient(120% 60% at 92% 104%, #e8c87e 0%, transparent 62%),
+    linear-gradient(180deg, #f2d492 0%, #d9b36a 55%, #a8742f 100%);
+}
+.el-neutra .cf-fallback {
+  background:
+    radial-gradient(120% 60% at 15% 110%, #cdbb92 0%, transparent 62%),
+    radial-gradient(110% 55% at 88% 100%, #b3a077 0%, transparent 62%),
+    linear-gradient(180deg, #e8dcc0 0%, #b8a888 58%, #7d6c4e 100%);
+}
+.cf-medallion {
+  position: relative; z-index: 1;
+  display: grid; place-items: center;
+  width: 47cqw; height: 47cqw;
+  font-size: 27cqw; line-height: 1;
+  background: radial-gradient(circle at 50% 38%, #fff8e6 0%, #f3e5c3 68%, #e2cb9c 100%);
+  border: 0.8cqw solid #8a5a1d;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 0.5cqw #e8c476,
+    0 4px 10px rgb(43 26 10 / 0.4),
+    inset 0 0 0 3px rgb(255 248 230 / 0.8);
+}
+/* Chiave di volta: icona elemento in cima all'arco. */
+.cf-keystone {
+  position: absolute; z-index: 4;
+  top: -1.6cqw; left: 50%; transform: translateX(-50%);
+  width: 8.5cqw; height: 8.5cqw;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 36%, #f2cf7e, #b98a3e 72%, #8a5c14);
+  border: 1.5px solid #54380f;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  box-shadow: 0 2px 4px rgb(43 26 10 / 0.45);
+  color: #54380f;
+}
+.cf-keystone-icon { width: 5.2cqw; height: 5.2cqw; fill: currentColor; }
+/* Icone elemento incise sul legno ai lati: una per terra richiesta. */
+.cf-req {
+  position: absolute; z-index: 4; top: 50%;
+  transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 1.6cqw;
+  color: var(--el-accent);
+}
+.cf-req.left { left: -5.9cqw; }
+.cf-req.right { right: -5.9cqw; }
+.cf-el-icon {
+  width: 6cqw; height: 6cqw;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 1px rgb(43 26 10 / 0.75)) drop-shadow(0 -0.5px 0 rgb(255 230 170 / 0.5));
+}
+.cf-el-icon .icon-line { stroke: rgb(43 26 10 / 0.55); stroke-width: 1.6; stroke-linecap: round; }
+/* Copie nel mazzo (deckbuilder): targhetta legno sull'arco. */
+.cf-count {
+  position: absolute; z-index: 5;
+  top: 4.5cqw; right: 3.5cqw;
+  background: linear-gradient(180deg, #6f4726, #4c3013);
+  color: #ffe9b0;
+  border: 1.5px solid #e8c476;
+  border-radius: 999px; padding: 0.6cqw 3.2cqw;
+  font-size: clamp(0.62rem, 7.5cqw, 1rem); font-weight: 850;
+  box-shadow: 0 2px 5px rgb(43 26 10 / 0.5);
+}
+
+/* Box testo pergamena. */
+.cf-body {
+  position: relative; z-index: 2; flex: none;
+  display: flex; flex-direction: column; align-items: center; gap: 1.4cqw;
+  min-height: 28.5cqw;
+  margin-top: 2.2cqw;
+  padding: 2.2cqw 10.5cqw 6.6cqw; /* spazio per gli scudi agli angoli */
+  text-align: center;
+  background:
+    radial-gradient(80% 90% at 50% 0%, rgb(255 252 240 / 0.85), transparent 60%),
+    radial-gradient(40% 55% at 8% 96%, rgb(190 150 90 / 0.3), transparent 65%),
+    radial-gradient(36% 50% at 94% 88%, rgb(190 150 90 / 0.26), transparent 65%),
+    repeating-linear-gradient(0deg, rgb(150 115 65 / 0.05) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #f7e8c8 0%, #ecd9ae 100%);
+  border: 1.5px solid #97753f;
+  border-radius: 2.6cqw;
+  box-shadow:
+    inset 0 0 0 2.5px rgb(247 232 200 / 0.9),
+    inset 0 0 0 3.5px rgb(151 117 63 / 0.5),
+    0 2px 5px rgb(43 26 10 / 0.35);
+}
+.cf-meta {
+  display: inline-flex; align-items: center; gap: 1.6cqw;
+  font-size: clamp(0.58rem, 6.2cqw, 0.88rem);
+  color: #6b5433; text-transform: capitalize; font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.cf-meta-icon { width: 5cqw; height: 5cqw; fill: var(--gem); }
+.cf-meta-icon .icon-line { stroke: rgb(255 248 230 / 0.8); stroke-width: 1.6; stroke-linecap: round; }
+.cf-text {
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  font-size: clamp(0.66rem, 7.4cqw, 1.06rem);
+  line-height: 1.32;
+  color: #33240f;
+}
+
+/* Scudi attacco/vita/struttura con targhetta numero sotto (concept). */
+.cf-shield {
+  position: absolute; z-index: 5;
+  bottom: 1.6cqw;
+  width: 17.5cqw;
+  display: flex; flex-direction: column; align-items: center;
+  filter: drop-shadow(0 2px 3px rgb(43 26 10 / 0.5));
+}
+.cf-atk, .cf-structure { left: 2.2cqw; }
+/* senza targhetta numero: allineato allo scudo vita */
+.cf-structure { bottom: 6.7cqw; }
+.cf-hp { right: 2.2cqw; }
+.cf-shield-svg { width: 15.5cqw; height: auto; display: block; }
+.sh-fill { stroke: #54380f; stroke-width: 2.4; stroke-linejoin: round; }
+.cf-atk .sh-fill { fill: #d9a83e; }
+.cf-hp .sh-fill { fill: #b3402a; }
+.cf-structure .sh-fill { fill: #8a7a5c; }
+.sh-rim { stroke: rgb(255 240 200 / 0.7); stroke-width: 1.6; }
+.sh-shine { fill: rgb(255 255 255 / 0.2); }
+.sh-icon { fill: #fff3d4; stroke: rgb(84 56 15 / 0.65); stroke-width: 1; stroke-linejoin: round; }
+.sh-icon-dark { fill: #6e4a1c; }
+.cf-hp .sh-icon { fill: #ffe9d6; }
+.cf-plaque {
+  margin-top: -4.2cqw;
+  min-width: 11.5cqw;
+  padding: 0.4cqw 2.4cqw 0.8cqw;
+  text-align: center;
+  background: linear-gradient(180deg, #f7e8c8, #e2cb9c);
+  border: 1.5px solid #8a5a1d;
+  border-radius: 1.8cqw;
+  box-shadow: inset 0 0 0 2px rgb(255 248 230 / 0.75), 0 2px 4px rgb(43 26 10 / 0.45);
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  font-weight: 900; font-size: 8.6cqw; line-height: 1.05;
+  color: #7e1a0c;
+}
+.cf-atk .cf-plaque { color: #6e4a1c; }
+/* Badge evento: medaglione dorato centrale con targhetta. */
+.cf-event-badge {
+  position: absolute; z-index: 5;
+  bottom: 1.6cqw; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  filter: drop-shadow(0 2px 3px rgb(43 26 10 / 0.5));
+}
+.cf-event-svg {
+  width: 15cqw; height: 15cqw;
+  padding: 2.6cqw;
+  fill: #fff3d4;
+  background: radial-gradient(circle at 50% 36%, #f2cf7e, #d9a83e 62%, #8a5c14);
+  border: 0.8cqw solid #8a5a1d;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.5cqw #e8c476, inset 0 -2cqw 3cqw rgb(84 56 15 / 0.4);
+}
+.cf-event-badge .cf-plaque { font-size: 6.2cqw; color: #6e4a1c; }
+
+/* Carta piccola (mano a ventaglio, trascinamento): via il meta,
+   testo e nome relativamente più grandi, ornamenti alleggeriti. */
+@container (max-width: 8.5rem) {
+  .cf-meta { display: none; }
+  .cf-body { min-height: 0; padding: 2.4cqw 9.5cqw 7.6cqw; }
+  .cf-text { font-size: 8.2cqw; }
+  .cf-corner { width: 19cqw; height: 19cqw; opacity: 0.85; }
+  .cf-el-icon { width: 5.4cqw; height: 5.4cqw; }
+  .cf-req.left { left: -5.8cqw; }
+  .cf-req.right { right: -5.8cqw; }
+}
+/* Carta grande (dettaglio): ornamenti più presenti. */
+@container (min-width: 15rem) {
+  .cf-corner { width: 27cqw; height: 27cqw; }
+  .cf-body { padding-bottom: 8cqw; }
+}
+
+/* Dorso carta: stessa cornice legno, campo verde-acqua ad arco,
+   emblema esagono/albero/gemma (SVG da cardart.ts). */
+.card-back {
+  container-type: inline-size;
+  position: relative;
+  display: block; width: 100%; height: 100%;
+  border-radius: 6.5% / 4.6%;
+  border: 2px solid #3d2712;
+  background:
+    radial-gradient(ellipse 16% 7% at 12% 30%, rgb(43 26 10 / 0.35), transparent 70%),
+    repeating-linear-gradient(93deg, rgb(59 36 18 / 0.16) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(88deg, rgb(255 220 170 / 0.06) 0 2px, transparent 2px 11px),
+    linear-gradient(162deg, #a9743f 0%, #7c4f27 46%, #5d3a1e 82%, #7c4f27 100%);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 214 150 / 0.35),
+    inset 0 0 0 4px rgb(61 39 18 / 0.5),
+    inset 0 0 22px rgb(43 26 10 / 0.5),
+    0 3px 8px rgb(0 0 0 / 0.4);
+  overflow: hidden;
+}
+.card-back::before {
+  content: '';
+  position: absolute; inset: 6.5% 7.5%;
+  border-radius: 50% 50% 4cqw 4cqw / 24% 24% 4cqw 4cqw;
+  background:
+    radial-gradient(circle at 50% 42%, rgb(224 168 60 / 0.3) 0 32%, transparent 58%),
+    repeating-linear-gradient(45deg, rgb(247 236 210 / 0.05) 0 6px, transparent 6px 12px),
+    linear-gradient(168deg, #1d5a63 0%, #123a3a 58%, #0a2026 100%);
+  border: 1.5px solid #c9a13b;
+  box-shadow: inset 0 0 0 2.5px rgb(10 32 38 / 0.85), inset 0 0 0 4px rgb(201 161 59 / 0.55);
+}
+.card-back .cf-corner { width: 26cqw; height: 26cqw; }
+.cb-emblem {
+  position: absolute; z-index: 2;
+  left: 50%; top: 50%;
+  width: 60cqw; height: auto;
+  transform: translate(-50%, -52%);
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.5));
+}
+.cb-hex-line { fill: rgb(224 168 60 / 0.12); stroke: #e0a83c; stroke-width: 2.6; stroke-linejoin: round; }
+.cb-hex-line.inner { fill: none; stroke: rgb(224 168 60 / 0.55); stroke-width: 1.4; }
+.cb-canopy { fill: #7d9b5a; stroke: #2e4d2e; stroke-width: 1.6; }
+.cb-trunk { stroke: #a9743f; stroke-width: 4.6; stroke-linecap: round; }
+.cb-gem-shape { fill: #2e9fc9; stroke: #e8c476; stroke-width: 1.8; stroke-linejoin: round; }
+.discard-back { filter: saturate(0.45) brightness(0.82); }
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.2rem, 1fr));
+  gap: 0.7rem;
+  margin-top: 0.9rem;
+}
+/* Niente height:100% qui: con aspect-ratio sulla carta, l'altezza
+   percentuale stirerebbe la cornice (bug visto in QA visiva). */
+.grid-card { padding: 0; border: 0; background: transparent; text-align: left; width: 100%; }
+.grid-card .card-face { aspect-ratio: 5 / 7.2; height: auto; width: 100%; }
+.grid-card-wrap { display: flex; flex-direction: column; gap: 0.4rem; }
+.copy-controls {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--panel); color: var(--ink);
+  border: 2px solid var(--line); border-radius: 999px; padding: 0.2rem;
+  font-weight: 850;
+}
+.copy-controls button {
+  width: 2.2rem; height: 2.2rem; border-radius: 50%;
+  border: 2px solid var(--line); background: #fff7e0; color: var(--ink);
+  font-size: 1.15rem; font-weight: 900; line-height: 1;
+}
+
+.filters { display: grid; gap: 0.55rem; margin-top: 0.6rem; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.chip { padding: 0.45rem 0.8rem; border-radius: 999px; font-size: 0.92rem; }
+.sort-label { display: inline-flex; gap: 0.4rem; align-items: center; color: var(--muted); font-size: 0.9rem; font-weight: 700; }
+.sort-label select {
+  font: inherit; color: var(--ink); background: #fffaf0;
+  border: 2px solid var(--line); border-radius: 0.7rem; padding: 0.4rem 0.5rem;
+}
+.glossary-panel p { line-height: 1.5; margin: 0.4rem 0; }
+.glossary p { line-height: 1.5; margin: 0.4rem 0; color: var(--ink-soft); }
+
+/* ---------- mazzi ---------- */
+.deck-row {
+  display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap;
+  background: linear-gradient(180deg, var(--panel), var(--panel-2));
+  color: var(--ink);
+  border: 2px solid var(--line); border-left: 0.6rem solid var(--el, var(--accent));
+  border-radius: 1rem; padding: 0.85rem 1rem; margin-top: 0.6rem;
+}
+.deck-row-main { display: grid; gap: 0.15rem; flex: 1; min-width: 12rem; }
+.deck-row-main small { color: var(--ink-soft); }
+.deck-row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.deck-row-actions .ghost { color: var(--ink); }
+.import-panel textarea { margin-bottom: 0.2rem; }
+.curve {
+  display: flex; align-items: end; gap: 0.45rem;
+  height: 6.2rem; margin-top: 1rem;
+  border-bottom: 2px solid var(--line);
+}
+.curve-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: end; height: 100%; gap: 0.2rem; font-weight: 800; }
+.curve-bar { width: 100%; max-width: 2.4rem; min-height: 3px; background: var(--accent); border: 2px solid #b97f22; border-bottom: 0; border-radius: 0.4rem 0.4rem 0 0; }
+.curve-col small { color: var(--ink-soft); }
+.deck-summary { color: var(--ink-soft); }
+.edit-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.8rem; }
+.edit-actions .primary, .edit-actions .ghost { margin-top: 0; }
+#deck-code-out { margin-top: 0.7rem; }
+
+/* ---------- statistiche / impostazioni ---------- */
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; text-align: center; }
+.stat-grid div { background: #fff7e0; border: 2px solid var(--line); border-radius: 1rem; padding: 0.8rem 0.3rem; display: grid; gap: 0.15rem; }
+.stat-grid strong { font-size: 1.5rem; }
+.stat-grid small { color: var(--ink-soft); }
+.stat-row { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; line-height: 1.5; border-bottom: 1px solid var(--line); padding-bottom: 0.4rem; }
+.toggle-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  margin-top: 1.1rem; cursor: pointer;
+}
+.toggle-row span { display: grid; gap: 0.15rem; }
+.toggle-row small { color: var(--ink-soft); line-height: 1.4; }
+.toggle-row input { width: 1.6rem; height: 1.6rem; accent-color: #b97f22; flex: none; }
+
+/* ---------- partita ---------- */
+.game-top { display: flex; gap: 0.6rem; align-items: stretch; }
+.game-top .player-bar { flex: 1; }
+.player-bar {
+  display: flex; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap;
+  background: rgb(14 42 48 / 0.72);
+  border: 2px solid rgb(247 236 210 / 0.22);
+  border-left: 0.55rem solid var(--owner, var(--accent));
+  border-radius: 1rem; padding: 0.55rem 0.85rem; margin-top: 0.55rem;
+  font-weight: 750;
+}
+.game-top .player-bar { margin-top: 0; }
+.player-bar.active { border-color: var(--owner, var(--accent)); background: rgb(24 62 66 / 0.9); }
+.pb-name small { color: var(--muted); font-weight: 600; }
+.pb-stats { font-variant-numeric: tabular-nums; }
+
+.board3d {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 4.6;
+  max-height: 47dvh;
+  margin-top: 0.55rem;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  border: 2px solid rgb(247 236 210 / 0.25);
+  background: linear-gradient(180deg, #f2c98a 0%, #7fb5a8 45%, #1d5a63 100%);
+  touch-action: none;
+}
+.board3d canvas { display: block; width: 100%; height: 100%; }
+@media (min-width: 48rem) { .board3d { aspect-ratio: 4 / 3.4; } }
+
+.board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 7.5 / 9.6;
+  margin-top: 0.55rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, #2a6b74, #17454f);
+  border: 2px solid rgb(247 236 210 / 0.25);
+}
+.hex {
+  position: absolute;
+  width: 13.33%;
+  aspect-ratio: 1 / 1.08;
+  transform: translateY(-4%);
+  border: 2px solid rgb(0 0 0 / 0.28);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  color: #fff; padding: 0;
+  display: grid; place-items: center;
+}
+.hex.target-land { outline: 3px solid #8fd49a; outline-offset: -6px; }
+.hex.target-summon { outline: 3px solid var(--accent); outline-offset: -6px; }
+.hex.target-move { outline: 3px solid #7cc7e8; outline-offset: -6px; }
+.hex.target-attack, .hex.target-event { outline: 3px solid #ff8a6b; outline-offset: -6px; }
+.hex.selected { outline: 3px solid #fff; outline-offset: -6px; }
+.cell-emoji { font-size: clamp(1.05rem, 5.4vw, 1.7rem); line-height: 1; }
+.token { position: relative; display: grid; place-items: center; width: 78%; aspect-ratio: 1; border-radius: 50%; background: rgb(255 248 230 / 0.92); border: 3px solid var(--owner); }
+.token.spent { opacity: 0.55; filter: saturate(0.5); }
+.badge { position: absolute; font-size: 0.66rem; font-weight: 900; background: #2e2418; color: #ffe9b0; border-radius: 999px; padding: 0.05rem 0.32rem; }
+.atk-badge { left: -0.45rem; bottom: -0.3rem; }
+.hp-badge { right: -0.45rem; bottom: -0.3rem; }
+.shield-badge { top: -0.45rem; right: -0.45rem; }
+.owner-dot { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); width: 0.55rem; height: 0.55rem; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.4); }
+
+.detail {
+  display: flex; gap: 0.8rem; align-items: start; justify-content: space-between;
+  background: linear-gradient(180deg, var(--panel), var(--panel-2));
+  color: var(--ink);
+  border: 2px solid var(--line); border-radius: 1rem;
+  padding: 0.8rem 1rem; margin-top: 0.6rem;
+}
+.detail p { margin: 0.3rem 0 0; line-height: 1.45; }
+.detail .hint { color: var(--ink-soft); }
+.detail-cost { color: var(--ink-soft); font-weight: 750; }
+.detail-actions { display: flex; flex-direction: column; gap: 0.4rem; flex: none; }
+.detail-actions .ghost { color: var(--ink); }
+
+.land-actions {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; margin-top: 0.6rem;
+}
+.land-actions button {
+  padding: 0.65rem 0.25rem;
+  background: var(--panel); color: var(--ink);
+  border: 2px solid var(--line); border-radius: 0.9rem;
+  font-weight: 800; font-size: 0.92rem;
+}
+.land-actions.pending, .land-actions.done {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.8rem;
+  background: rgb(14 42 48 / 0.72);
+  border: 2px dashed rgb(247 236 210 / 0.4);
+  border-radius: 1rem; padding: 0.65rem 0.9rem; line-height: 1.4;
+}
+.land-actions.done { color: var(--muted); justify-content: center; }
+
+/* Dorsi avversario in alto, leggermente a ventaglio. */
+.opp-hand {
+  position: relative;
+  display: flex; justify-content: center; align-items: flex-start;
+  height: 3.1rem;
+  margin-top: 0.35rem;
+  pointer-events: none;
+}
+.opp-back {
+  position: relative;
+  flex: none;
+  width: 2.05rem; height: 2.95rem;
+  margin-left: -0.85rem;
+  font-size: 0.62rem;
+  transform: translateY(var(--dy, 0)) rotate(var(--rot, 0deg));
+  z-index: var(--z, 1);
+}
+.opp-back:first-child { margin-left: 0; }
+.opp-count {
+  position: absolute; right: 0.2rem; top: 50%; transform: translateY(-50%);
+  background: rgb(14 42 48 / 0.8);
+  border: 1.5px solid rgb(247 236 210 / 0.35);
+  border-radius: 999px; padding: 0.15rem 0.6rem;
+  font-weight: 800; font-size: 0.9rem;
+}
+.opp-empty { color: var(--muted); font-size: 0.9rem; align-self: center; }
+
+/* Gemme energia nelle barre giocatore. */
+.pb-energy { display: inline-flex; align-items: center; gap: 0.35rem; }
+.gems { display: inline-flex; gap: 2px; align-items: center; }
+.gem {
+  width: 0.62rem; height: 0.62rem;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  border: 1.5px solid #123a52;
+}
+.gem.full { background: linear-gradient(145deg, #9be7f2, #2e9fc9 60%, #1d5a8a); box-shadow: 0 0 5px rgb(84 200 232 / 0.65); }
+.gem.empty { background: rgb(247 236 210 / 0.14); border-color: rgb(247 236 210 / 0.4); }
+.gems-num { font-variant-numeric: tabular-nums; }
+@media (max-width: 30rem) { .gem { width: 0.5rem; height: 0.5rem; } }
+
+/* Mano a ventaglio con mazzo e scarti ai lati. */
+.hand-zone {
+  display: flex; align-items: flex-end; gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+.pile {
+  flex: none;
+  width: 2.7rem;
+  display: flex; flex-direction: column; align-items: center; gap: 0.12rem;
+  color: var(--muted);
+  font-size: 0.72rem; font-weight: 700;
+  padding-bottom: 0.35rem;
+}
+.pile .card-back { width: 2.15rem; height: 3.1rem; font-size: 0.62rem; }
+.pile-count {
+  margin-top: -1.15rem; z-index: 1;
+  background: #2e2418; color: #ffe9b0;
+  border: 1.5px solid #c9b183; border-radius: 999px;
+  padding: 0.02rem 0.5rem; font-weight: 900; font-size: 0.85rem;
+}
+.pile-empty { opacity: 0.45; }
+.hand {
+  position: relative;
+  flex: 1;
+  height: 10.2rem;
+  container-type: inline-size;
+  --sp: min(3.7rem, calc(70cqw / max(var(--n) - 1, 1)));
+}
+.hand-card {
+  position: absolute;
+  left: 50%;
+  bottom: 0.15rem;
+  width: clamp(5.6rem, 25vw, 7.5rem);
+  aspect-ratio: 5 / 7.2;
+  padding: 0; border: 0; background: transparent;
+  z-index: var(--z, 1);
+  transform-origin: 50% 92%;
+  transform: translate(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * var(--sp) + var(--spread, 0rem)), var(--dy, 0rem)) rotate(var(--rot, 0deg));
+  transition: transform 0.3s cubic-bezier(0.34, 1.45, 0.64, 1), opacity 0.2s ease;
+  touch-action: none; /* il drag segue il dito senza scrollare la pagina */
+  -webkit-touch-callout: none;
+}
+.hand-card .card-face { box-shadow: var(--frame-inset), 0 0.55rem 1.1rem rgb(0 0 0 / 0.45); }
+.hand-card.playable .card-face { box-shadow: 0 0 0 3px rgb(224 168 60 / 0.9), var(--frame-inset), 0 0.55rem 1.1rem rgb(0 0 0 / 0.45); }
+.hand-card.unplayable { filter: saturate(0.55) brightness(0.82); }
+.hand-card.near-left { --spread: -0.85rem; }
+.hand-card.near-right { --spread: 0.85rem; }
+.hand-card.selected {
+  z-index: 25;
+  transform: translate(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * var(--sp)), calc(var(--dy, 0rem) - 1.7rem)) rotate(0deg) scale(1.16);
+}
+.hand-card.selected .card-face { box-shadow: 0 0 0 3px #fff, var(--frame-inset), 0 0.9rem 1.5rem rgb(0 0 0 / 0.5); }
+/* Sollevamento hover/tocco/focus: si raddrizza e si ingrandisce per leggerla. */
+.hand-card.lifted, .hand-card:focus-visible {
+  z-index: 40;
+  transform: translate(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * var(--sp)), calc(var(--dy, 0rem) - 3.1rem)) rotate(0deg) scale(1.48);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hand-card:hover:not(:disabled) {
+    z-index: 40;
+    transform: translate(calc(-50% + (var(--i) - (var(--n) - 1) / 2) * var(--sp)), calc(var(--dy, 0rem) - 3.1rem)) rotate(0deg) scale(1.48);
+  }
+}
+.hand-card.drag-source { opacity: 0.18; }
+.hand-card.just-drawn { animation: draw-in 0.55s cubic-bezier(0.34, 1.3, 0.64, 1) both; animation-delay: var(--draw-delay, 0ms); }
+@keyframes draw-in {
+  from { translate: 46vw -1.5rem; rotate: 18deg; opacity: 0; }
+  to { translate: 0 0; rotate: 0deg; opacity: 1; }
+}
+.empty-hand { color: var(--muted); text-align: center; padding-top: 3.5rem; }
+
+/* Carta trascinata / giocata: clone sopra tutto, segue il dito. */
+.drag-ghost {
+  position: fixed; left: 0; top: 0;
+  aspect-ratio: 5 / 7.2;
+  z-index: 90;
+  pointer-events: none;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 1.1rem 1.3rem rgb(0 0 0 / 0.55));
+}
+.drag-ghost .card-face { box-shadow: 0 0 0 2px rgb(255 248 230 / 0.85), var(--frame-inset); }
+.drag-ghost.over-board .card-face { box-shadow: 0 0 0 3px rgb(124 199 232 / 0.9), var(--frame-inset); }
+.drag-ghost.over-legal .card-face { box-shadow: 0 0 0 4px #8fd49a, var(--frame-inset), 0 0 1.6rem rgb(143 212 154 / 0.85); }
+.drag-ghost.returning { transition: transform 0.4s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.drag-ghost.dissolving { transition: transform 0.45s ease-in, opacity 0.45s ease-in, filter 0.45s ease-in; opacity: 0; filter: blur(3px) brightness(1.5); }
+.hex.drag-hover { outline: 4px solid #8fd49a; outline-offset: -6px; }
+
+.game-actions { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 0.5rem; margin-top: 0.5rem; }
+.game-actions .primary, .game-actions .ghost { margin-top: 0; }
+.last-log { color: var(--muted); line-height: 1.45; margin: 0.6rem 0 0; }
+.log {
+  max-height: 11rem; overflow-y: auto;
+  background: rgb(10 32 38 / 0.8);
+  border: 2px solid rgb(247 236 210 / 0.2);
+  border-radius: 1rem; padding: 0.8rem 0.8rem 0.8rem 2rem;
+  line-height: 1.55; color: var(--cream);
+}
+
+/* ---------- overlay / tutorial ---------- */
+.overlay {
+  position: fixed; inset: 0; z-index: 40;
+  display: grid; place-items: center;
+  padding: 1rem;
+  background: rgb(8 24 28 / 0.66);
+  overflow-y: auto;
+}
+.overlay.solid { background: #0e2a30; }
+.sheet {
+  width: min(30rem, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  background: linear-gradient(180deg, var(--panel), var(--panel-2));
+  color: var(--ink);
+  border: 2px solid var(--line); border-radius: 1.4rem;
+  padding: 1.3rem;
+  box-shadow: 0 1.4rem 3rem rgb(0 0 0 / 0.45);
+}
+.sheet.center { text-align: center; }
+.sheet h2 { margin-top: 0; }
+.sheet p, .sheet li { line-height: 1.55; }
+.pass-emoji { font-size: 3rem; margin: 0.2rem 0; }
+.card-sheet .card-face { aspect-ratio: 5 / 7.2; width: min(19rem, 82vw); margin: 0 auto; }
+
+.tutorial {
+  position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 35;
+  width: min(32rem, calc(100% - 1.6rem));
+  background: linear-gradient(180deg, #fff8e6, var(--panel));
+  color: var(--ink);
+  border: 2px solid #b97f22; border-radius: 1.2rem;
+  padding: 1rem 1.1rem;
+  box-shadow: 0 1.2rem 2.6rem rgb(0 0 0 / 0.45);
+}
+.tutorial p { margin: 0.3rem 0 0; line-height: 1.5; }
+.tutorial-step { font-size: 0.8rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: #b97f22; margin: 0; }
+.tutorial-actions { display: flex; justify-content: space-between; gap: 0.6rem; margin-top: 0.8rem; }
+.tutorial-actions .ghost { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-card, .drag-ghost.returning, .drag-ghost.dissolving { transition: none; }
+  .hand-card.just-drawn { animation: none; }
+}
+html.no-motion .hand-card,
+html.no-motion .drag-ghost.returning,
+html.no-motion .drag-ghost.dissolving { transition: none; }
+html.no-motion .hand-card.just-drawn { animation: none; }
+
+/* ---------- selettore lingua EN/IT ---------- */
+.lang-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-top: 0.9rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.25);
+}
+.lang-switch button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+.lang-switch button.selected {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+fieldset .lang-switch { margin-top: 0.2rem; }

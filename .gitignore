@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+
+# Screenshot QA visiva locale (pesanti, rigenerabili)
+qa/

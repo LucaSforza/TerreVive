@@ -1,0 +1,32 @@
+{
+  "background_color": "#0D2F33",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "description": "A card game on hexagonal lands: build your islets on the sea at sunset, summon creatures and reach the enemy god. Against the AI or with a friend on the same device, even offline.",
+  "dir": "ltr",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icons/icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "icons/icon-maskable.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "./",
+  "lang": "en",
+  "name": "Terre Vive",
+  "orientation": "any",
+  "scope": "./",
+  "short_name": "Terre Vive",
+  "start_url": "./",
+  "theme_color": "#0D2F33"
+}

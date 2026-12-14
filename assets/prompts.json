@@ -1,0 +1,634 @@
+{
+  "descrizione": "Prompt per le illustrazioni delle carte di Terre Vive. Per completare una carta: genera l'immagine dal suo prompt (480x600), salvala come src/assets/cards/<id>.webp e cambia stato in 'fatta'. Il gioco la mostra automaticamente (src/cardart.ts), senza modifiche al codice.",
+  "stile": "warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border",
+  "formato": {
+    "larghezza": 480,
+    "altezza": 600,
+    "formato_file": "webp",
+    "cartella": "src/assets/cards/",
+    "nome_file": "<id>.webp"
+  },
+  "carte": [
+    {
+      "id": "n-recluta",
+      "nome": "Recluta Errante",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-recluta.webp",
+      "prompt": "a cheerful young wandering recruit with a wooden practice sword, patched cloak and oversized backpack setting off on a country road at dawn, rolling green hills behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-guardiano",
+      "nome": "Guardiano del Ponte",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-guardiano.webp",
+      "prompt": "a stout friendly bridge guardian with a big round shield and lantern standing on a small stone bridge over a stream, village rooftops behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-falco",
+      "nome": "Falco Messaggero",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-falco.webp",
+      "prompt": "a swift messenger falcon with a tiny scroll tube tied to its leg soaring over patchwork fields and a winding river, bright morning sky, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-arciere",
+      "nome": "Arciere di Frontiera",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-arciere.webp",
+      "prompt": "a frontier archer in a hooded green cloak drawing a longbow on a wooden watch platform, pine forest and distant mountains behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-bruto",
+      "nome": "Bruto delle Colline",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-bruto.webp",
+      "prompt": "a big gentle hill brute with huge arms and a small flower tucked behind one ear, standing among boulders and wildflowers on a grassy hill, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-saggia",
+      "nome": "Saggia Viandante",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-saggia.webp",
+      "prompt": "a wise elderly wandering sage with a tall staff, round spectacles and a satchel of scrolls walking a forest path, soft light through the trees, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-cavaliere",
+      "nome": "Cavaliere del Vespro",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-cavaliere.webp",
+      "prompt": "a knight in polished armor with a flowing rose-gold cape and banner galloping on a brown horse across a grassy plain at dusk, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-colosso",
+      "nome": "Colosso di Pietra",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-colosso.webp",
+      "prompt": "a colossal moss-covered stone giant with glowing green cracks and ferns on its shoulders, emerging from mist in an ancient forest, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-torre",
+      "nome": "Torre di Guardia",
+      "elemento": "neutra",
+      "tipo": "struttura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-torre.webp",
+      "prompt": "a cozy stone watchtower with a warm lit window, banners and a small garden at its base, on a green hill at golden hour, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-rifornimenti",
+      "nome": "Rifornimenti",
+      "elemento": "neutra",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-rifornimenti.webp",
+      "prompt": "a pile of adventure supplies: backpack, bedroll, bread, cheese, apples and a map spread on a checkered cloth, campfire glow, forest clearing behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-pozione",
+      "nome": "Pozione di Vigore",
+      "elemento": "neutra",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-pozione.webp",
+      "prompt": "a glowing green vigor potion in a round glass flask with cork and twine, bubbles and sparkles rising, apothecary herbs and mortar on a wooden table, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-allenamento",
+      "nome": "Allenamento Duro",
+      "elemento": "neutra",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-allenamento.webp",
+      "prompt": "a determined young trainee lifting a heavy stone and doing push-ups beside training dummies at sunrise in a grassy yard, dust in the warm light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-mercato",
+      "nome": "Mercato Itinerante",
+      "elemento": "neutra",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-mercato.webp",
+      "prompt": "a colorful itinerant market cart with striped canopy, crates of fruit, fabrics and trinkets, lanterns hanging, village square at golden hour, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-imp",
+      "nome": "Imp di Brace",
+      "elemento": "fuoco",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-imp.webp",
+      "prompt": "a mischievous little ember imp with tiny horns and a flame tail grinning and hopping between glowing coals, volcanic rocks behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-lanciere",
+      "nome": "Lanciere di Magma",
+      "elemento": "fuoco",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-lanciere.webp",
+      "prompt": "a magma lancer warrior in dark basalt armor holding a spear of molten lava, standing on cracked volcanic ground with lava streams behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-draghetto",
+      "nome": "Draghetto di Cenere",
+      "elemento": "fuoco",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-draghetto.webp",
+      "prompt": "a cute baby ash-grey dragon with glowing ember-orange wing membranes perched on a charred branch, sparks drifting in smoky air, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-fenice",
+      "nome": "Fenice Giovane",
+      "elemento": "fuoco",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-fenice.webp",
+      "prompt": "a cute young phoenix chick with huge orange-gold wings spread wide, hovering above a volcanic crater with lava and embers, volcanoes and dawn sky behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-golem",
+      "nome": "Golem di Lava",
+      "elemento": "fuoco",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-golem.webp",
+      "prompt": "a hulking golem of black volcanic rock with glowing orange lava cracks across its body, striding through an ash plain with a volcano behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-forgia",
+      "nome": "Forgia Ardente",
+      "elemento": "fuoco",
+      "tipo": "struttura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-forgia.webp",
+      "prompt": "a blazing stone forge with a roaring furnace mouth, anvil, hammer and sparks flying, built into black volcanic rock at dusk, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-eruzione",
+      "nome": "Eruzione Minore",
+      "elemento": "fuoco",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-eruzione.webp",
+      "prompt": "a small volcano erupting with a fountain of lava and glowing rocks against a dramatic orange sky, ash clouds and embers, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-scintille",
+      "nome": "Pioggia di Scintille",
+      "elemento": "fuoco",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-scintille.webp",
+      "prompt": "a magical rain of golden sparks and embers falling over a dark volcanic landscape, swirling in warm wind currents, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-ondina",
+      "nome": "Ondina",
+      "elemento": "acqua",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-ondina.webp",
+      "prompt": "a playful water sprite girl with flowing hair made of water and a dress of foam, dancing on a wave crest, sea cliffs and morning light behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-tartaruga",
+      "nome": "Tartaruga Corazzata",
+      "elemento": "acqua",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-tartaruga.webp",
+      "prompt": "a huge armored sea turtle with colorful corals and anemones growing on its shell, swimming underwater among small fish and sun rays, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-serpente",
+      "nome": "Serpente di Corrente",
+      "elemento": "acqua",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-serpente.webp",
+      "prompt": "a sleek teal current serpent with fin-like frills swimming in a fast swirling river current between mossy rocks, splashes and foam, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-maga",
+      "nome": "Maga delle Maree",
+      "elemento": "acqua",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-maga.webp",
+      "prompt": "a tide mage woman in flowing blue robes holding a staff topped with a pearl orb, stylized swirling ocean waves curling around her, sea cliffs behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-leviatano",
+      "nome": "Leviatano Giovane",
+      "elemento": "acqua",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-leviatano.webp",
+      "prompt": "a young friendly blue sea serpent leviathan rising in an S-curve from turquoise waves, misty sea cliffs behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-faro",
+      "nome": "Faro delle Nebbie",
+      "elemento": "acqua",
+      "tipo": "struttura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-faro.webp",
+      "prompt": "a small lighthouse on a rocky islet in gentle fog, warm beam of light sweeping over calm teal sea at dusk, gulls circling, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-getto",
+      "nome": "Getto Gelido",
+      "elemento": "acqua",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-getto.webp",
+      "prompt": "a magical jet of icy water bursting upward with frost crystals and frozen droplets, arctic rocks and pale blue sky behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-marea",
+      "nome": "Marea Ristoratrice",
+      "elemento": "acqua",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-marea.webp",
+      "prompt": "a gentle restorative tide wave curling over a sandy shore with glowing foam, seashells and starfish, soft sunrise light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-orso",
+      "nome": "Cucciolo d\\u2019Orso",
+      "elemento": "natura",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-orso.webp",
+      "prompt": "an adorable brown bear cub standing on hind legs sniffing a butterfly, in a sunlit forest clearing with berries and ferns, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-driade",
+      "nome": "Driade",
+      "elemento": "natura",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-driade.webp",
+      "prompt": "a gentle dryad with leaf-green hair and bark-patterned dress emerging from a young tree, sprouting leaves and flowers around her, forest light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-cinghiale",
+      "nome": "Cinghiale Selvaggio",
+      "elemento": "natura",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-cinghiale.webp",
+      "prompt": "a wild boar with big tusks charging through ferns and fallen leaves in an autumn forest, dust and leaves flying, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-lupo",
+      "nome": "Lupo Alfa",
+      "elemento": "natura",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-lupo.webp",
+      "prompt": "a majestic grey alpha wolf howling on a mossy rock in a sunlit pine forest, mushrooms and ferns around, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-albero",
+      "nome": "Antico Albero",
+      "elemento": "natura",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-albero.webp",
+      "prompt": "an ancient wise tree with a kind old bearded face in its bark, glowing mushrooms and fireflies at its roots, sunlit forest, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-bosco",
+      "nome": "Bosco Sacro",
+      "elemento": "natura",
+      "tipo": "struttura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-bosco.webp",
+      "prompt": "a sacred forest grove with a circle of ancient trees, glowing mushrooms, a small stone altar and shafts of golden light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-crescita",
+      "nome": "Crescita Rigogliosa",
+      "elemento": "natura",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-crescita.webp",
+      "prompt": "a magical burst of lush growth: vines, huge leaves and blooming flowers sprouting rapidly from rich soil, butterflies and morning light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-radici",
+      "nome": "Radici Avvinghianti",
+      "elemento": "natura",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-radici.webp",
+      "prompt": "thick gnarled roots bursting from the forest floor and wrapping around a boulder, moss and small mushrooms, dramatic green light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-scorpione",
+      "nome": "Scorpione delle Sabbie",
+      "elemento": "deserto",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-scorpione.webp",
+      "prompt": "a golden sand scorpion with raised stinger and big claws on rippled dunes, small cacti and warm sunset light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-nomade",
+      "nome": "Nomade Arciere",
+      "elemento": "deserto",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-nomade.webp",
+      "prompt": "a desert nomad archer in layered sand-colored robes drawing a curved bow atop a dune, caravan tents and oasis palms far behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-predone",
+      "nome": "Predone del Miraggio",
+      "elemento": "deserto",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-predone.webp",
+      "prompt": "a hooded desert raider with face wrapped in cloth and flowing cloak leaping across dunes with a curved dagger, sunset over the sand sea, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-golem",
+      "nome": "Golem di Arenaria",
+      "elemento": "deserto",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-golem.webp",
+      "prompt": "a sandstone golem with carved hieroglyph-like patterns and a glowing amber core in its chest, standing among desert ruins at sunset, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-sfinge",
+      "nome": "Sfinge Minore",
+      "elemento": "deserto",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-sfinge.webp",
+      "prompt": "a small golden winged sphinx with a serene human face and striped headdress resting on ancient stone ruins, desert dunes and sunset behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-oasi",
+      "nome": "Oasi Nascosta",
+      "elemento": "deserto",
+      "tipo": "struttura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-oasi.webp",
+      "prompt": "a hidden desert oasis with palm trees, a clear turquoise pond, reeds and ancient stones, dunes all around at golden hour, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-tesoro",
+      "nome": "Tesoro Sepolto",
+      "elemento": "deserto",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-tesoro.webp",
+      "prompt": "a half-buried treasure chest spilling gold coins and gems in the sand, an old map and shovel beside it, desert sunset, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-tempesta",
+      "nome": "Tempesta di Sabbia",
+      "elemento": "deserto",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-tempesta.webp",
+      "prompt": "a towering sandstorm wall sweeping over desert dunes and ruins, swirling golden sand against a dramatic sky, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-alchimista",
+      "nome": "Alchimista Errante",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-alchimista.webp",
+      "prompt": "a wandering alchemist with a portable alembic backpack, bubbling colored flasks and a soot-stained cloak on a country road, herbs and bottles clinking, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-bardo",
+      "nome": "Bardo delle Terre",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-bardo.webp",
+      "prompt": "a cheerful bard with a lute and feathered cap singing on a grassy hill, musical notes and leaves swirling in warm wind, village festival behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-cacciatore",
+      "nome": "Cacciatore di Bestie",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-cacciatore.webp",
+      "prompt": "a beast hunter with a crossbow, fur cloak and trophy antlers tracking huge footprints through a misty forest, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "n-regina",
+      "nome": "Regina delle Isole",
+      "elemento": "neutra",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/n-regina.webp",
+      "prompt": "a majestic queen of floating isles with a golden crown, flowing white and gold gown and small wings, hovering above sea islets at sunset, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-salamandra",
+      "nome": "Salamandra di Brace",
+      "elemento": "fuoco",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-salamandra.webp",
+      "prompt": "a cute ember salamander with glowing orange spots and a flame-tipped tail curled on black volcanic rocks, sparks rising, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-piromante",
+      "nome": "Piromante",
+      "elemento": "fuoco",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-piromante.webp",
+      "prompt": "a pyromancer in red robes juggling three fireballs above open palms, ember sparks and a volcanic crater behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-fenice-antica",
+      "nome": "Fenice Antica",
+      "elemento": "fuoco",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-fenice-antica.webp",
+      "prompt": "a majestic ancient phoenix with huge golden-red wings and long flowing tail feathers rising from ashes above a volcano at dawn, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-vulcano-vivo",
+      "nome": "Vulcano Vivo",
+      "elemento": "fuoco",
+      "tipo": "struttura",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-vulcano-vivo.webp",
+      "prompt": "a living volcano with a sleepy stone face in its slope, lava trickling like a beard, smoke puffs and glowing cracks, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "f-lama-brace",
+      "nome": "Lama di Brace",
+      "elemento": "fuoco",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/f-lama-brace.webp",
+      "prompt": "a magical ember blade sword wreathed in flames stuck in cracked volcanic ground, sparks and heat shimmer, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-sirena",
+      "nome": "Sirena",
+      "elemento": "acqua",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-sirena.webp",
+      "prompt": "a gentle siren with teal hair and a shimmering scaled tail singing on sea rocks, musical ripples and gulls over turquoise waves, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-kraken",
+      "nome": "Kraken",
+      "elemento": "acqua",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-kraken.webp",
+      "prompt": "a colossal friendly kraken with huge curling tentacles rising from stormy turquoise sea around a tiny lighthouse rock, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-guardiano-marea",
+      "nome": "Guardiano di Marea",
+      "elemento": "acqua",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-guardiano-marea.webp",
+      "prompt": "a sturdy tide guardian crab knight with a coral shield and barnacle armor standing in shallow surf, waves breaking behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-fontana",
+      "nome": "Fontana di Luna",
+      "elemento": "acqua",
+      "tipo": "struttura",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-fontana.webp",
+      "prompt": "a moonlit stone fountain with glowing blue water arcs and lily pads, crescent moon and fireflies in a night garden, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "a-ondata",
+      "nome": "Ondata",
+      "elemento": "acqua",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/a-ondata.webp",
+      "prompt": "a huge curling ocean surge wave with white foam crest sweeping toward the viewer, spray and sea cliffs, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-cervo",
+      "nome": "Cervo Fiorito",
+      "elemento": "natura",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-cervo.webp",
+      "prompt": "a blooming stag with flowers and vines growing from its antlers leaping through a sunlit meadow, petals in the air, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-madre-foresta",
+      "nome": "Madre della Foresta",
+      "elemento": "natura",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-madre-foresta.webp",
+      "prompt": "a great mother bear with moss and flowers in her fur sheltering two cubs in an ancient sunlit forest clearing, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-spirito-foglia",
+      "nome": "Spirito Foglia",
+      "elemento": "natura",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-spirito-foglia.webp",
+      "prompt": "a tiny leaf spirit with translucent green leaf wings hovering above a sprouting seedling, morning dew and forest light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-semi",
+      "nome": "Semi Magici",
+      "elemento": "natura",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-semi.webp",
+      "prompt": "glowing magic seeds sprouting instant vines, leaves and flowers from rich soil, butterflies and golden light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "v-tasso",
+      "nome": "Tasso Corazzato",
+      "elemento": "natura",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/v-tasso.webp",
+      "prompt": "a stout armored badger wearing a bark-and-metal breastplate and tiny helmet standing guard in a fern forest, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-ginn",
+      "nome": "Ginn della Lampada",
+      "elemento": "deserto",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-ginn.webp",
+      "prompt": "a smiling lamp djinn with a golden turban emerging in blue smoke from an ornate brass lamp above desert dunes at dusk, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-sciacallo",
+      "nome": "Sciacallo Dorato",
+      "elemento": "deserto",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-sciacallo.webp",
+      "prompt": "a swift golden jackal with ornate collar sprinting across rippled dunes, sand spraying, sunset behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-custode",
+      "nome": "Custode del Tesoro",
+      "elemento": "deserto",
+      "tipo": "creatura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-custode.webp",
+      "prompt": "a treasure keeper in layered robes with a huge ring of keys guarding a half-buried chest in desert ruins, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-miraggio",
+      "nome": "Miraggio",
+      "elemento": "deserto",
+      "tipo": "evento",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-miraggio.webp",
+      "prompt": "a shimmering desert mirage of a palm oasis reflected in heat haze above hot dunes, wavy distorted light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    },
+    {
+      "id": "d-obelisco",
+      "nome": "Obelisco di Arenaria",
+      "elemento": "deserto",
+      "tipo": "struttura",
+      "stato": "fatta",
+      "file": "src/assets/cards/d-obelisco.webp",
+      "prompt": "a tall sandstone obelisk carved with sun symbols standing among desert ruins, long shadows at golden hour, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
+    }
+  ]
+}
