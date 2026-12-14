@@ -2,7 +2,7 @@
 // it reaches the engine or the UI, mutual quick-match challenges resolve to
 // exactly one host, and a reconnecting guest cannot swap its deck.
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildDeck } from '../src/cards';
+import { buildDeck } from '../src/model/cards';
 import { LobbyClient, type LobbyPlayer } from '../src/net/lobby';
 import {
   GAME_VERSION,

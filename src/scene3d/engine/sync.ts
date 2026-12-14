@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import {
   COLS, ROWS, GOD_POS, WELLS, neighbors, wellCharged, effectiveAtk,
   type GameState, type Creature,
-} from '../../engine';
-import { CARD_BY_ID } from '../../cards';
+} from '../../model/engine';
+import { CARD_BY_ID } from '../../model/cards';
 import type { SceneContext } from '../shared/context';
 import { TOP_Y, OWNER_COLORS, HIGHLIGHT_COLORS, HIGHLIGHT_PRIORITY, ELEMENT_PALETTE } from '../shared/constants';
 import { clamp, lerp, easeOutCubic, easeInCubic, easeOutBack, easeInOut, cellPos, cellKey } from '../shared/math';
 import { FALLBACK_DEF } from '../shared/sprites';
-import type { SceneHighlight, LandRec, CreatureRec, HighlightRec } from '../shared/types';
+import type { SceneHighlight, SceneElixirHarvest, LandRec, CreatureRec, HighlightRec } from '../shared/types';
 import { buildLandGroup } from '../models/land';
 import { buildWell } from '../models/well';
 import { buildGodGroup } from '../models/god';
@@ -161,7 +161,12 @@ export function createSync(ctx: SceneContext) {
   // ----- diff-based update -----
   function update(
     state: GameState,
-    opts: { highlights: SceneHighlight[]; flipped: boolean; animations: boolean },
+    opts: {
+      highlights: SceneHighlight[];
+      flipped: boolean;
+      animations: boolean;
+      elixirHarvests?: SceneElixirHarvest[];
+    },
   ): void {
     if (ctx.disposed) return;
     ctx.animationsEnabled = opts.animations;
@@ -584,11 +589,29 @@ export function createSync(ctx: SceneContext) {
         visual.setCharged(charged);
         continue;
       }
+      // Immediate harvest event for this well (adjacency created this update,
+      // or recharge + harvest at turn start, where the charged diff is
+      // net-zero): the dome drains while a ribbon of elixir pours into the
+      // collecting creature, which absorbs it (+1, then the HUD gauge).
+      const harvest = (opts.elixirHarvests ?? []).find((h) => h.col === well.col && h.row === well.row);
+      if (harvest && !charged) {
+        rec.charged = false;
+        if (animate) {
+          visual.setCharged(true); // orb present (recharged) before it flies off
+          visual.drain(1.0);
+          const target = cellPos(harvest.targetCol, harvest.targetRow);
+          target.y = TOP_Y + 0.75;
+          ctx.playHarvest(visual.spout.clone(), target, harvest.owner, `${well.col}-${well.row}`);
+        } else {
+          visual.setCharged(false);
+        }
+        continue;
+      }
       if (charged === rec.charged) continue;
       rec.charged = charged;
       if (!charged) {
-        // Harvest: the dome drains while a ribbon of elixir pours into the
-        // adjacent creature, which absorbs it (+1, then the HUD gauge).
+        // Charged diff without an explicit event (e.g. state replaced):
+        // same drain animation towards the adjacent collector.
         const targetCell = collector ?? { col: well.col, row: well.row, owner: state.turn };
         const target = cellPos(targetCell.col, targetCell.row);
         target.y = TOP_Y + 0.75;

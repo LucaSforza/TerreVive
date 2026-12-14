@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { evaluatePosition, takeAiTurn, type Difficulty } from '../src/ai';
-import { CARD_BY_ID, type Element } from '../src/cards';
-import { createGame, type GameState } from '../src/engine';
+import { evaluatePosition, takeAiTurn, type Difficulty } from '../src/model/ai';
+import { CARD_BY_ID, type Element } from '../src/model/cards';
+import { createGame, type GameState } from '../src/model/engine';
 
 function simulate(
   a: Element,

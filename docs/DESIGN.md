@@ -185,7 +185,9 @@ Every animation answers "what just happened?" and lasts the minimum necessary:
 - attack: lunge towards the target and back; damage number that rises and
   fades; simultaneous counterattack, visibly so;
 - death: the creature dissolves into leaves/dust, the land remains;
-- end of turn: harvested wells glow one by one towards the counter.
+- elixir harvest (the moment a creature becomes adjacent to a charged well,
+  or at turn start if already adjacent): the orb flies from the pillar to
+  the creature and disappears; recharge at turn start refills the orb.
 
 Respect for `prefers-reduced-motion` and an in-app setting to reduce or disable
 animations: the game must stay clear even with animations off (final states
@@ -290,8 +292,8 @@ During the turn, **in any order** and interleaving actions:
 - play cards from the hand, paying their cost and requirements (§3.5);
 - move and attack with creatures (§3.6).
 
-At the **end of the turn**: elixir is harvested from the wells (§3.7) and the
-turn passes to the opponent. An unused land action is lost: it does not
+Elixir is harvested from the wells **immediately** during the turn (§3.7).
+At the **end of the turn** play simply passes to the opponent. An unused land action is lost: it does not
 accumulate.
 
 ### 3.4 Land action
@@ -389,15 +391,19 @@ Other rules:
 - Each well has an **elixir charge**: it is either **charged** or **empty** (state
   in the game state, shown by the scene; at the start of the match all wells are
   charged).
-- At the end of your turn, **+1 elixir for each charged well adjacent to at least
-  one of your creatures** (structures do not count), up to a maximum of +4. A
-  harvested well becomes **empty**; several creatures on the same well give no
-  extra bonus (maximum 1 elixir per well per turn).
+- Harvest is **immediate**: on your turn, the moment one of your creatures is
+  adjacent to a charged well — already there at turn start, moved there, or
+  summoned there (structures do not count) — you collect **+1 elixir** right
+  away, spendable the same turn, and the well becomes **empty**. Several
+  creatures on the same well give no extra bonus (maximum 1 elixir per well
+  per turn, up to +4).
 - If no creature is adjacent, **the charge stays**: an empty well is only the one
   that has been harvested.
 - **Recharge**: at the start of each turn, before any action, all empty wells
-  become charged again. The same well can therefore be harvested by both players
-  on their respective turns: position and timing matter, not ownership.
+  become charged again, and the active player immediately harvests any well
+  their creatures already stand next to. The same well can therefore be
+  harvested by both players on their respective turns: position and timing
+  matter, not ownership.
 - Harvests and recharges are events in the match log (which well, who harvests) so
   that the scene can animate them.
 - The side wells reward those who expand and defend the wings instead of running

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HEX_R, SQRT3 } from './constants';
-import { ROWS } from '../../engine';
+import { ROWS } from '../../model/engine';
 
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;

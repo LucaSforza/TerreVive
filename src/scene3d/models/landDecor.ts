@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { LandType } from '../../engine';
+import type { LandType } from '../../model/engine';
 import type { SceneContext } from '../shared/context';
 import { TOP_Y } from '../shared/constants';
 import { seededRng, cellSeed } from '../shared/math';

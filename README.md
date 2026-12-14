@@ -34,11 +34,11 @@ start.
   Ranged, Swift, Shield, Structure, **Last Breath** (effect on death),
   and **Legendary** (at most 1 copy per deck); plus bounce-to-hand,
   granted Shield, and life auras.
-- Each well holds an **elixir charge**: at end of turn, **+1 elixir
-  for each charged well** with one of your creatures adjacent to it
-  (at most 1 per well; a harvested well empties and recharges at the
-  start of the next turn; with no adjacent creature the charge
-  stays). Maximum hand size is 8; when your deck runs out, **fatigue**
+- Each well holds an **elixir charge** and recharges at the start of
+  every turn: the moment one of your creatures is adjacent to a charged
+  well on your turn (already there, moved or summoned there) you
+  immediately collect **+1 elixir**, spendable right away (at most 1
+  per well per turn; the harvested well empties until the next turn). Maximum hand size is 8; when your deck runs out, **fatigue**
   deals increasing damage to your own god, so games always end:
   typically **10–20 minutes**.
 
