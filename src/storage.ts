@@ -196,7 +196,7 @@ export function saveSettings(partial: Partial<Settings>): Settings {
 
 export interface MatchRecord {
   at: number;
-  mode: 'ai' | '2p';
+  mode: 'ai' | '2p' | 'online';
   winnerName: string;
   /** In vs AI: [human player's element, AI's element]. In 2p: [player 1, player 2]. */
   elements: [Element, Element];
@@ -265,7 +265,7 @@ export function recordMatch(rec: MatchRecord): StatsSummary {
   const stats = loadStats();
   const valid =
     rec &&
-    (rec.mode === 'ai' || rec.mode === '2p') &&
+    (rec.mode === 'ai' || rec.mode === '2p' || rec.mode === 'online') &&
     Array.isArray(rec.elements) &&
     rec.elements.length === 2 &&
     rec.elements.every((element) => ELEMENTS.includes(element));
@@ -288,6 +288,10 @@ export function recordMatch(rec: MatchRecord): StatsSummary {
     } else if (humanWon === false) {
       stats.aiLosses += 1;
     }
+  } else if (rec.mode === 'online') {
+    // Online friendly: elements[0] is this device's player.
+    stats.byElement[rec.elements[0]].played += 1;
+    if (rec.winnerElement === rec.elements[0]) stats.byElement[rec.elements[0]].won += 1;
   } else {
     for (const element of rec.elements) stats.byElement[element].played += 1;
     if (rec.winnerElement !== undefined && ELEMENTS.includes(rec.winnerElement)) {

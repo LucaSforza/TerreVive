@@ -58,9 +58,9 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
   ready for new languages); a fanned hand you drag onto the board.
 - **English / Italian**: English by default, EN/IT selector with the
   choice saved on the device.
-- **Against the AI** (Easy / Normal / Hard) or **2 players**
-  pass-and-play on the same device, with a handover screen that hides
-  your hand.
+- **Against the AI** (Easy / Normal / Hard), **2 players**
+  pass-and-play on the same device, or **online friendly matches**
+  peer-to-peer with a friend or through the public lobby (see below).
 - **Deckbuilder**: 28-card decks, at most 3 copies (1 for
   legendaries), neutral cards + one element; multiple decks saved
   locally, plus 4 prebuilt decks.
@@ -73,6 +73,30 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
   worker, and icons in `public/`).
 - No account, no backend, no analytics: saves and statistics stay on
   your device.
+
+## Online friendly matches (peer-to-peer, no server)
+
+From the **Online** menu you can play a friend over the internet:
+create an invite room and share the link/code, join with a code, or
+enter the **public lobby** to challenge whoever is around (quick match
+included). There are no accounts and no ranking — friendly matches only.
+
+How it works: the two browsers connect directly with WebRTC
+([Trystero](https://github.com/dmotz/trystero)); the initial introduction
+(signaling) goes through public Nostr relays, so the game stays a static
+site with no server to run and zero hosting cost. One player **hosts**
+the match in their browser: the host runs the game engine, validates
+every move, and sends the guest a redacted state — your hand and deck
+are never sent to the opponent, only their counts. The guest can
+disconnect and rejoin with the same room code; if the host leaves, the
+match ends.
+
+Known limits, by design: the host's browser is the referee, so a host
+with a modified client could cheat — acceptable for friendly matches
+with nothing at stake, and the reason there is no ladder. On strict
+networks (some mobile carriers, corporate/school Wi-Fi) direct
+connections can fail; a free public TURN relay is configured as a
+best-effort fallback, with no uptime guarantee.
 
 ## Development
 
@@ -122,7 +146,8 @@ terre-vive/
 │   ├── audio.ts             # sound effects and generated ambient music
 │   ├── style.css
 │   └── assets/cards/        # painted card illustrations (<id>.webp)
-├── tests/                   # engine, AI, decks, i18n, card-art tests
+│   └── net/                 # P2P multiplayer: protocol, transport, sessions, lobby
+├── tests/                   # engine, AI, decks, i18n, card-art, net tests
 ├── vite.config.ts           # build config and service-worker version stamp
 └── index.html
 ```
