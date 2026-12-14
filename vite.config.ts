@@ -44,7 +44,11 @@ function serviceWorkerVersion(): Plugin {
   };
 }
 
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+
 export default defineConfig({
+  // Game version for the P2P handshake (src/net/protocol.ts).
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Relative base: works on GitHub Pages under any repository name.
   base: './',
   plugins: [serviceWorkerVersion()],

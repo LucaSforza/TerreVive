@@ -21,14 +21,18 @@ import {
   type LandAction,
   type PlayerSetup,
 } from '../engine';
-import type { Element } from '../cards';
+import { ELEMENT_INFO, type Element } from '../cards';
 import { validateDeck } from '../decks';
 import type { Message } from '../i18n';
 
 /** Bump on any incompatible wire change. Mismatch = no match, clear message. */
 export const PROTOCOL_VERSION = 1;
-/** Keep in sync with package.json "version". Shown in the handshake. */
-export const GAME_VERSION = '0.2.0';
+/**
+ * Game version from package.json, injected at build time by Vite (`define`).
+ * Both sides must run the same build: rules or card changes between versions
+ * would make the host's engine disagree with what the guest renders.
+ */
+export const GAME_VERSION: string = __APP_VERSION__;
 
 export interface DeckPayload {
   name: string;
@@ -160,6 +164,46 @@ export function toViewState(redacted: RedactedState, viewer: number): GameState 
   };
 }
 
+const LAND_ACTIONS: readonly LandAction[] = ['two-neutral', 'element', 'draw', 'energy'];
+
+/** True for one of the four player elements (wire input is untrusted). */
+export const isElement = (value: unknown): value is Element =>
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(ELEMENT_INFO, value);
+
+const isInt = (value: unknown): value is number => Number.isInteger(value);
+const isCoord = (value: unknown): value is { col: number; row: number } =>
+  !!value &&
+  typeof value === 'object' &&
+  isInt((value as { col: unknown }).col) &&
+  isInt((value as { row: unknown }).row);
+
+/**
+ * Shape check of an intent received over the wire, before it reaches the
+ * engine: the engine assumes well-typed arguments (e.g. any unknown land
+ * action string would fall through to "element land").
+ */
+export function isValidIntent(intent: unknown): intent is Intent {
+  if (!intent || typeof intent !== 'object') return false;
+  const i = intent as Record<string, unknown>;
+  switch (i.kind) {
+    case 'land-action':
+      return LAND_ACTIONS.includes(i.action as LandAction);
+    case 'place-land':
+      return isInt(i.col) && isInt(i.row);
+    case 'cancel-land':
+    case 'end-turn':
+      return true;
+    case 'play-card':
+      return isInt(i.handUid) && (i.target === undefined || isCoord(i.target));
+    case 'move':
+      return isCoord(i.from) && isCoord(i.to);
+    case 'attack':
+      return isCoord(i.from) && isCoord(i.target);
+    default:
+      return false;
+  }
+}
+
 /**
  * Applies an intent on the authoritative state for `playerIdx`.
  * Throws (LocalizedError from the engine, or a plain Error for turn/phase
@@ -170,7 +214,8 @@ export function toViewState(redacted: RedactedState, viewer: number): GameState 
 export function applyIntent(state: GameState, playerIdx: number, intent: Intent): void {
   if (state.winner !== null) throw new Error('match-over');
   if (state.turn !== playerIdx) throw new Error('not-your-turn');
-  switch (intent?.kind) {
+  if (!isValidIntent(intent)) throw new Error('malformed-intent');
+  switch (intent.kind) {
     case 'land-action':
       chooseLandAction(state, intent.action);
       return;
@@ -202,7 +247,7 @@ export function validateDeckPayload(deck: unknown): deck is DeckPayload {
   if (!deck || typeof deck !== 'object') return false;
   const d = deck as DeckPayload;
   if (typeof d.name !== 'string' || !Array.isArray(d.cards)) return false;
-  if (!d.cards.every((c) => typeof c === 'string')) return false;
+  if (!isElement(d.element) || !d.cards.every((c) => typeof c === 'string')) return false;
   return validateDeck({ element: d.element, cards: d.cards }).ok;
 }
 
@@ -217,7 +262,9 @@ export function checkHello(hello: unknown): HandshakeResult {
   if (typeof h.protocol !== 'number' || typeof h.nickname !== 'string') {
     return { ok: false, reason: 'malformed' };
   }
-  if (h.protocol !== PROTOCOL_VERSION) return { ok: false, reason: 'version-mismatch' };
+  if (h.protocol !== PROTOCOL_VERSION || h.gameVersion !== GAME_VERSION) {
+    return { ok: false, reason: 'version-mismatch' };
+  }
   if (!validateDeckPayload(h.deck)) return { ok: false, reason: 'invalid-deck' };
   return { ok: true };
 }

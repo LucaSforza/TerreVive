@@ -94,9 +94,11 @@ export class HostSession {
           return;
         }
         this.guestPeerId = peerId;
-        this.guestNickname = hello.nickname;
-        this.guestDeck = hello.deck;
         if (!isReconnect) {
+          // On reconnect keep the deck the match was created with: a rematch
+          // must not pick up a different deck sent in the new hello.
+          this.guestNickname = hello.nickname;
+          this.guestDeck = hello.deck;
           this.sessionToken = makeSessionToken();
           this.state = createMatch(this.me, { nickname: hello.nickname, deck: hello.deck });
           this.rematchVotes = { host: false, guest: false };
