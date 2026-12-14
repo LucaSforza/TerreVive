@@ -1,126 +1,128 @@
 # Terre Vive
 
-Gioco di carte e terre esagonali, tutto in locale: costruisci la plancia
-turno dopo turno sopra un mare al tramonto, evoca creature sulle tue
-isolette-giardino, raccogli energia dai pozzi e raggiungi il dio nemico.
+A card-and-hex-board strategy game that runs entirely in your browser:
+build the board turn by turn over a sunset sea, summon creatures on
+your little garden islets, harvest energy from the wells, and reach
+the opposing god.
 
-Nome, mondo, carte, testi e grafica sono originali; l'ispirazione è di
-genere (giochi di carte con plancia viva), senza copiare asset, nomi o
-carte di altri giochi. L'obiettivo a lungo termine è un vero gioco da
-rilanciare **gratis per tutti**: niente pacchetti, niente rarità, niente
-pay-to-win — la collezione è completa e disponibile da subito.
+The name, world, cards, texts, and artwork are original. The
+inspiration is generic to the genre (card games with a living board);
+no assets, names, or cards from other games are copied. The long-term
+goal is a real game to relaunch **free for everyone**: no packs, no
+rarities, no pay-to-win — the full collection is available from the
+start.
 
-📖 Visione, direzione artistica, regole complete e roadmap:
+📖 Vision, art direction, complete rules, and roadmap (in Italian):
 **[docs/DESIGN.md](docs/DESIGN.md)**
 
-## Come si gioca, in sintesi
+## How to play, in short
 
-- Dèi ai due estremi di una plancia esagonale 7×9 (20 punti vita),
-  4 pozzi di energia ai lati, celle inizialmente vuote: **le terre le
-  creano i giocatori**, adiacenti alle proprie terre o al proprio dio.
-- Ogni turno: **+3 energia**, pesca 1 carta e una **azione terra** a
-  scelta tra 2 terre neutre, 1 terra del proprio elemento, pesca
-  1 carta, +1 energia.
-- 4 elementi (**Fuoco, Acqua, Natura, Deserto**) più carte neutre:
-  69 carte originali tra creature, eventi e strutture (45 di base +
-  24 di espansione, incluse 5 leggendarie), con costo in energia e
-  requisito di terre elementali (che non si consuma).
-- Le creature si evocano sulle proprie terre libere, muovono di
-  1 esagono e attaccano 1 volta per turno (non nel turno di
-  evocazione, salvo Scatto); danno reciproco simultaneo, contrattacco
-  solo se adiacenti. Parole chiave: Scatto, Volo, Provocazione,
-  Distanza, Carica, Scudo, Struttura, **Ultimo Respiro** (effetto alla
-  morte) e **Leggendaria** (massimo 1 copia nel mazzo); inoltre
-  rimbalzo in mano, Scudo concesso e aure di vita.
-- Ogni pozzo contiene una **carica di elisir**: a fine turno, **+1
-  energia per ogni pozzo carico** con una propria creatura adiacente
-  (massimo 1 per pozzo; il pozzo raccolto si scarica e si ricarica a
-  inizio del turno successivo; senza creature adiacenti la carica
-  resta). Mano massima 8 carte; a mazzo finito scatta la **fatica**
-  (danno crescente al proprio dio), così le partite si chiudono sempre:
-  tipicamente **10–20 minuti**.
+- Gods at opposite ends of a 7×9 hex board (20 life each), 4 energy
+  wells on the sides, and initially empty cells: **players create the
+  lands**, adjacent to their own lands or their own god.
+- Each turn: **+3 energy**, draw 1 card, and one **land action** of
+  your choice: 2 neutral lands, 1 land of your element, draw 1 card,
+  or +1 energy.
+- 4 elements (**Fire, Water, Nature, Desert**) plus neutral cards:
+  69 original cards across creatures, events, and structures (45 base
+  + 24 expansion, including 5 legendaries), with an energy cost and
+  an elemental-land requirement that is never consumed.
+- Creatures are summoned on your free lands, move 1 hex, and attack
+  once per turn (not on the turn they are summoned, unless they have
+  Haste); combat damage is simultaneous and reciprocal, with
+  counterattack only when adjacent. Keywords: Haste, Flying, Taunt,
+  Ranged, Swift, Shield, Structure, **Last Breath** (effect on death),
+  and **Legendary** (at most 1 copy per deck); plus bounce-to-hand,
+  granted Shield, and life auras.
+- Each well holds an **elixir charge**: at end of turn, **+1 energy
+  for each charged well** with one of your creatures adjacent to it
+  (at most 1 per well; a harvested well empties and recharges at the
+  start of the next turn; with no adjacent creature the charge
+  stays). Maximum hand size is 8; when your deck runs out, **fatigue**
+  deals increasing damage to your own god, so games always end:
+  typically **10–20 minutes**.
 
-Regole complete e glossario in [docs/DESIGN.md](docs/DESIGN.md#3-regole-del-gioco-versione-attuale).
+Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-regole-del-gioco-versione-attuale).
 
-## Funzionalità
+## Features
 
-- **Grafica 3D cartoon** (Three.js): modelli 3D veri — arena dentro
-  uno stadio ellittico con spalti, pubblico animato, striscioni dei
-  4 elementi, archi d'ingresso e torce; isolette erbose su mare
-  turchese, sole e nuvole lontane, acqua animata, dèi-statua
-  monumentali e una figurina 3D dedicata e riconoscibile per ognuna
-  delle 53 unità (creature e strutture); animazioni mirate e
-  riducibili, qualità grafica Bassa/Media/Alta.
-- **Carte illustrate**: tutte le 69 carte con illustrazione dipinta
-  in cornice legno/pergamena renderizzata in codice (testi in
-  codice, pronti per nuove lingue); mano a ventaglio con
-  trascinamento sulla plancia.
-- **English / Italiano**: inglese di default, selettore EN/IT con
-  scelta salvata sul dispositivo.
-- **Contro l'AI** (Facile / Normale / Difficile) oppure **2 giocatori**
-  pass-and-play sullo stesso dispositivo, con schermata di passaggio
-  turno che nasconde la mano.
-- **Deckbuilder**: mazzi da 28 carte, massimo 3 copie (1 per le
-  leggendarie), carte neutre +
-  un elemento; più mazzi salvabili in locale, oltre ai 4 pre-costruiti.
-- **Collezione completa**: tutte le 69 carte sbloccate da subito, con
-  ricerca e filtri per elemento, tipo, costo e parola chiave.
-- **Tutorial** interattivo, **statistiche** locali, **impostazioni**
-  (audio, animazioni, qualità) e **audio** disattivabile.
-- **PWA**: installabile e giocabile offline (manifest, service worker
-  e icone in `public/`).
-- Nessun account, nessun backend, nessuna analytics: salvataggi e
-  statistiche restano sul dispositivo.
+- **Cartoon 3D graphics** (Three.js): real 3D models — an arena
+  inside an elliptical stadium with stands, an animated crowd,
+  banners for the 4 elements, entrance arches, and torches; grassy
+  islets on a turquoise sea, sun and distant clouds, animated water,
+  monumental god-statues, and a dedicated, recognizable 3D figurine
+  for each of the 53 units (creatures and structures); focused,
+  reducible animations and Low/Medium/High graphics quality.
+- **Illustrated cards**: all 69 cards with a painted illustration in
+  a wood-and-parchment frame rendered in code (texts drawn by code,
+  ready for new languages); a fanned hand you drag onto the board.
+- **English / Italian**: English by default, EN/IT selector with the
+  choice saved on the device.
+- **Against the AI** (Easy / Normal / Hard) or **2 players**
+  pass-and-play on the same device, with a handover screen that hides
+  your hand.
+- **Deckbuilder**: 28-card decks, at most 3 copies (1 for
+  legendaries), neutral cards + one element; multiple decks saved
+  locally, plus 4 prebuilt decks.
+- **Complete collection**: all 69 cards unlocked from the start, with
+  search and filters by element, type, cost, and keyword.
+- **Interactive tutorial**, local **statistics**, **settings**
+  (audio, animations, quality), and mutable **audio** with generated
+  ambient music.
+- **PWA**: installable and playable offline (manifest, service
+  worker, and icons in `public/`).
+- No account, no backend, no analytics: saves and statistics stay on
+  your device.
 
-## Sviluppo
+## Development
 
-TypeScript + Vite, mobile-first. Il motore di gioco (`src/engine.ts`) è
-puro, deterministico da seed e separato dalla UI; le carte sono in
-`src/cards.ts`, l'AI euristica in `src/ai.ts`.
+TypeScript + Vite, mobile-first. The game engine (`src/engine.ts`) is
+pure, deterministic from a seed, and separate from the UI; cards live
+in `src/cards.ts`, the heuristic AI in `src/ai.ts`.
 
 ```bash
 npm install
-npm run dev      # sviluppo (Vite)
-npm test         # test Vitest: motore + simulazioni AI vs AI
-npm run build    # build di produzione in dist/
-npm run preview  # anteprima locale della build
+npm run dev      # development (Vite)
+npm test         # Vitest tests: engine + AI vs AI simulations
+npm run build    # production build in dist/
+npm run preview  # local preview of the build
 ```
 
-Il workflow GitHub Actions testa, builda e pubblica su GitHub Pages a
-ogni push su `main` (impostare Pages → Source: GitHub Actions).
+The GitHub Actions workflow tests, builds, and publishes to GitHub
+Pages on every push to `main` (set Pages → Source: GitHub Actions).
 
-## Struttura del repository
+## Repository structure
 
 ```
 terre-vive/
 ├── docs/
-│   └── DESIGN.md            # visione, art direction, regole, roadmap
+│   └── DESIGN.md            # vision, art direction, rules, roadmap
 ├── public/
-│   ├── manifest.webmanifest # PWA: nome, colori, icone
-│   ├── sw.js                # service worker (cache same-origin versionata)
-│   ├── icons/               # icone SVG (normale e maskable)
+│   ├── manifest.webmanifest # PWA: name, colors, icons
+│   ├── sw.js                # service worker (versioned same-origin cache)
+│   ├── icons/               # SVG icons (regular and maskable)
 │   └── favicon.svg
 ├── src/
-│   ├── engine.ts            # motore di gioco puro (regole)
-│   ├── cards.ts             # definizioni delle 69 carte e mazzi base
-│   ├── ai.ts                # AI euristica (3 difficoltà)
-│   ├── main.ts              # UI e scena 3D
+│   ├── engine.ts            # pure game engine (rules)
+│   ├── cards.ts             # definitions of the 69 cards and base decks
+│   ├── ai.ts                # heuristic AI (3 difficulties)
+│   ├── main.ts              # UI and 3D scene
 │   └── style.css
-├── tests/                   # test del motore e simulazioni AI vs AI
+├── tests/                   # engine tests and AI vs AI simulations
 └── index.html
 ```
 
-## Originalità e licenza
+## Originality and license
 
-Terre Vive è un progetto originale: mondo, nomi, carte, testi e grafica
-sono creati per questo gioco e non derivano da asset o contenuti di
-altri titoli. Il nome dell'energia usato nel codice è provvisorio e
-verrà sostituito prima di qualsiasi rilascio pubblico.
+Terre Vive is an original project: world, names, cards, texts, and
+artwork are created for this game and do not derive from assets or
+content of other titles. The energy name used internally in the code
+is provisional and will be replaced before any public release.
 
-Terre Vive è software libero: puoi ridistribuirlo e/o modificarlo
-secondo i termini della **GNU Affero General Public License**,
-versione 3 o (a tua scelta) qualsiasi versione successiva, come
-pubblicata dalla Free Software Foundation. Vedi il file
-[LICENSE](LICENSE) per il testo completo. In breve: chi distribuisce
-una versione modificata, anche solo come servizio online, deve
-renderne disponibile il codice sorgente con la stessa licenza.
+Terre Vive is free software: you can redistribute it and/or modify it
+under the terms of the **GNU Affero General Public License**, version
+3 or (at your option) any later version, as published by the Free
+Software Foundation. See the [LICENSE](LICENSE) file for the full
+text. In short: anyone distributing a modified version, even only as
+an online service, must make its source code available under the same
+license.
