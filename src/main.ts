@@ -1648,7 +1648,7 @@ function gameOverlaysHtml(): string {
  * current selection, plus the cell under the finger during a drag.
  */
 function updateBoardHighlights(hoverCell?: { col: number; row: number } | null): void {
-  if (!boardScene || !game) return;
+  if (!boardScene || !game) { pendingHarvests = []; return; }
   const highlights: BoardHighlight[] = [...currentTargets()].map(([key, kind]) => {
     const [col, row] = key.split(',').map(Number);
     return { col, row, kind };
