@@ -24,7 +24,7 @@ export {
 } from '../model/snapshot';
 
 /** Bump on any incompatible wire change. Mismatch = no match, clear message. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 /**
  * Game version from package.json, injected at build time by Vite (`define`).
  * Both sides must run the same build: rules or card changes between versions
