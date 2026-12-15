@@ -143,6 +143,14 @@ describe('handshake and deck validation', () => {
     });
   });
 
+  it('board view in hello is informative only and never blocks', () => {
+    expect(checkHello(makeHello('Guest', waterDeck, undefined, '2d')).ok).toBe(true);
+    expect(checkHello(makeHello('Guest', waterDeck, undefined, '3d')).ok).toBe(true);
+    const bogus = { ...makeHello('Guest', waterDeck), boardView: 'hologram' };
+    expect(checkHello(bogus).ok).toBe(true); // ignored, not a mismatch
+    expect(makeHello('Guest', waterDeck).boardView).toBeUndefined();
+  });
+
   it('room codes are unambiguous and normalized', () => {
     const code = makeRoomCode(() => 0.5);
     expect(code).toHaveLength(6);
@@ -231,6 +239,35 @@ describe('host/guest sessions', () => {
     guest.sendIntent({ kind: 'end-turn' });
     expect(host.state!.turn).toBe(0);
     expect(guestStates.length).toBeGreaterThan(3);
+  });
+
+  it('host 3D + guest 2D (and vice versa): views stay local, intents flow', () => {
+    for (const [hostView, guestView] of [['3d', '2d'], ['2d', '3d']] as const) {
+      FakeTransport.registry.clear();
+      const [hostT, guestT] = fakePair();
+      const guestStates: unknown[] = [];
+      const host = new HostSession(hostT, { nickname: 'Host', deck: fireDeck, boardView: hostView }, {
+        onState: () => {},
+        onEvent: () => {},
+      });
+      const guest = new GuestSession(guestT, { nickname: 'Guest', deck: waterDeck, boardView: guestView }, {
+        onState: (s) => guestStates.push(s),
+        onEvent: () => {},
+      });
+      guestT.connect();
+      expect(host.state).not.toBeNull();
+      // Each side only learns the other's view; nothing imposes it.
+      expect(host.guestBoardView).toBe(guestView);
+      expect(guest.hostBoardView).toBe(hostView);
+      const first = guestStates[0] as ReturnType<typeof redactState>;
+      expect(first.players[0].hand).toBeUndefined(); // redaction unchanged
+      expect(JSON.stringify(first)).not.toContain('boardView');
+      host.applyOwnIntent({ kind: 'land-action', action: 'elixir' });
+      host.applyOwnIntent({ kind: 'end-turn' });
+      guest.sendIntent({ kind: 'land-action', action: 'draw' });
+      guest.sendIntent({ kind: 'end-turn' });
+      expect(host.state!.turn).toBe(0);
+    }
   });
 
   it('illegal guest intent is rejected and state resynced', () => {
