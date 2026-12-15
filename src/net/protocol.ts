@@ -24,7 +24,7 @@ export {
 } from '../model/snapshot';
 
 /** Bump on any incompatible wire change. Mismatch = no match, clear message. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 /**
  * Game version from package.json, injected at build time by Vite (`define`).
  * Both sides must run the same build: rules or card changes between versions
@@ -38,18 +38,29 @@ export interface DeckPayload {
   cards: string[];
 }
 
+/** Board renderer preference. Purely local: each player renders the same
+ *  model with their own view; it is declared in the handshake for
+ *  information only and never imposed, synchronized or blocking. */
+export type BoardViewPref = '3d' | '2d';
+
+export function boardViewPref(value: unknown): BoardViewPref | undefined {
+  return value === '3d' || value === '2d' ? value : undefined;
+}
+
 export interface Hello {
   protocol: number;
   gameVersion: string;
   nickname: string;
   deck: DeckPayload;
+  /** Informative only: the guest's local board view. Never validated. */
+  boardView?: BoardViewPref;
   /** Reconnection token (guest only): proves "I am the same guest as before". */
   sessionToken?: string;
 }
 
 export type NetMessage =
   | { type: 'hello'; hello: Hello }
-  | { type: 'welcome'; hostNickname: string; hostElement: Element; yourIndex: 1; sessionToken: string }
+  | { type: 'welcome'; hostNickname: string; hostElement: Element; yourIndex: 1; sessionToken: string; hostBoardView?: BoardViewPref }
   | { type: 'state'; state: Snapshot }
   | { type: 'intent'; intent: Intent }
   | { type: 'rejected'; error: Message }
@@ -85,13 +96,19 @@ export function checkHello(hello: unknown): HandshakeResult {
   return { ok: true };
 }
 
-export function makeHello(nickname: string, deck: DeckPayload, sessionToken?: string): Hello {
+export function makeHello(
+  nickname: string,
+  deck: DeckPayload,
+  sessionToken?: string,
+  boardView?: BoardViewPref,
+): Hello {
   return {
     protocol: PROTOCOL_VERSION,
     gameVersion: GAME_VERSION,
     nickname: nickname.slice(0, 24),
     deck,
     ...(sessionToken ? { sessionToken } : {}),
+    ...(boardViewPref(boardView) ? { boardView } : {}),
   };
 }
 
