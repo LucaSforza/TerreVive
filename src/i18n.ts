@@ -245,6 +245,10 @@ const en = {
 
   'settings.title': 'Settings',
   'settings.languageHint': 'Interface and card language.',
+  'settings.board': 'Board view',
+  'board.3d': '3D arena',
+  'board.2d': '2D painted board',
+  'settings.boardHint': 'Same game, two renderers: the 2D board uses painted tiles and card-art tokens.',
   'settings.quality': '3D graphics quality',
   'quality.bassa': 'Low',
   'quality.media': 'Medium',
@@ -644,6 +648,10 @@ const it: Record<MsgKey, string> = {
 
   'settings.title': 'Impostazioni',
   'settings.languageHint': 'Lingua di interfaccia e carte.',
+  'settings.board': 'Vista plancia',
+  'board.3d': 'Arena 3D',
+  'board.2d': 'Plancia 2D dipinta',
+  'settings.boardHint': 'Stesso gioco, due viste: la plancia 2D usa tile dipinte e pedine con le illustrazioni delle carte.',
   'settings.quality': 'Qualità grafica 3D',
   'quality.bassa': 'Bassa',
   'quality.media': 'Media',

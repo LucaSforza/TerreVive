@@ -304,6 +304,7 @@ describe('storage: settings', () => {
     expect(loadSettings()).toEqual({
       language: 'it', // set by beforeEach via setLang
       quality: 'media',
+      board: '3d',
       animations: true,
       audio: true,
       tutorialDone: false,
@@ -313,6 +314,7 @@ describe('storage: settings', () => {
     expect(updated).toEqual({
       language: 'it',
       quality: 'alta',
+      board: '3d',
       animations: true,
       audio: true,
       tutorialDone: true,

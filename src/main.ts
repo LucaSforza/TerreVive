@@ -79,6 +79,7 @@ import {
 import { musicOn, playSfx, setMusicOn, syncMusic, type SfxName } from './audio';
 import { preloadSceneAssets } from './scene3d';
 import { createBoard3dView } from './view/board3d';
+import { createBoard2dView } from './view/board2d';
 import type { BoardHighlight, BoardView, ElixirHarvest } from './view/boardView';
 import { GameSession } from './model/session';
 import { applyIntent } from './model/intents';
@@ -1253,6 +1254,11 @@ function settingsHtml(): string {
         ${langSwitchHtml()}
         <p class="hint">${esc(t('settings.languageHint'))}</p>
       </fieldset>
+      <fieldset><legend>${esc(t('settings.board'))}</legend><div class="choices">
+        ${(['3d', '2d'] as const)
+          .map((b) => `<button type="button" data-action="board-view" data-board="${b}" class="${settings.board === b ? 'selected' : ''}">${esc(t(`board.${b}` as MsgKey))}</button>`)
+          .join('')}
+      </div><p class="hint">${esc(t('settings.boardHint'))}</p></fieldset>
       <fieldset><legend>${esc(t('settings.quality'))}</legend><div class="choices">
         ${(['bassa', 'media', 'alta'] as const)
           .map((q) => `<button type="button" data-action="quality" data-quality="${q}" class="${settings.quality === q ? 'selected' : ''}">${esc(t(`quality.${q}` as MsgKey))}</button>`)
@@ -1304,10 +1310,15 @@ function ensureScene(): void {
   if (boardScene || sceneFailed) return;
   sceneBuiltBeforeAssets = !sceneAssetsReady;
   try {
-    boardScene = createBoard3dView(
-      { onCell: (col, row) => onCellClick(col, row), onElixir: (e) => flyElixirToGauge(e.x, e.y, e.owner) },
-      settings.quality,
-    );
+    const viewEvents = {
+      onCell: (col: number, row: number) => onCellClick(col, row),
+      onElixir: (e: { x: number; y: number; owner: number }) => flyElixirToGauge(e.x, e.y, e.owner),
+    };
+    // Same BoardView contract, two renderers; 2D is also the no-WebGL fallback.
+    boardScene =
+      settings.board === '2d'
+        ? createBoard2dView(viewEvents)
+        : (createBoard3dView(viewEvents, settings.quality) ?? createBoard2dView(viewEvents));
     boardHost = boardScene?.element ?? null;
   } catch {
     boardScene = null;
@@ -1372,10 +1383,11 @@ function opponentHandHtml(opponent: number): string {
 }
 
 function cellHtml2d(cell: Cell, viewPlayer: number, targets: Map<string, TargetKind>): string {
-  const dcol = viewPlayer === 1 ? COLS - 1 - cell.col : cell.col;
-  const drow = viewPlayer === 1 ? ROWS - 1 - cell.row : cell.row;
-  const left = ((dcol + (drow % 2 === 1 ? 0.5 : 0)) / 7.5) * 100;
-  const top = drow * 10.714;
+  // Rotate continuous odd-r coords for player 2 (see board2d.ts cellPos):
+  // flipping indices + re-applying the shift shears hex adjacency.
+  const x = cell.col + (cell.row % 2 === 1 ? 0.5 : 0);
+  const left = ((viewPlayer === 1 ? COLS - 0.5 - x : x) / 7.5) * 100;
+  const top = (viewPlayer === 1 ? ROWS - 1 - cell.row : cell.row) * 10.714;
   const target = targets.get(`${cell.col},${cell.row}`);
   const selected =
     selection &&
@@ -1786,10 +1798,11 @@ function pickCellAtPoint(x: number, y: number): { col: number; row: number } | n
   let bestD = rect.width * 0.1;
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
-      const dcol = viewPlayer === 1 ? COLS - 1 - col : col;
-      const drow = viewPlayer === 1 ? ROWS - 1 - row : row;
-      const cx = rect.left + (((dcol + (drow % 2 === 1 ? 0.5 : 0)) / 7.5) * 100 + 6.67) * (rect.width / 100);
-      const cy = rect.top + (drow * 10.714 + 5.9) * (rect.height / 100);
+      const x = col + (row % 2 === 1 ? 0.5 : 0);
+      const dx = viewPlayer === 1 ? COLS - 0.5 - x : x;
+      const dy = viewPlayer === 1 ? ROWS - 1 - row : row;
+      const cx = rect.left + ((dx / 7.5) * 100 + 6.67) * (rect.width / 100);
+      const cy = rect.top + (dy * 10.714 + 5.9) * (rect.height / 100);
       const d = Math.hypot(x - cx, y - cy);
       if (d < bestD) {
         bestD = d;
@@ -2359,6 +2372,14 @@ app.addEventListener('click', (event) => {
       render();
       break;
     }
+    case 'board-view':
+      settings = saveSettings({ board: el.dataset.board as Settings['board'] });
+      boardScene?.dispose();
+      boardScene = null;
+      boardHost = null;
+      sceneFailed = false;
+      render();
+      break;
     case 'quality':
       settings = saveSettings({ quality: el.dataset.quality as Settings['quality'] });
       boardScene?.setQuality?.(settings.quality);
