@@ -1388,10 +1388,11 @@ function opponentHandHtml(opponent: number): string {
 }
 
 function cellHtml2d(cell: Cell, viewPlayer: number, targets: Map<string, TargetKind>): string {
-  const dcol = viewPlayer === 1 ? COLS - 1 - cell.col : cell.col;
-  const drow = viewPlayer === 1 ? ROWS - 1 - cell.row : cell.row;
-  const left = ((dcol + (drow % 2 === 1 ? 0.5 : 0)) / 7.5) * 100;
-  const top = drow * 10.714;
+  // Rotate continuous odd-r coords for player 2 (see board2d.ts cellPos):
+  // flipping indices + re-applying the shift shears hex adjacency.
+  const x = cell.col + (cell.row % 2 === 1 ? 0.5 : 0);
+  const left = ((viewPlayer === 1 ? COLS - 0.5 - x : x) / 7.5) * 100;
+  const top = (viewPlayer === 1 ? ROWS - 1 - cell.row : cell.row) * 10.714;
   const target = targets.get(`${cell.col},${cell.row}`);
   const selected =
     selection &&
@@ -1665,7 +1666,7 @@ function gameOverlaysHtml(): string {
  * current selection, plus the cell under the finger during a drag.
  */
 function updateBoardHighlights(hoverCell?: { col: number; row: number } | null): void {
-  if (!boardScene || !game) return;
+  if (!boardScene || !game) { pendingHarvests = []; return; }
   const highlights: BoardHighlight[] = [...currentTargets()].map(([key, kind]) => {
     const [col, row] = key.split(',').map(Number);
     return { col, row, kind };
@@ -1803,10 +1804,11 @@ function pickCellAtPoint(x: number, y: number): { col: number; row: number } | n
   let bestD = rect.width * 0.1;
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
-      const dcol = viewPlayer === 1 ? COLS - 1 - col : col;
-      const drow = viewPlayer === 1 ? ROWS - 1 - row : row;
-      const cx = rect.left + (((dcol + (drow % 2 === 1 ? 0.5 : 0)) / 7.5) * 100 + 6.67) * (rect.width / 100);
-      const cy = rect.top + (drow * 10.714 + 5.9) * (rect.height / 100);
+      const x = col + (row % 2 === 1 ? 0.5 : 0);
+      const dx = viewPlayer === 1 ? COLS - 0.5 - x : x;
+      const dy = viewPlayer === 1 ? ROWS - 1 - row : row;
+      const cx = rect.left + ((dx / 7.5) * 100 + 6.67) * (rect.width / 100);
+      const cy = rect.top + (dy * 10.714 + 5.9) * (rect.height / 100);
       const d = Math.hypot(x - cx, y - cy);
       if (d < bestD) {
         bestD = d;
