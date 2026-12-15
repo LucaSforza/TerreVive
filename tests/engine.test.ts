@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS, buildDeck, type Element } from '../src/cards';
+import { CARDS, buildDeck, type Element } from '../src/model/cards';
 import { LocalizedError, formatError, setLang } from '../src/i18n';
 import {
   attack,
@@ -19,7 +19,7 @@ import {
   playCard,
   wellCharged,
   type GameState,
-} from '../src/engine';
+} from '../src/model/engine';
 
 const ELEMENTS: Element[] = ['fuoco', 'acqua', 'natura', 'deserto'];
 
@@ -300,63 +300,87 @@ describe('movement and combat', () => {
 });
 
 describe('wells', () => {
-  it('an adjacent creature harvests from a well at end of turn, once per well', () => {
+  it('summoning adjacent to a charged well harvests immediately, once per well', () => {
     const s = newGame();
-    // well at (0,6): adjacent cells (0,7) and (1,6)/(1,7) depending on parity
+    // well at (0,6): adjacent cells include (0,7) and (1,7)
     giveLand(s, 0, 7, 0);
-    giveLand(s, 1, 7, 0);
-    const a = giveCard(s, 'n-recluta');
+    giveLand(s, 1, 6, 0);
+    const a = giveCard(s, 'n-recluta', 10);
     playCard(s, a, { col: 0, row: 7 });
-    const b = giveCard(s, 'n-recluta');
-    playCard(s, b, { col: 1, row: 7 });
-    expect(harvestAmount(s, 0)).toBe(1);
-    const before = s.players[0].elixir;
-    endTurn(s);
-    expect(s.players[0].elixir).toBe(before + 1); // max 1 per well even with 2 creatures
+    // Collected at once, not at end of turn: cost paid, +1 back, well spent.
+    expect(s.players[0].elixir).toBe(10 - 1 + 1);
+    expect(wellCharged(s, 0, 6)).toBe(false);
+    const b = giveCard(s, 'n-recluta', s.players[0].elixir);
+    playCard(s, b, { col: 1, row: 6 });
+    // Second creature on the same (now spent) well: no double harvest.
+    expect(s.players[0].elixir).toBe(10 - 1);
     const harvestLogs = s.log.filter((e) => e.key === 'log.harvestWell');
     expect(harvestLogs).toHaveLength(1);
-    expect(harvestLogs[0].params).toMatchObject({ player: 'Luca', col: 0, row: 6 });
+    expect(harvestLogs[0].params).toMatchObject({
+      player: 'Luca', owner: 0, col: 0, row: 6, targetCol: 0, targetRow: 7,
+    });
+    // End of turn harvests nothing more.
+    const before = s.players[0].elixir;
+    endTurn(s);
+    expect(s.players[0].elixir).toBe(before);
   });
 
-  it('elixir: charged well harvested, recharged at the next turn start, harvested again', () => {
+  it('moving adjacent to a charged well harvests immediately and is spendable', () => {
+    const s = newGame();
+    giveLand(s, 2, 6, 0);
+    giveLand(s, 1, 6, 0);
+    const a = giveCard(s, 'n-recluta', 10);
+    playCard(s, a, { col: 2, row: 6 }); // not adjacent to the well at (0,6)
+    expect(wellCharged(s, 0, 6)).toBe(true);
+    endTurn(s);
+    endTurn(s); // back to Luca, creature can move
+    s.players[0].elixir = 0;
+    moveCreature(s, { col: 2, row: 6 }, { col: 1, row: 6 });
+    expect(wellCharged(s, 0, 6)).toBe(false);
+    expect(s.players[0].elixir).toBe(1); // spendable right away
+    const b = giveCard(s, 'n-recluta', s.players[0].elixir);
+    playCard(s, b, { col: 2, row: 6 });
+    expect(s.players[0].elixir).toBe(0);
+  });
+
+  it('turn start: wells recharge and an already-adjacent creature collects at once', () => {
     const s = newGame();
     giveLand(s, 0, 7, 0);
     const a = giveCard(s, 'n-recluta');
-    playCard(s, a, { col: 0, row: 7 }); // adjacent to the well at (0,6)
+    playCard(s, a, { col: 0, row: 7 }); // harvests immediately, well spent
+    expect(wellCharged(s, 0, 6)).toBe(false);
+    endTurn(s); // Anna: recharge, but her creatures are not adjacent
     expect(wellCharged(s, 0, 6)).toBe(true);
-    const before = s.players[0].elixir;
-    endTurn(s); // harvests, then Anna's turn starts: recharge
-    expect(s.players[0].elixir).toBe(before + 1);
     expect(s.log.some((e) => e.key === 'log.wellsRecharged')).toBe(true);
-    expect(wellCharged(s, 0, 6)).toBe(true);
-    // Anna places a creature adjacent to the same well and harvests in turn.
+    // Anna summons adjacent to the same well and collects on her turn.
     giveLand(s, 1, 6, 1);
-    const b = giveCard(s, 'n-recluta');
-    playCard(s, b, { col: 1, row: 6 });
-    expect(harvestAmount(s, 1)).toBe(1);
     const annaBefore = s.players[1].elixir;
+    const b = giveCard(s, 'n-recluta', annaBefore);
+    playCard(s, b, { col: 1, row: 6 });
+    expect(s.players[1].elixir).toBe(annaBefore - 1 + 1);
+    expect(wellCharged(s, 0, 6)).toBe(false);
+    // Luca's next turn: recharge + his creature still adjacent collects at once.
+    const lucaBefore = s.players[0].elixir;
     endTurn(s);
-    expect(s.players[1].elixir).toBe(annaBefore + 1);
+    expect(s.players[0].elixir).toBe(lucaBefore + 3 + 1);
+    expect(wellCharged(s, 0, 6)).toBe(false);
   });
 
-  it('elixir: an empty well gives no elixir; the charge stays if nobody is adjacent', () => {
+  it('no adjacent creature: charge stays; spent well gives nothing until recharge', () => {
     const s = newGame();
-    // No adjacent creature: the charges stay, nothing is harvested.
     expect(s.wells.every((w) => w.charged)).toBe(true);
     endTurn(s);
     expect(s.wells.every((w) => w.charged)).toBe(true);
     expect(s.log.some((e) => e.key === 'log.harvestWell')).toBe(false);
     endTurn(s); // back to Luca
     giveLand(s, 0, 7, 0);
-    const a = giveCard(s, 'n-recluta');
-    playCard(s, a, { col: 0, row: 7 });
-    // Empty well by hand: no elixir at end of turn.
+    // Spent well by hand: summoning adjacent gives nothing this turn.
     s.wells.find((w) => w.col === 0 && w.row === 6)!.charged = false;
+    const a = giveCard(s, 'n-recluta', 10);
+    playCard(s, a, { col: 0, row: 7 });
+    expect(s.players[0].elixir).toBe(9);
     expect(harvestAmount(s, 0)).toBe(0);
-    const before = s.players[0].elixir;
-    endTurn(s);
-    expect(s.players[0].elixir).toBe(before);
-    // ...but it has recharged at the start of the next turn.
+    endTurn(s); // Anna's turn start recharges it
     expect(wellCharged(s, 0, 6)).toBe(true);
     expect(s.log.some((e) => e.key === 'log.wellsRecharged')).toBe(true);
   });

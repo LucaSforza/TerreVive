@@ -1,4 +1,4 @@
-import type { LandType } from '../../engine';
+import type { LandType } from '../../model/engine';
 import type { SceneHighlight } from './types';
 
 // ---------- layout constants ----------

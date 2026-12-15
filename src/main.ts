@@ -6,7 +6,7 @@ import {
   type CardDef,
   type CardElement,
   type Element,
-} from './cards';
+} from './model/cards';
 import {
   ALL_KEYWORDS,
   LANGS,
@@ -40,7 +40,6 @@ import {
   createGame,
   effectiveAtk,
   endTurn,
-  harvestAmount,
   landCount,
   legalLandCells,
   moveCreature,
@@ -51,8 +50,8 @@ import {
   type Cell,
   type GameState,
   type LandAction,
-} from './engine';
-import { takeAiTurn, type Difficulty } from './ai';
+} from './model/engine';
+import { takeAiTurn, type Difficulty } from './model/ai';
 import {
   DECK_SIZE,
   MAX_COPIES,
@@ -78,7 +77,11 @@ import {
   type Settings,
 } from './storage';
 import { musicOn, playSfx, setMusicOn, syncMusic, type SfxName } from './audio';
-import { createBoardScene, preloadSceneAssets, type BoardScene, type SceneHighlight } from './scene3d';
+import { preloadSceneAssets } from './scene3d';
+import { createBoard3dView } from './view/board3d';
+import type { BoardHighlight, BoardView, ElixirHarvest } from './view/boardView';
+import { GameSession } from './model/session';
+import { applyIntent } from './model/intents';
 import {
   makeRoomCode,
   matchRoomId,
@@ -256,7 +259,7 @@ function selectedCardDef(): CardDef | null {
   return hand ? CARD_BY_ID[hand.defId] : null;
 }
 
-type TargetKind = SceneHighlight['kind'];
+type TargetKind = BoardHighlight['kind'];
 function currentTargets(): Map<string, TargetKind> {
   const out = new Map<string, TargetKind>();
   if (!game || !isHumanTurn()) return out;
@@ -295,7 +298,11 @@ function currentTargets(): Map<string, TargetKind> {
 interface BoardSnapshot {
   occupants: Map<number, string>;
   godHp: [number, number];
+  logKeys: string[];
 }
+
+/** Harvests queued for the next board render (orb-flight animation). */
+let pendingHarvests: ElixirHarvest[] = [];
 
 function boardSnapshot(): BoardSnapshot | null {
   if (!game) return null;
@@ -303,7 +310,7 @@ function boardSnapshot(): BoardSnapshot | null {
   for (const cell of game.cells) {
     if (cell.occupant) occupants.set(cell.occupant.uid, cell.occupant.defId);
   }
-  return { occupants, godHp: [game.players[0].hp, game.players[1].hp] };
+  return { occupants, godHp: [game.players[0].hp, game.players[1].hp], logKeys: game.log.map((e) => JSON.stringify(e)) };
 }
 
 /**
@@ -316,6 +323,29 @@ function playBoardEventSounds(before: BoardSnapshot | null): void {
   if (!before || !game) return;
   const after = boardSnapshot();
   if (!after) return;
+  // Immediate elixir harvests: new log.harvestWell entries since the snapshot
+  // (log is append-only, capped from the front) queue the orb animation and
+  // the elixir sound, whichever action caused the adjacency.
+  let overlap = Math.min(before.logKeys.length, after.logKeys.length);
+  while (
+    overlap > 0 &&
+    before.logKeys.slice(before.logKeys.length - overlap).join('\n') !==
+      after.logKeys.slice(0, overlap).join('\n')
+  ) {
+    overlap -= 1;
+  }
+  const fresh = game.log.slice(overlap);
+  for (const entry of fresh) {
+    if (entry.key !== 'log.harvestWell' || !entry.params) continue;
+    pendingHarvests.push({
+      col: Number(entry.params.col),
+      row: Number(entry.params.row),
+      targetCol: Number(entry.params.targetCol ?? entry.params.col),
+      targetRow: Number(entry.params.targetRow ?? entry.params.row),
+      owner: Number(entry.params.owner ?? game.turn),
+    });
+    sfx('elixir');
+  }
   let cheer = false;
   for (const [uid, defId] of after.occupants) {
     if (before.occupants.has(uid)) continue;
@@ -388,15 +418,10 @@ function actIntent(intent: Intent, sound?: SfxName): void {
 
 function applyLocalIntent(intent: Intent): void {
   if (!game) return;
-  switch (intent.kind) {
-    case 'land-action': chooseLandAction(game, intent.action); return;
-    case 'place-land': placeLand(game, intent.col, intent.row); return;
-    case 'cancel-land': cancelPendingLand(game); return;
-    case 'play-card': playCard(game, intent.handUid, intent.target); return;
-    case 'move': moveCreature(game, intent.from, intent.to); return;
-    case 'attack': attack(game, intent.from, intent.target); return;
-    case 'end-turn': endTurn(game); return;
-  }
+  // Single dispatcher (model/intents) via the shared GameSession controller:
+  // the same path the online host and any other view use.
+  if (!session || session.state !== game) session = new GameSession(game);
+  session.apply(game.turn, intent);
 }
 
 function afterAction(): void {
@@ -441,10 +466,11 @@ function startGame(): void {
           setup.names[0].trim() || t('setup.player1'),
           setup.names[1].trim() || t('setup.player2'),
         ];
-  game = createGame([
+  session = GameSession.start([
     { name: names[0], element: decks[0].element, deck: [...decks[0].cards] },
     { name: names[1], element: decks[1].element, deck: [...decks[1].cards] },
   ]);
+  game = session.state;
   screen = 'game';
   selection = null;
   toast = null;
@@ -467,12 +493,11 @@ function doEndTurn(): void {
   }
   confirmEnd = false;
   selection = null;
-  const harvested = harvestAmount(game, game.turn);
   if (setup.mode === 'online') {
-    actIntent({ kind: 'end-turn' }, harvested > 0 ? 'elixir' : 'click');
+    actIntent({ kind: 'end-turn' }, 'click');
     return;
   }
-  act(() => endTurn(game!), harvested > 0 ? 'elixir' : 'click');
+  act(() => endTurn(game!), 'click');
   if (!game || game.winner !== null) return;
   if (setup.mode === '2p') {
     passOverlay = true;
@@ -486,7 +511,7 @@ function doEndTurn(): void {
       // Same match only: the game may have been quit or replaced meanwhile.
       if (game !== scheduledFor) return;
       const beforeAi = boardSnapshot();
-      takeAiTurn(scheduledFor, setup.difficulty);
+      (session && session.state === scheduledFor ? session.aiTurn(setup.difficulty) : takeAiTurn(scheduledFor, setup.difficulty));
       playBoardEventSounds(beforeAi);
       aiThinking = false;
       selection = null;
@@ -1254,8 +1279,9 @@ const LAND_COLORS: Record<string, string> = {
   deserto: '#c9a13b',
 };
 
-let boardScene: BoardScene | null = null;
-let boardHost: HTMLDivElement | null = null;
+let boardScene: BoardView | null = null;
+let session: GameSession | null = null;
+let boardHost: HTMLElement | null = null;
 let sceneFailed = false;
 
 // Environment models (Blender glTF) load in the background from app start.
@@ -1277,14 +1303,15 @@ void preloadSceneAssets().then(() => {
 function ensureScene(): void {
   if (boardScene || sceneFailed) return;
   sceneBuiltBeforeAssets = !sceneAssetsReady;
-  boardHost = document.createElement('div');
-  boardHost.className = 'board3d';
   try {
-    boardScene = createBoardScene(boardHost, (col, row) => onCellClick(col, row), settings.quality, {
-      onElixir: (e) => flyElixirToGauge(e.x, e.y, e.owner),
-    });
+    boardScene = createBoard3dView(
+      { onCell: (col, row) => onCellClick(col, row), onElixir: (e) => flyElixirToGauge(e.x, e.y, e.owner) },
+      settings.quality,
+    );
+    boardHost = boardScene?.element ?? null;
   } catch {
     boardScene = null;
+    boardHost = null;
   }
   if (!boardScene) sceneFailed = true;
 }
@@ -1509,7 +1536,6 @@ function gameHtml(): string {
   const viewPlayer = viewPlayerIndex();
   const opponent = 1 - viewPlayer;
   const targets = currentTargets();
-  const harvest = harvestAmount(state, state.turn);
   ensureScene();
   const lastLog = state.log[state.log.length - 1];
   const opponentLabel = setup.mode === 'ai' ? 'AI' : setup.mode === 'online' ? '🌐' : t('game.opponent');
@@ -1530,7 +1556,7 @@ function gameHtml(): string {
     toast ? `<p class="status toast" role="alert">${esc(formatMessage(toast))}</p>` : ''
   }`;
   const endTurnBtn = `<button type="button" class="primary end-turn" data-action="end-turn" ${isHumanTurn() ? '' : 'disabled'}>
-        ${esc(t('game.endTurn'))}${harvest ? ` <span class="end-harvest">+${harvest}💎</span>` : ''}
+        ${esc(t('game.endTurn'))}
       </button>`;
   const logHtml = showLog
     ? `<ol class="log">${state.log.slice(-30).map((entry) => `<li>${esc(formatMessage(entry))}</li>`).join('')}</ol>`
@@ -1621,9 +1647,9 @@ function gameOverlaysHtml(): string {
  * Highlights for the 3D scene (same API as before): legal cells for the
  * current selection, plus the cell under the finger during a drag.
  */
-function updateSceneHighlights(hoverCell?: { col: number; row: number } | null): void {
-  if (!boardScene || !game) return;
-  const highlights: SceneHighlight[] = [...currentTargets()].map(([key, kind]) => {
+function updateBoardHighlights(hoverCell?: { col: number; row: number } | null): void {
+  if (!boardScene || !game) { pendingHarvests = []; return; }
+  const highlights: BoardHighlight[] = [...currentTargets()].map(([key, kind]) => {
     const [col, row] = key.split(',').map(Number);
     return { col, row, kind };
   });
@@ -1631,11 +1657,13 @@ function updateSceneHighlights(hoverCell?: { col: number; row: number } | null):
     highlights.push({ col: selection.col, row: selection.row, kind: 'selected' });
   }
   if (hoverCell) highlights.push({ col: hoverCell.col, row: hoverCell.row, kind: 'selected' });
-  boardScene.update(game, {
+  boardScene.render(game, {
     highlights,
     flipped: viewPlayerIndex() === 1,
     animations: settings.animations,
+    elixirHarvests: pendingHarvests,
   });
+  pendingHarvests = [];
 }
 
 /**
@@ -1674,7 +1702,7 @@ function render(): void {
       slot.replaceWith(boardHost);
       boardScene.resize();
       updateSceneInsets();
-      updateSceneHighlights(drag?.active ? drag.hoverCell : null);
+      updateBoardHighlights(drag?.active ? drag.hoverCell : null);
     }
   }
   document.documentElement.classList.toggle('in-match', screen === 'game' && !!boardScene);
@@ -1690,7 +1718,7 @@ function render(): void {
 // Dragging is skipped while a land action is pending.
 //
 // Legal cells and highlights: the existing selection is reused
-// (selection = card -> currentTargets() -> updateSceneHighlights()).
+// (selection = card -> currentTargets() -> updateBoardHighlights()).
 // Cell under the finger: with the 3D scene, exact picking is
 // boardScene.pickCell (raycasting); with the 2D fallback board the
 // pickCellAtPoint geometric preview is used. If the release does not play
@@ -1829,7 +1857,7 @@ function startDrag(d: DragState, cardEl: HTMLElement): void {
   cardEl.classList.add('drag-source');
   d.legal = currentTargets();
   if (boardScene) {
-    updateSceneHighlights(null);
+    updateBoardHighlights(null);
   } else {
     for (const [key, kind] of d.legal) {
       const [col, row] = key.split(',');
@@ -1864,7 +1892,7 @@ function updateDragHover(d: DragState): void {
   d.ghost?.classList.toggle('over-board', !!cell);
   if (!changed) return;
   if (boardScene) {
-    updateSceneHighlights(legalHere ? cell : null);
+    updateBoardHighlights(legalHere ? cell : null);
   } else {
     app.querySelectorAll('.hex.drag-hover').forEach((el) => el.classList.remove('drag-hover'));
     if (legalHere && cell) {
@@ -2333,7 +2361,7 @@ app.addEventListener('click', (event) => {
     }
     case 'quality':
       settings = saveSettings({ quality: el.dataset.quality as Settings['quality'] });
-      boardScene?.setQuality(settings.quality);
+      boardScene?.setQuality?.(settings.quality);
       render();
       break;
     case 'tutorial-reset':

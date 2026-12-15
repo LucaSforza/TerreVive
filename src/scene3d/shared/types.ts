@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { GameState, LandType } from '../../engine';
+import type { GameState, LandType } from '../../model/engine';
 import type { Badge } from './sprites';
 import type { WellVisual } from '../models/well';
 
@@ -11,10 +11,23 @@ export interface SceneHighlight {
   kind: 'land' | 'summon' | 'move' | 'attack' | 'event' | 'selected';
 }
 
+export interface SceneElixirHarvest {
+  col: number;
+  row: number;
+  targetCol: number;
+  targetRow: number;
+  owner: number;
+}
+
 export interface BoardScene {
   update(
     state: GameState,
-    opts: { highlights: SceneHighlight[]; flipped: boolean; animations: boolean },
+    opts: {
+      highlights: SceneHighlight[];
+      flipped: boolean;
+      animations: boolean;
+      elixirHarvests?: SceneElixirHarvest[];
+    },
   ): void;
   setQuality(q: Quality): void;
   /** Cell under a screen point (exact raycasting), or null. */

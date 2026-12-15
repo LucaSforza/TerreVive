@@ -58,6 +58,11 @@ import {
   type PlayerState,
 } from './engine';
 
+/** Monotonic clock without DOM types (Node, browser, terminal hosts). */
+const nowMs = (): number =>
+  (globalThis as { performance?: { now(): number } }).performance?.now() ?? Date.now();
+
+
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
 interface Params {
@@ -391,10 +396,11 @@ export function evaluatePosition(state: GameState, me: number): number {
     score += sign * -state.players[p].fatigue * 25;
   }
 
-  // Elixir wells: expected elixir from CHARGED wells with an adjacent creature
-  // (max 1 per well; both sides can harvest in turn, the well recharges). An empty
-  // well is worth much less: not worth spending moves to stand on it when there is
-  // something better.
+  // Elixir wells: harvest is immediate, so a charged well next to the ACTIVE
+  // player's creature has normally already been collected (the elixir is in
+  // the pool, scored above). What remains to value is positioning: wells
+  // recharge at every turn start, so a creature still adjacent when its
+  // owner's next turn begins collects again, charged or spent right now.
   const wellFlags = WELLS.map(() => ({ mine: false, enemy: false, mineNear: false, enemyNear: false }));
   for (const { cell, creature, def } of info.occupants) {
     if (def.type !== 'creature') continue;
@@ -415,17 +421,13 @@ export function evaluatePosition(state: GameState, me: number): number {
   const myTurn = state.turn === me;
   for (let wi = 0; wi < WELLS.length; wi++) {
     const f = wellFlags[wi];
-    if (wellCharged(state, WELLS[wi].col, WELLS[wi].row)) {
-      if (f.mine) score += myTurn ? 7 : 5.5;
-      else if (f.mineNear) score += 1.6;
-      if (f.enemy) score -= myTurn ? 5.5 : 7;
-      else if (f.enemyNear) score -= 1.6;
-    } else {
-      // Empty: whoever moves now does not harvest at end of turn; the residual value
-      // is only positioning for later turns / denial.
-      if (f.mine) score += 2.2;
-      if (f.enemy) score -= myTurn ? 6 : 2.2;
-    }
+    const charged = wellCharged(state, WELLS[wi].col, WELLS[wi].row);
+    // Adjacent now: collects at the start of the owner's next turn (wells
+    // recharge every turn), sooner if that turn is the very next one.
+    if (f.mine) score += (myTurn ? 3.5 : 6.5) + (charged && myTurn ? 2 : 0);
+    else if (f.mineNear) score += charged ? 1.6 : 1.0;
+    if (f.enemy) score -= (myTurn ? 6.5 : 3.5) + (charged && !myTurn ? 2 : 0);
+    else if (f.enemyNear) score -= charged ? 1.6 : 1.0;
   }
   return score;
 }
@@ -464,9 +466,9 @@ function summonScore(state: GameState, owner: number, cell: Cell, defId: string)
 function positionScore(state: GameState, owner: number, cell: Cell, creature: Creature): number {
   const cellIdx = idx(cell.col, cell.row);
   let score = -distIdx(cellIdx, GOD_IDX[1 - owner]) * 2;
-  // Wells: a charged adjacent well is valuable, an empty one far less (do not waste
-  // moves staying on an empty well if there is something better). A well already
-  // covered by another own creature does not count twice.
+  // Wells: moving next to a charged well collects +1 elixir immediately; a
+  // spent one only pays at the next turn start, if still adjacent. A well
+  // already covered by another own creature does not count twice.
   for (let wi = 0; wi < WELLS.length; wi++) {
     if (distIdx(cellIdx, WELL_IDX[wi]) !== 1) continue;
     let coveredByOther = false;
@@ -832,12 +834,12 @@ function lookaheadScore(afterMove: GameState, me: number, disposable = false): n
   sim.players[me].deck = genericDeck(sim.players[me].deck.length);
 
   try {
-    endTurn(sim); // harvest elixir from charged wells, then the opponent's turn
+    endTurn(sim); // opponent's turn: wells recharge, adjacent creatures collect at once
     if (sim.winner === null) {
       chooseLandSimulated(sim);
       greedyCompleteTurn(sim);
     }
-    if (sim.winner === null) endTurn(sim); // opponent's harvest + our turn start
+    if (sim.winner === null) endTurn(sim); // our turn start: recharge + immediate harvest
   } catch {
     // Simulation interrupted: evaluate as is.
   }
@@ -847,11 +849,11 @@ function lookaheadScore(afterMove: GameState, me: number, disposable = false): n
 function smartTurn(state: GameState, difficulty: Difficulty): void {
   const me = state.turn;
   const params = PARAMS[difficulty];
-  const deadline = performance.now() + params.budgetMs;
+  const deadline = nowMs() + params.budgetMs;
   chooseLandSmart(state, difficulty);
 
   for (let decision = 0; decision < 30 && state.winner === null && state.turn === me; decision++) {
-    const willLookahead = decision < params.lookaheadDecisions && performance.now() < deadline;
+    const willLookahead = decision < params.lookaheadDecisions && nowMs() < deadline;
     const scored = scoreActions(state, me, willLookahead ? FULL_OPTS : GREEDY_OPTS);
     const best = scored[0];
     if (!best || best.action.kind === 'pass') break;
@@ -892,7 +894,7 @@ function smartTurn(state: GameState, difficulty: Difficulty): void {
         chosenScore = score;
         chosen = cand;
       }
-      if (performance.now() > deadline && chosen) break;
+      if (nowMs() > deadline && chosen) break;
     }
     if (!chosen || chosen.action.kind === 'pass') break;
     if (!applyAction(state, chosen.action)) break;

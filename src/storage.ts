@@ -1,7 +1,7 @@
 // Local persistence of Terre Vive: custom decks, settings and match statistics.
 // Uses localStorage when available, otherwise (Node tests, browser with blocked
 // storage) an in-memory fallback: the APIs never throw because of storage problems.
-import type { Element } from './cards';
+import type { Element } from './model/cards';
 import type { Lang } from './i18n';
 import type { SavedDeck } from './decks';
 

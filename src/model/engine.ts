@@ -1,8 +1,8 @@
 // Pure game engine of Terre Vive: no UI dependency, everything is testable.
-// Log entries and errors are {key, params} messages (see i18n.ts): the engine
+// Log entries and errors are {key, params} messages (see messages.ts): the engine
 // does not know the language; the UI renders them in English or Italian.
 import { CARD_BY_ID, buildDeck, type CardDef, type Element, type Keyword } from './cards';
-import { LocalizedError, type Message, type MsgKey } from './i18n';
+import { LocalizedError, type Message } from './messages';
 
 export type LogEntry = Message;
 
@@ -51,7 +51,7 @@ export interface Creature {
 export interface WellState {
   col: number;
   row: number;
-  /** true = charged: at end of turn an adjacent creature harvests +1 elixir. */
+  /** true = charged: the active player's adjacent creature harvests +1 elixir immediately. */
   charged: boolean;
 }
 
@@ -136,7 +136,7 @@ function shuffle(state: GameState, deck: string[]): string[] {
   return out;
 }
 
-function log(state: GameState, key: MsgKey, params?: Record<string, string | number>): void {
+function log(state: GameState, key: string, params?: Record<string, string | number>): void {
   state.log.push(params ? { key, params } : { key });
   if (state.log.length > 300) state.log.splice(0, state.log.length - 300);
 }
@@ -215,12 +215,14 @@ function beginTurn(state: GameState): void {
   const player = state.players[state.turn];
   state.landActionUsed = false;
   state.pendingLand = null;
-  // Elixir: at the start of the turn all empty wells recharge, before any
-  // action. Harvesting happens at the end of the turn (see endTurn).
+  // Elixir: at the start of every turn all empty wells recharge, then the
+  // active player immediately harvests each charged well with an own
+  // creature already adjacent (the orb disappears before any action).
   const recharged = state.wells.filter((w) => !w.charged);
   for (const well of recharged) well.charged = true;
   if (recharged.length > 0) log(state, 'log.wellsRecharged', { amount: recharged.length });
   player.elixir += 3;
+  harvestWells(state);
   // Start-of-turn effects of structures, in board order. After each
   // structure, deaths are resolved (Last Breath included): a structure
   // destroyed by an earlier effect does not activate.
@@ -403,20 +405,60 @@ export function wellCharged(state: GameState, col: number, row: number): boolean
   return state.wells.find((w) => w.col === col && w.row === row)?.charged ?? false;
 }
 
-function wellAdjacentCreature(state: GameState, well: WellState, owner: number): boolean {
-  return neighbors(well.col, well.row).some((n) => {
+function wellCollector(
+  state: GameState,
+  well: WellState,
+  owner: number,
+): { col: number; row: number; creature: Creature } | null {
+  for (const n of neighbors(well.col, well.row)) {
     const occ = cellAt(state, n.col, n.row).occupant;
-    return occ !== null && occ.hp > 0 && occ.owner === owner && CARD_BY_ID[occ.defId].type === 'creature';
-  });
+    if (occ !== null && occ.hp > 0 && occ.owner === owner && CARD_BY_ID[occ.defId].type === 'creature') {
+      return { col: n.col, row: n.row, creature: occ };
+    }
+  }
+  return null;
 }
 
 /**
- * Elixir the player would harvest from the wells by ending the turn now:
- * +1 for each CHARGED well with at least one of its own creatures adjacent
- * (max 1 per well, even with several adjacent creatures).
+ * Elixir collectible right now: +1 for each CHARGED well with at least one
+ * of the player's creatures adjacent (max 1 per well). In a normal game the
+ * active player collects the moment adjacency happens, so this is 0 during
+ * their turn; it matters for the waiting player and hand-built states.
  */
 export function harvestAmount(state: GameState, owner: number): number {
-  return state.wells.filter((w) => w.charged && wellAdjacentCreature(state, w, owner)).length;
+  return state.wells.filter((w) => w.charged && wellCollector(state, w, owner)).length;
+}
+
+/**
+ * Immediate harvest: every charged well with a creature of the ACTIVE
+ * player adjacent gives +1 elixir right away (spendable this turn) and
+ * discharges until the next turn start. Called at turn start (after the
+ * recharge) and after every action that can create adjacency: summon,
+ * move, attack (rebirth tokens), events. Max 1 per well per turn because a
+ * spent well only recharges at the next turn start.
+ */
+function harvestWells(state: GameState): void {
+  if (state.winner !== null) return;
+  let harvested = 0;
+  for (const well of state.wells) {
+    if (!well.charged) continue;
+    const collector = wellCollector(state, well, state.turn);
+    if (!collector) continue;
+    well.charged = false;
+    harvested += 1;
+    log(state, 'log.harvestWell', {
+      player: state.players[state.turn].name,
+      owner: state.turn,
+      col: well.col,
+      row: well.row,
+      targetCol: collector.col,
+      targetRow: collector.row,
+    });
+  }
+  if (harvested > 0) {
+    state.players[state.turn].elixir += harvested;
+    log(state, 'log.harvest', { player: state.players[state.turn].name, amount: harvested });
+  }
 }
 
 // ---------- damage and death ----------
@@ -635,6 +677,7 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
     player.hand.splice(idx, 1);
     summonCreature(state, def.id, state.turn, cell, 'summon');
     cleanup(state);
+    harvestWells(state);
     return;
   }
 
@@ -735,6 +778,7 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
       break;
   }
   cleanup(state);
+  harvestWells(state);
 }
 
 function applySummonEffect(state: GameState, def: CardDef, summoned: Creature, cell: Cell): void {
@@ -806,6 +850,7 @@ export function moveCreature(state: GameState, from: { col: number; row: number 
   cellAt(state, to.col, to.row).occupant = creature;
   creature.movesLeft -= 1;
   log(state, 'log.move', { card: creature.defId });
+  harvestWells(state);
 }
 
 export function attack(state: GameState, from: { col: number; row: number }, target: { col: number; row: number }): void {
@@ -835,30 +880,14 @@ export function attack(state: GameState, from: { col: number; row: number }, tar
     damageCreature(state, attacker, retaliation);
   }
   cleanup(state);
+  harvestWells(state);
 }
 
 export function endTurn(state: GameState): void {
   ensurePlaying(state);
   state.pendingLand = null;
-  // Elixir harvest: +1 elixir per charged well with an own adjacent creature
-  // (max 1 per well); the harvested well discharges and recharges at the start
-  // of the next turn. Without adjacent creatures the charge stays. One log per
-  // well (col/row) for scene animations.
-  let harvested = 0;
-  for (const well of state.wells) {
-    if (!well.charged || !wellAdjacentCreature(state, well, state.turn)) continue;
-    well.charged = false;
-    harvested += 1;
-    log(state, 'log.harvestWell', {
-      player: state.players[state.turn].name,
-      col: well.col,
-      row: well.row,
-    });
-  }
-  if (harvested > 0) {
-    state.players[state.turn].elixir += harvested;
-    log(state, 'log.harvest', { player: state.players[state.turn].name, amount: harvested });
-  }
+  // No end-of-turn harvest: elixir is collected immediately when a creature
+  // becomes adjacent to a charged well, and wells recharge at turn start.
   state.turn = 1 - state.turn;
   state.turnCount += 1;
   beginTurn(state);

@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { GameState, LandType } from '../../engine';
+import type { GameState, LandType } from '../../model/engine';
 import type {
   Quality, SceneEvents, SceneHighlight, V3, Tween, Particle, FloatText,
   LandRec, CreatureRec, HighlightRec,

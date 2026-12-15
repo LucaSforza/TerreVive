@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { sceneAssets } from '../shared/assets';
 import { buildDecoratedLand } from './landDecor';
-import type { LandType } from '../../engine';
+import type { LandType } from '../../model/engine';
 import type { SceneContext } from '../shared/context';
 import { HEX_R, TOP_Y, OWNER_COLORS, ELEMENT_PALETTE } from '../shared/constants';
 import { seededRng, cellSeed, clamp, lerp } from '../shared/math';

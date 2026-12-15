@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { Creature } from '../../../engine';
-import type { CardDef } from '../../../cards';
+import type { Creature } from '../../../model/engine';
+import type { CardDef } from '../../../model/cards';
 import type { SceneContext } from '../../shared/context';
 import { OWNER_COLORS, ELEMENT_PALETTE } from '../../shared/constants';
 import { seededRng } from '../../shared/math';
