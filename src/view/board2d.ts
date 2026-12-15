@@ -31,13 +31,26 @@ export function createBoard2dView(events: BoardViewEvents): BoardView {
     if (btn) events.onCell(Number(btn.dataset.col), Number(btn.dataset.row));
   });
 
+  // One geometry helper for render/cellCenter/pickCell. Odd-r offset:
+  // x = col + (row odd ? 0.5 : 0). Flipping for player 2 rotates the
+  // CONTINUOUS coordinates (x' = COLS-0.5-x, y' = ROWS-1-row); flipping
+  // indices and re-applying the shift on flipped parity shears the board
+  // and breaks hex adjacency (Opus review, PR #10).
+  const CELL_W = 100 / (COLS + 0.5); // % of grid width per cell step
+  const CELL_H = 100 / (ROWS - 1 + 4 / 3); // % of grid height per row step
+  function cellPos(col: number, row: number): { left: number; top: number } {
+    const x = col + (row % 2 === 1 ? 0.5 : 0);
+    const dx = flipped ? COLS - 0.5 - x : x;
+    const dy = flipped ? ROWS - 1 - row : row;
+    return { left: dx * CELL_W, top: dy * CELL_H };
+  }
+
   function cellCenter(col: number, row: number): { x: number; y: number } {
     const rect = grid.getBoundingClientRect();
-    const dcol = flipped ? COLS - 1 - col : col;
-    const drow = flipped ? ROWS - 1 - row : row;
+    const pos = cellPos(col, row);
     return {
-      x: rect.left + (((dcol + (drow % 2 === 1 ? 0.5 : 0)) / 7.5) * 100 + 6.67) * (rect.width / 100),
-      y: rect.top + (drow * 10.714 + 7.14) * (rect.height / 100),
+      x: rect.left + ((pos.left + CELL_W / 2) * rect.width) / 100,
+      y: rect.top + ((pos.top + CELL_H * (2 / 3)) * rect.height) / 100,
     };
   }
 
@@ -48,10 +61,7 @@ export function createBoard2dView(events: BoardViewEvents): BoardView {
     const highlights = new Map(opts.highlights.map((h) => [`${h.col},${h.row}`, h.kind]));
     grid.innerHTML = state.cells
       .map((cell) => {
-        const dcol = flipped ? COLS - 1 - cell.col : cell.col;
-        const drow = flipped ? ROWS - 1 - cell.row : cell.row;
-        const left = ((dcol + (drow % 2 === 1 ? 0.5 : 0)) / 7.5) * 100;
-        const top = drow * 10.714;
+        const { left, top } = cellPos(cell.col, cell.row);
         const kind = highlights.get(`${cell.col},${cell.row}`);
         const tile = cell.land ? TILE[cell.land] : TILE.water;
         let inner = '';
@@ -151,10 +161,9 @@ export function createBoard2dView(events: BoardViewEvents): BoardView {
       let bestD = rect.width * 0.1;
       for (let row = 0; row < ROWS; row++) {
         for (let col = 0; col < COLS; col++) {
-          const dcol = flipped ? COLS - 1 - col : col;
-          const drow = flipped ? ROWS - 1 - row : row;
-          const cx = rect.left + (((dcol + (drow % 2 === 1 ? 0.5 : 0)) / 7.5) * 100 + 6.67) * (rect.width / 100);
-          const cy = rect.top + (drow * 10.714 + 7.14) * (rect.height / 100);
+          const pos = cellPos(col, row);
+          const cx = rect.left + ((pos.left + CELL_W / 2) * rect.width) / 100;
+          const cy = rect.top + ((pos.top + CELL_H * (2 / 3)) * rect.height) / 100;
           const d = Math.hypot(clientX - cx, clientY - cy);
           if (d < bestD) {
             bestD = d;
