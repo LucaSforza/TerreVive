@@ -1309,3 +1309,27 @@ html.in-match, html.in-match body { overflow: hidden; height: 100%; overscroll-b
   60% { transform: scale(1.35); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
+
+/* ---------- isles view (src/view/isles) ---------- */
+
+.board-isles { position: absolute; inset: 0; overflow: hidden; background: #0f5a66; }
+.board-isles canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.isles-recenter {
+  position: absolute; top: 50%; right: max(0.6rem, env(safe-area-inset-right));
+  width: 2.75rem; height: 2.75rem; margin: 0; padding: 0;
+  display: grid; place-items: center;
+  border-radius: 50%; border: 2px solid #2b2118;
+  background: #f3e5c3; color: #2b2118;
+  font-size: 1.5rem; line-height: 1;
+}
+.isles-recenter[hidden] { display: none; }
+
+/* Wide screens: land actions and the piece panel move to the side columns,
+   leaving the middle of the board (and your first cells) uncovered. */
+@media (min-width: 64rem) and (min-height: 30.01rem) {
+  .isles-view .hud-bottom .land-actions,
+  .isles-view .hud-bottom .detail { position: absolute; bottom: 9.5rem; width: 15rem; }
+  .isles-view .hud-bottom .land-actions { left: 0.6rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+  .isles-view .hud-bottom .land-actions:is(.pending, .done) { grid-template-columns: 1fr; }
+  .isles-view .hud-bottom .detail { right: 0.6rem; bottom: 6.5rem; width: 17rem; }
+}

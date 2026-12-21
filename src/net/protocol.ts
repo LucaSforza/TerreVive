@@ -41,10 +41,10 @@ export interface DeckPayload {
 /** Board renderer preference. Purely local: each player renders the same
  *  model with their own view; it is declared in the handshake for
  *  information only and never imposed, synchronized or blocking. */
-export type BoardViewPref = '3d' | '2d';
+export type BoardViewPref = '3d' | 'isles' | '2d';
 
 export function boardViewPref(value: unknown): BoardViewPref | undefined {
-  return value === '3d' || value === '2d' ? value : undefined;
+  return value === '3d' || value === 'isles' || value === '2d' ? value : undefined;
 }
 
 export interface Hello {

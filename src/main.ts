@@ -80,6 +80,7 @@ import { musicOn, playSfx, setMusicOn, syncMusic, type SfxName } from './audio';
 import { preloadSceneAssets } from './scene3d';
 import { createBoard3dView } from './view/board3d';
 import { createBoard2dView } from './view/board2d';
+import { createIslesView } from './view/isles';
 import type { BoardHighlight, BoardView, ElixirHarvest } from './view/boardView';
 import { GameSession } from './model/session';
 import { applyIntent } from './model/intents';
@@ -1003,7 +1004,7 @@ function onlineHtml(): string {
           ${decks.map((d) => `<option value="${esc(d.id)}" ${d.id === current.id ? 'selected' : ''}>${elementEmoji(d.element)} ${esc(d.name)} (${esc(elementName(d.element))})</option>`).join('')}
         </select></label>
       <fieldset><legend>${esc(t('settings.board'))}</legend><div class="choices">
-        ${(['3d', '2d'] as const)
+        ${BOARD_VIEWS
           .map((b) => `<button type="button" data-action="board-view" data-board="${b}" class="${settings.board === b ? 'selected' : ''}">${esc(t(`board.${b}` as MsgKey))}</button>`)
           .join('')}
       </div><p class="hint">${esc(t('online.boardHint'))}</p></fieldset>
@@ -1260,7 +1261,7 @@ function settingsHtml(): string {
         <p class="hint">${esc(t('settings.languageHint'))}</p>
       </fieldset>
       <fieldset><legend>${esc(t('settings.board'))}</legend><div class="choices">
-        ${(['3d', '2d'] as const)
+        ${BOARD_VIEWS
           .map((b) => `<button type="button" data-action="board-view" data-board="${b}" class="${settings.board === b ? 'selected' : ''}">${esc(t(`board.${b}` as MsgKey))}</button>`)
           .join('')}
       </div><p class="hint">${esc(t('settings.boardHint'))}</p></fieldset>
@@ -1290,6 +1291,10 @@ const LAND_COLORS: Record<string, string> = {
   deserto: '#c9a13b',
 };
 
+const BOARD_VIEWS: ReadonlyArray<Settings['board']> = ['3d', 'isles', '2d'];
+/** HUD switch: icon of the view the button leads to. */
+const BOARD_ICONS: Record<Settings['board'], string> = { '3d': '🏟️', isles: '🏝️', '2d': '2D' };
+
 let boardScene: BoardView | null = null;
 let session: GameSession | null = null;
 let boardHost: HTMLElement | null = null;
@@ -1300,7 +1305,14 @@ let sceneFailed = false;
 // scene is rebuilt once with the real models as soon as they are in.
 let sceneAssetsReady = false;
 let sceneBuiltBeforeAssets = false;
-void preloadSceneAssets().then(() => {
+// Only for players on the arena view: the other views never pay its download.
+let arenaPreloadStarted = false;
+function preloadArena(): void {
+  if (arenaPreloadStarted || settings.board !== '3d') return;
+  arenaPreloadStarted = true;
+  void preloadSceneAssets().then(onArenaAssets);
+}
+function onArenaAssets(): void {
   sceneAssetsReady = true;
   if (boardScene && sceneBuiltBeforeAssets) {
     boardScene.dispose();
@@ -1309,21 +1321,24 @@ void preloadSceneAssets().then(() => {
     sceneBuiltBeforeAssets = false;
     if (screen === 'game') render();
   }
-});
+}
+preloadArena();
 
 function ensureScene(): void {
   if (boardScene || sceneFailed) return;
-  sceneBuiltBeforeAssets = !sceneAssetsReady;
+  preloadArena();
+  sceneBuiltBeforeAssets = settings.board === '3d' && !sceneAssetsReady;
   try {
     const viewEvents = {
       onCell: (col: number, row: number) => onCellClick(col, row),
       onElixir: (e: { x: number; y: number; owner: number }) => flyElixirToGauge(e.x, e.y, e.owner),
     };
-    // Same BoardView contract, two renderers; 2D is also the no-WebGL fallback.
+    // Same BoardView contract, three renderers; 2D is also the no-WebGL fallback.
     boardScene =
       settings.board === '2d'
         ? createBoard2dView(viewEvents)
-        : (createBoard3dView(viewEvents, settings.quality) ?? createBoard2dView(viewEvents));
+        : ((settings.board === 'isles' ? createIslesView : createBoard3dView)(viewEvents, settings.quality) ??
+          createBoard2dView(viewEvents));
     boardHost = boardScene?.element ?? null;
   } catch {
     boardScene = null;
@@ -1580,6 +1595,8 @@ function gameHtml(): string {
     : '';
 
   if (boardScene) {
+    const nextBoard = BOARD_VIEWS[(BOARD_VIEWS.indexOf(settings.board) + 1) % BOARD_VIEWS.length];
+    const switchLabel = t('game.switchBoard', { view: t(`board.${nextBoard}` as MsgKey) });
     // Full-screen match: the 3D canvas covers the viewport, the HUD floats on top.
     return `<main class="game-full">
     <div id="board-slot"></div>
@@ -1591,7 +1608,7 @@ function gameHtml(): string {
           ${opponentHandHtml(opponent)}
         </div>
         <div class="hud-menu">
-          <button type="button" class="hud-btn" data-action="board-view" data-board="${settings.board === '2d' ? '3d' : '2d'}" aria-label="${esc(t('game.switchBoard'))}" title="${esc(t('game.switchBoard'))}">${settings.board === '2d' ? '3D' : '2D'}</button>
+          <button type="button" class="hud-btn" data-action="board-view" data-board="${nextBoard}" aria-label="${esc(switchLabel)}" title="${esc(switchLabel)}">${BOARD_ICONS[nextBoard]}</button>
           <button type="button" class="hud-btn" data-action="rules" aria-label="${esc(t('common.rules'))}" title="${esc(t('common.rules'))}">📖</button>
           <button type="button" class="hud-btn ${showLog ? 'on' : ''}" data-action="toggle-log" aria-label="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}" title="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}">📜</button>
         </div>
@@ -1694,6 +1711,15 @@ function updateSceneInsets(): void {
   const top = app.querySelector('.hud-top')?.getBoundingClientRect();
   const dock = app.querySelector('.hud-dock')?.getBoundingClientRect();
   const h = window.innerHeight;
+  if (settings.board === 'isles') {
+    // The isles view keeps the whole board clear of the hand, and of the
+    // land actions too where they sit above it (narrow screens).
+    const land = app.querySelector('.hud-bottom .land-actions');
+    const inFlow = !!land && getComputedStyle(land).position !== 'absolute';
+    const cover = inFlow ? land.getBoundingClientRect().top : dock ? dock.top + dock.height * 0.12 : h;
+    boardScene.setInsets(top ? top.bottom + 4 : 0, Math.max(0, h - cover));
+    return;
+  }
   boardScene.setInsets(top ? top.bottom + 4 : 0, dock ? Math.max(0, h - dock.top - dock.height * 0.4) : 0);
 }
 window.addEventListener('resize', () => {
@@ -1724,6 +1750,7 @@ function render(): void {
     }
   }
   document.documentElement.classList.toggle('in-match', screen === 'game' && !!boardScene);
+  document.documentElement.classList.toggle('isles-view', settings.board === 'isles');
   const logEl = app.querySelector('.log');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
 }

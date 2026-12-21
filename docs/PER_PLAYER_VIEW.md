@@ -1,6 +1,7 @@
 # Per-player board view
 
-Each player chooses their own board view — 3D arena or 2D painted board —
+Each player chooses their own board view — 3D arena, 3D isles
+([ISLES_VIEW.md](ISLES_VIEW.md)) or 2D painted board —
 and two online players can play the same match with different views
 (host 3D + guest 2D, or vice versa). This is the model/view separation
 doing its job: the wire carries intents and redacted state, never pixels.
@@ -20,7 +21,7 @@ doing its job: the wire carries intents and redacted state, never pixels.
   old clients simply omit them.
 - UI: the choice is on the Online screen before creating/joining a room
   (with a hint that the opponent may use a different view), in Settings,
-  and as a 2D/3D toggle in the match HUD. Switching mid-match disposes
+  and as a button in the match HUD that cycles through the views. Switching mid-match disposes
   the current `BoardView` and mounts the other one over the same state:
   no reconnect, no state loss, online session untouched.
 

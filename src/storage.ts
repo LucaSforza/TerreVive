@@ -157,8 +157,8 @@ export interface Settings {
   /** UI language: English by default on first launch. */
   language: Lang;
   quality: 'bassa' | 'media' | 'alta';
-  /** Board renderer: 3D scene or painted 2D board. */
-  board: '3d' | '2d';
+  /** Board renderer: 3D arena, lightweight 3D isles or painted 2D board. */
+  board: '3d' | 'isles' | '2d';
   animations: boolean;
   audio: boolean;
   tutorialDone: boolean;
@@ -181,7 +181,7 @@ export function loadSettings(): Settings {
     quality: ['bassa', 'media', 'alta'].includes(stored.quality as string)
       ? (stored.quality as Settings['quality'])
       : DEFAULT_SETTINGS.quality,
-    board: stored.board === '2d' || stored.board === '3d' ? stored.board : DEFAULT_SETTINGS.board,
+    board: stored.board === '2d' || stored.board === '3d' || stored.board === 'isles' ? stored.board : DEFAULT_SETTINGS.board,
     animations: typeof stored.animations === 'boolean' ? stored.animations : DEFAULT_SETTINGS.animations,
     audio: typeof stored.audio === 'boolean' ? stored.audio : DEFAULT_SETTINGS.audio,
     tutorialDone:

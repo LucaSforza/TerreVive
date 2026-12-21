@@ -323,6 +323,12 @@ describe('storage: settings', () => {
 
     saveSettings({ audio: false });
     expect(loadSettings()).toMatchObject({ quality: 'alta', audio: false, tutorialDone: true });
+
+    // Every board view survives a reload.
+    for (const board of ['isles', '2d', '3d'] as const) {
+      saveSettings({ board });
+      expect(loadSettings().board).toBe(board);
+    }
   });
 });
 
