@@ -681,7 +681,12 @@ function startOnlineHost(code: string): void {
           seenHandUids.clear();
           tutorialStep = -1;
         }
-        if (state.winner === null) matchRecorded = false;
+        if (state.winner === null) {
+          matchRecorded = false;
+          // A new match: without this the host could not vote a second rematch.
+          online.rematchVoted = false;
+          online.rematchFromOpponent = false;
+        }
         playBoardEventSounds(before);
         afterAction();
         render();
@@ -711,6 +716,7 @@ function startOnlineGuest(code: string): void {
         const wasInGame = screen === 'game';
         game = toViewState(redacted, 1);
         online.connected = true;
+        online.ended = null; // the host answered again after a dropped connection
         online.opponentName = redacted.players[0].name;
         if (online.guest?.sessionToken) persistSession(code, online.guest.sessionToken);
         if (!wasInGame) {

@@ -37,7 +37,6 @@ export interface HostCallbacks {
 export class HostSession {
   state: GameState | null = null;
   guestNickname: string | null = null;
-  /** Guest's declared board view, informative only: never imposed back. */
   private guestPeerId: string | null = null;
   private guestDeck: DeckPayload | null = null;
   private sessionToken: string | null = null;
