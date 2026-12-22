@@ -3,9 +3,10 @@
 // hands views a redacted snapshot, and runs AI turns. Scheduling,
 // rendering, sound and persistence stay in the view/adapter layer:
 // a terminal UI can drive this exact class with a text renderer.
-import { takeAiTurn, type Difficulty } from './ai';
+import type { Difficulty } from './ai';
 import { createGame, type GameState, type PlayerSetup } from './engine';
 import { applyIntent, type Intent } from './intents';
+import { playAiTurn, type TurnStep } from './replay';
 import { redactState, type Snapshot } from './snapshot';
 
 export class GameSession {
@@ -29,9 +30,9 @@ export class GameSession {
     return redactState(this.state, viewer);
   }
 
-  /** Runs a full AI turn for the player to move. */
-  aiTurn(difficulty: Difficulty): void {
-    takeAiTurn(this.state, difficulty);
+  /** Runs a full AI turn for the player to move; returns it move by move. */
+  aiTurn(difficulty: Difficulty): TurnStep[] {
+    return playAiTurn(this.state, difficulty);
   }
 
   get winner(): number | null {

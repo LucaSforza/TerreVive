@@ -27,10 +27,11 @@ export interface Snapshot {
   winner: number | null;
   wells: GameState['wells'];
   log: GameState['log'];
+  step: number;
   nextUid: number;
 }
 
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /**
  * Redacts the authoritative state for `viewer` (0 or 1).
@@ -61,6 +62,7 @@ export function redactState(state: GameState, viewer: number): Snapshot {
     winner: state.winner,
     wells: clone(state.wells),
     log: clone(state.log),
+    step: state.step,
     nextUid: state.nextUid,
   };
 }
@@ -94,6 +96,7 @@ export function toViewState(redacted: Snapshot, viewer: number): GameState {
     winner: redacted.winner,
     wells: clone(redacted.wells),
     log: clone(redacted.log),
+    step: redacted.step,
     rngState: 0,
     nextUid: redacted.nextUid,
   };

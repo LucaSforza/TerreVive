@@ -42,7 +42,7 @@ start.
   deals increasing damage to your own god, so games always end:
   typically **10–20 minutes**.
 
-Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-current-version).
+Complete rules and glossary in [docs/RULES.md](docs/RULES.md).
 
 ## Features
 
@@ -60,6 +60,9 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
 - **Against the AI** (Easy / Normal / Hard), **2 players**
   pass-and-play on the same device, or **online friendly matches**
   peer-to-peer with a friend or through the public lobby (see below).
+- **AI turn move by move**: read each move at your own pace, step
+  back, or skip the turn or all of them; a full **match history**
+  is one tap away in every mode.
 - **Deckbuilder**: 28-card decks, at most 3 copies (1 for
   legendaries), neutral cards + one element; multiple decks saved
   locally, plus 4 prebuilt decks.
@@ -126,7 +129,8 @@ terre-vive/
 │   ├── concept/             # approved visual references (not game assets)
 │   └── prompts.json         # image prompts and generation status
 ├── docs/
-│   └── DESIGN.md            # vision, art direction, rules, roadmap
+│   ├── DESIGN.md            # vision, art direction, roadmap
+│   └── RULES.md             # complete game rules
 ├── public/
 │   ├── manifest.webmanifest # PWA: name, colors, icons
 │   ├── sw.js                # service worker (cache version stamped at build time)

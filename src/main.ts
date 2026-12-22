@@ -39,7 +39,6 @@ import {
   chooseLandAction,
   createGame,
   effectiveAtk,
-  endTurn,
   eventNeedsTarget,
   eventTargets,
   landCount,
@@ -53,7 +52,9 @@ import {
   type GameState,
   type LandAction,
 } from './model/engine';
-import { takeAiTurn, type Difficulty } from './model/ai';
+import type { Difficulty } from './model/ai';
+import type { TurnStep } from './model/replay';
+import { groupHistory, visibleEntries } from './history';
 import {
   DECK_SIZE,
   MAX_COPIES,
@@ -143,6 +144,15 @@ let matchRecorded = false;
 let tutorialStep = -1;
 /** Handle of the pending AI turn timeout, so a quit or a new match can cancel it. */
 let aiTimer: number | null = null;
+
+// ---------- AI turn, move by move ----------
+// The turn is already played in `session.state`; until the player has gone
+// through it, `game` is the state of the step on screen.
+let replay: { steps: TurnStep[]; index: number } | null = null;
+/** Off after "skip for the whole match"; every match starts with it on. */
+let replayOn = true;
+/** The next board render shows the state at once, without animating the change. */
+let jumpCut = false;
 
 // ---------- online (P2P friendly matches, issue #5) ----------
 // Host runs the engine (player 0); guest sends intents and renders the
@@ -243,7 +253,7 @@ function langSwitchHtml(): string {
 // ---------- match ----------
 
 function isHumanTurn(): boolean {
-  if (!game || game.winner !== null || aiThinking || passOverlay) return false;
+  if (!game || game.winner !== null || aiThinking || replay || passOverlay) return false;
   if (setup.mode === 'online') return online.connected && !online.ended && game.turn === online.myIndex;
   return setup.mode === '2p' || game.turn === 0;
 }
@@ -265,6 +275,7 @@ function selectedCardDef(): CardDef | null {
 type TargetKind = BoardHighlight['kind'];
 function currentTargets(): Map<string, TargetKind> {
   const out = new Map<string, TargetKind>();
+  if (replay) return replayCells(replay.steps[replay.index]);
   if (!game || !isHumanTurn()) return out;
   const key = (c: { col: number; row: number }) => `${c.col},${c.row}`;
   if (game.pendingLand) {
@@ -441,11 +452,94 @@ function afterAction(): void {
   );
 }
 
+/** Cells involved in a step of the AI turn. */
+function replayCells(step: TurnStep): Map<string, TargetKind> {
+  const out = new Map<string, TargetKind>();
+  const mark = (c: { col: number; row: number }, kind: TargetKind) => out.set(`${c.col},${c.row}`, kind);
+  for (const intent of step.intents) {
+    if (intent.kind === 'place-land') mark(intent, 'land');
+    else if (intent.kind === 'move') {
+      mark(intent.from, 'selected');
+      mark(intent.to, 'move');
+    } else if (intent.kind === 'attack') {
+      mark(intent.from, 'selected');
+      mark(intent.target, 'attack');
+    } else if (intent.kind === 'play-card' && intent.target) {
+      mark(intent.target, step.entries[0]?.key === 'log.summon' ? 'summon' : 'event');
+    }
+  }
+  return out;
+}
+
+const STEP_SOUNDS: Partial<Record<string, SfxName>> = {
+  'log.landCreated': 'land',
+  'log.landActionDraw': 'draw',
+  'log.landActionElixir': 'elixir',
+  'log.summon': 'summon',
+  'log.playEvent': 'damage',
+  'log.attack': 'attack',
+  'log.attackRetaliation': 'attack',
+  'log.attackGod': 'attack',
+};
+
+/** Starts showing an AI turn already played in the session. */
+function startReplay(turn: TurnStep[]): void {
+  // Handing the turn over is not a move: its effects show when the replay ends.
+  const steps = turn.filter((s) => s.intents[s.intents.length - 1]?.kind !== 'end-turn');
+  if (steps.length === 0) {
+    finishReplay(false);
+    return;
+  }
+  replay = { steps, index: -1 };
+  replayNext();
+}
+
+function replayNext(): void {
+  if (!replay) return;
+  if (replay.index >= replay.steps.length - 1) {
+    finishReplay(false);
+    return;
+  }
+  const before = boardSnapshot();
+  replay.index += 1;
+  const step = replay.steps[replay.index];
+  game = step.state;
+  const sound = STEP_SOUNDS[step.entries[0]?.key];
+  if (sound) sfx(sound);
+  playBoardEventSounds(before);
+  render();
+}
+
+function replayBack(): void {
+  if (!replay || replay.index === 0) return;
+  replay.index -= 1;
+  game = replay.steps[replay.index].state;
+  jumpCut = true;
+  render();
+}
+
+/** Back to the real state; `jump` leaves out the animations of what is skipped. */
+function finishReplay(jump: boolean): void {
+  if (!session) return;
+  const before = boardSnapshot();
+  replay = null;
+  game = session.state;
+  selection = null;
+  playBoardEventSounds(before);
+  if (jump) {
+    jumpCut = true;
+    pendingHarvests = [];
+  }
+  afterAction();
+  render();
+}
+
 /** Cancels a scheduled AI turn (quit or new match) and clears the thinking state. */
 function cancelAiTurn(): void {
   if (aiTimer !== null) window.clearTimeout(aiTimer);
   aiTimer = null;
   aiThinking = false;
+  replay = null;
 }
 
 function startGame(): void {
@@ -469,6 +563,7 @@ function startGame(): void {
   passOverlay = false;
   confirmEnd = false;
   matchRecorded = false;
+  replayOn = true;
   seenHandUids.clear();
   tutorialStep = settings.tutorialDone ? -1 : 0;
   sfx('draw');
@@ -489,7 +584,7 @@ function doEndTurn(): void {
     actIntent({ kind: 'end-turn' }, 'click');
     return;
   }
-  act(() => endTurn(game!), 'click');
+  act(() => applyLocalIntent({ kind: 'end-turn' }), 'click');
   if (!game || game.winner !== null) return;
   if (setup.mode === '2p') {
     passOverlay = true;
@@ -501,11 +596,17 @@ function doEndTurn(): void {
     aiTimer = window.setTimeout(() => {
       aiTimer = null;
       // Same match only: the game may have been quit or replaced meanwhile.
-      if (game !== scheduledFor) return;
-      const beforeAi = boardSnapshot();
-      (session && session.state === scheduledFor ? session.aiTurn(setup.difficulty) : takeAiTurn(scheduledFor, setup.difficulty));
-      playBoardEventSounds(beforeAi);
+      if (game !== scheduledFor || session?.state !== scheduledFor) return;
+      const before = boardSnapshot();
+      const steps = session.aiTurn(setup.difficulty);
       aiThinking = false;
+      if (replayOn) {
+        startReplay(steps);
+        return;
+      }
+      playBoardEventSounds(before);
+      pendingHarvests = [];
+      jumpCut = true;
       selection = null;
       afterAction();
       render();
@@ -514,6 +615,10 @@ function doEndTurn(): void {
 }
 
 function onCellClick(col: number, row: number): void {
+  if (replay) {
+    replayNext();
+    return;
+  }
   if (!game || !isHumanTurn()) return;
   confirmEnd = false;
   const kind = currentTargets().get(`${col},${row}`);
@@ -893,7 +998,7 @@ const TUTORIAL_STEPS: MsgKey[] = [
 ];
 
 function tutorialHtml(): string {
-  if (tutorialStep < 0 || screen !== 'game') return '';
+  if (tutorialStep < 0 || screen !== 'game' || replay) return '';
   const last = tutorialStep >= TUTORIAL_STEPS.length - 1;
   return `<div class="tutorial" role="dialog" aria-label="${esc(t('tutorial.aria'))}">
     <p class="tutorial-step">${esc(t('tutorial.step', { step: tutorialStep + 1, total: TUTORIAL_STEPS.length }))}</p>
@@ -1309,6 +1414,7 @@ function ensureScene(): void {
   try {
     const viewEvents = {
       onCell: (col: number, row: number) => onCellClick(col, row),
+      onEmptyTap: () => replayNext(),
       onElixir: (e: { x: number; y: number; owner: number }) => flyElixirToGauge(e.x, e.y, e.owner),
     };
     boardScene = createIslesView(viewEvents, settings.quality);
@@ -1536,6 +1642,54 @@ function landActionsHtml(): string {
   </div>`;
 }
 
+/** The match so far, by turn and by action (every mode). */
+function historyHtml(state: GameState): string {
+  const line = (entry: Message) => esc(formatMessage(entry));
+  const list = (entries: Message[]) => (entries.length ? `<ul>${entries.map((e) => `<li>${line(e)}</li>`).join('')}</ul>` : '');
+  const turns = groupHistory(state.log)
+    .map(
+      (turn) => `<section style="--owner:${OWNER_COLORS[turn.player]}">
+        <h3>${esc(t('history.turn', { turn: turn.turn, player: state.players[turn.player].name }))}</h3>
+        ${list(turn.opening)}
+        ${turn.actions.length ? `<ol>${turn.actions.map((a) => `<li>${line(a.lead)}${list(a.effects)}</li>`).join('')}</ol>` : ''}
+      </section>`,
+    )
+    .join('');
+  return `<div class="log" role="region" tabindex="0" aria-label="${esc(t('history.title'))}">${turns}</div>`;
+}
+
+/** Panel of the AI turn: the move in words, the card played, the controls. */
+function replayHtml(): string {
+  const { steps, index } = replay!;
+  const step = steps[index];
+  const [lead, ...effects] = step.entries;
+  const opening = step.intents.length === 0;
+  const played = step.entries[0]?.key === 'log.summon' || step.entries[0]?.key === 'log.playEvent';
+  const card = played ? CARD_BY_ID[String(lead.params?.card)] : undefined;
+  const last = index === steps.length - 1;
+  const nextLabel = !last ? 'replay.next' : step.state.winner === null ? 'replay.finish' : 'replay.result';
+  const shown = visibleEntries(effects);
+  return `<section class="replay" aria-label="${esc(t('replay.aria'))}">
+    <div class="replay-body">
+      ${card ? `<button type="button" class="replay-card" data-action="card-detail" data-card="${card.id}" aria-label="${esc(cardName(card))}">${cardFaceHtml(card)}</button>` : ''}
+      <div class="replay-text" id="replay-text">
+        <p class="replay-count">${esc(t('replay.counter', { step: index + 1, total: steps.length }))}</p>
+        <h2>${esc(opening ? t('replay.opening') : formatMessage(lead))}</h2>
+        ${shown.length ? `<ul>${shown.map((e) => `<li>${esc(formatMessage(e))}</li>`).join('')}</ul>` : ''}
+      </div>
+    </div>
+    <div class="replay-nav">
+      <button type="button" class="ghost" data-action="replay-back" ${index === 0 ? 'disabled' : ''}>◀ ${esc(t('replay.back'))}</button>
+      <button type="button" class="primary" data-action="replay-next" aria-describedby="replay-text">${esc(t(nextLabel))} ▶</button>
+    </div>
+    <div class="replay-skip">
+      <button type="button" class="ghost small" data-action="replay-skip">⏭ ${esc(t('replay.skipTurn'))}</button>
+      <button type="button" class="ghost small" data-action="replay-skip-match">⏩ ${esc(t('replay.skipMatch'))}</button>
+    </div>
+    <p class="replay-hint">${esc(t('replay.hint'))}</p>
+  </section>`;
+}
+
 function gameHtml(): string {
   const state = game!;
   const viewPlayer = viewPlayerIndex();
@@ -1563,9 +1717,12 @@ function gameHtml(): string {
   const endTurnBtn = `<button type="button" class="primary end-turn" data-action="end-turn" ${isHumanTurn() ? '' : 'disabled'}>
         ${esc(t('game.endTurn'))}
       </button>`;
-  const logHtml = showLog
-    ? `<ol class="log">${state.log.slice(-30).map((entry) => `<li>${esc(formatMessage(entry))}</li>`).join('')}</ol>`
-    : '';
+  const logHtml = showLog ? historyHtml(state) : '';
+  // Against the AI only: online and pass-and-play have just the history.
+  const replayBtn =
+    setup.mode === 'ai'
+      ? `<button type="button" class="hud-btn ${replayOn ? 'on' : ''}" data-action="replay-toggle" aria-pressed="${replayOn}" aria-label="${esc(t(replayOn ? 'replay.on' : 'replay.off'))}" title="${esc(t(replayOn ? 'replay.on' : 'replay.off'))}">🎬</button>`
+      : '';
 
   if (boardScene) {
     // Full-screen match: the 3D canvas covers the viewport, the HUD floats on top.
@@ -1581,11 +1738,12 @@ function gameHtml(): string {
         <div class="hud-menu">
           <button type="button" class="hud-btn" data-action="rules" aria-label="${esc(t('common.rules'))}" title="${esc(t('common.rules'))}">📖</button>
           <button type="button" class="hud-btn ${showLog ? 'on' : ''}" data-action="toggle-log" aria-label="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}" title="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}">📜</button>
+          ${replayBtn}
         </div>
       </div>
       <div class="hud-status">${statusHtml}</div>
       ${logHtml ? `<div class="hud-log">${logHtml}</div>` : ''}
-      <div class="hud-bottom">
+      ${replay ? replayHtml() : `<div class="hud-bottom">
         ${detailHtml()}
         ${landActionsHtml()}
         <div class="hud-dock">
@@ -1594,7 +1752,7 @@ function gameHtml(): string {
           <div class="hud-end">${endTurnBtn}</div>
         </div>
         ${showLog ? '' : `<p class="last-log">${esc(lastLog ? formatMessage(lastLog) : '')}</p>`}
-      </div>
+      </div>`}
     </div>
   </main>
   ${gameOverlaysHtml()}`;
@@ -1610,13 +1768,14 @@ function gameHtml(): string {
     <p class="status toast">${esc(t('game.boardFallback'))}</p>
     <div class="board" role="grid" aria-label="${esc(t('game.boardAria'))}">${state.cells.map((cell) => cellHtml2d(cell, viewPlayer, targets)).join('')}</div>
     ${playerBar(viewPlayer, meLabel)}
-    ${statusHtml}
+    ${replay ? replayHtml() : `${statusHtml}
     ${detailHtml()}
     ${landActionsHtml()}
-    ${handHtml(viewPlayer)}
+    ${handHtml(viewPlayer)}`}
     <div class="game-actions">
       <button type="button" class="ghost" data-action="rules">📖 ${esc(t('common.rules'))}</button>
       <button type="button" class="ghost" data-action="toggle-log">${esc(showLog ? t('game.hideLog') : t('game.showLog'))}</button>
+      ${replayBtn}
       ${endTurnBtn}
     </div>
     ${showLog ? logHtml : `<p class="last-log">${esc(lastLog ? formatMessage(lastLog) : '')}</p>`}
@@ -1632,7 +1791,7 @@ function gameOverlaysHtml(): string {
       <p>${esc(t('game.passBody'))}</p>
       <button type="button" class="primary" data-action="pass-ready">${esc(t('game.passReady', { player: state.players[state.turn].name }))}</button>
     </div></div>` : ''}
-  ${state.winner !== null ? `<div class="overlay"><div class="sheet center">
+  ${state.winner !== null && !replay ? `<div class="overlay"><div class="sheet center">
       <p class="pass-emoji">🏆</p><h2>${esc(t('game.winner', { player: state.players[state.winner].name }))}</h2>
       <p>${esc(t('game.finalScore', { player: state.players[0].name, hp: state.players[0].hp, player2: state.players[1].name, hp2: state.players[1].hp, turns: state.turnCount }))}</p>
       ${setup.mode === 'online'
@@ -1653,7 +1812,7 @@ function gameOverlaysHtml(): string {
  * current selection, plus the cell under the finger during a drag.
  */
 function updateBoardHighlights(hoverCell?: { col: number; row: number } | null): void {
-  if (!boardScene || !game) { pendingHarvests = []; return; }
+  if (!boardScene || !game) { pendingHarvests = []; jumpCut = false; return; }
   const highlights: BoardHighlight[] = [...currentTargets()].map(([key, kind]) => {
     const [col, row] = key.split(',').map(Number);
     return { col, row, kind };
@@ -1665,10 +1824,11 @@ function updateBoardHighlights(hoverCell?: { col: number; row: number } | null):
   boardScene.render(game, {
     highlights,
     flipped: viewPlayerIndex() === 1,
-    animations: settings.animations,
+    animations: settings.animations && !jumpCut,
     elixirHarvests: pendingHarvests,
   });
   pendingHarvests = [];
+  jumpCut = false;
 }
 
 /**
@@ -1676,10 +1836,11 @@ function updateBoardHighlights(hoverCell?: { col: number; row: number } | null):
  * in the free area: below the top bar, above the hand dock (the cards may
  * overlap the board's near edge a little, as in a real card table).
  */
-function updateSceneInsets(): void {
-  if (!boardScene) return;
+function updateSceneInsets(resized = false): void {
+  // The replay panel takes the place of the hand: keep the same framing.
+  if (!boardScene || (replay && !resized)) return;
   const top = app.querySelector('.hud-top')?.getBoundingClientRect();
-  const dock = app.querySelector('.hud-dock')?.getBoundingClientRect();
+  const dock = app.querySelector('.hud-dock, .replay')?.getBoundingClientRect();
   const h = window.innerHeight;
   // Keep the whole board clear of the hand, and of the land actions too
   // where they sit above it (narrow screens).
@@ -1689,7 +1850,7 @@ function updateSceneInsets(): void {
   boardScene.setInsets(top ? top.bottom + 22 : 0, Math.max(0, h - cover));
 }
 window.addEventListener('resize', () => {
-  if (screen === 'game') updateSceneInsets();
+  if (screen === 'game') updateSceneInsets(true);
 });
 
 function render(): void {
@@ -1705,6 +1866,10 @@ function render(): void {
     settings: settingsHtml,
     online: onlineHtml,
   };
+  // The history follows the match, unless the player scrolled up to read.
+  const oldLog = app.querySelector('.log');
+  const readingAt =
+    oldLog && oldLog.scrollTop + oldLog.clientHeight < oldLog.scrollHeight - 24 ? oldLog.scrollTop : null;
   app.innerHTML = screens[screen]() + (showRules ? rulesHtml() : '') + cardDetailHtml();
   if (screen === 'game' && boardScene && boardHost && game) {
     const slot = app.querySelector('#board-slot');
@@ -1717,7 +1882,11 @@ function render(): void {
   }
   document.documentElement.classList.toggle('in-match', screen === 'game' && !!boardScene);
   const logEl = app.querySelector('.log');
-  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+  if (logEl) logEl.scrollTop = readingAt ?? logEl.scrollHeight;
+  // Enter / Space go on to the next move.
+  if (replay && !showRules && !cardDetailId) {
+    app.querySelector<HTMLElement>('[data-action="replay-next"]')?.focus({ preventScroll: true });
+  }
 }
 
 // ---------- hand: lifting and dragging ----------
@@ -2140,6 +2309,8 @@ app.addEventListener('click', (event) => {
       break;
     }
     case 'quit-game':
+      // Leaving halfway through the AI's winning turn still records the match.
+      if (replay) finishReplay(true);
       cancelAiTurn();
       if (setup.mode === 'online') leaveOnline(false);
       screen = 'home';
@@ -2404,6 +2575,23 @@ app.addEventListener('click', (event) => {
       showLog = !showLog;
       render();
       break;
+    case 'replay-next':
+      replayNext();
+      break;
+    case 'replay-back':
+      replayBack();
+      break;
+    case 'replay-skip':
+      finishReplay(true);
+      break;
+    case 'replay-skip-match':
+      replayOn = false;
+      finishReplay(true);
+      break;
+    case 'replay-toggle':
+      replayOn = !replayOn;
+      render();
+      break;
     case 'pass-ready':
       passOverlay = false;
       render();
@@ -2464,12 +2652,23 @@ window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     if (cardDetailId) cardDetailId = null;
     else if (showRules) showRules = false;
+    else if (replay) {
+      finishReplay(true);
+      return;
+    }
     else if (selection) selection = null;
     else if (confirmEnd) {
       confirmEnd = false;
       toast = null;
     } else return;
     render();
+    return;
+  }
+  if (replay && !showRules && !cardDetailId && (event.key === ' ' || event.key === 'Enter')) {
+    // A focused button (usually "Next") handles the key by itself.
+    if (target instanceof HTMLElement && target.closest('button')) return;
+    event.preventDefault();
+    replayNext();
     return;
   }
   // E and 1-8 act on the match: only on the human's turn, and never

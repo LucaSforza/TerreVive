@@ -33,6 +33,8 @@ export interface BoardViewOptions {
 
 export interface BoardViewEvents {
   onCell(col: number, row: number): void;
+  /** Tap on the sea, away from every cell. */
+  onEmptyTap?(): void;
   /** Elixir absorbed by a creature at this screen point (HUD animation). */
   onElixir?(e: { x: number; y: number; owner: number }): void;
 }

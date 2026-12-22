@@ -978,15 +978,56 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .drag-ghost.dissolving { transition: transform 0.45s ease-in, opacity 0.45s ease-in, filter 0.45s ease-in; opacity: 0; filter: blur(3px) brightness(1.5); }
 .hex.drag-hover { outline: 4px solid #8fd49a; outline-offset: -6px; }
 
-.game-actions { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 0.5rem; margin-top: 0.5rem; }
+.game-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
 .game-actions .primary, .game-actions .ghost { margin-top: 0; }
 .last-log { color: var(--muted); line-height: 1.45; margin: 0.6rem 0 0; }
 .log {
   max-height: 11rem; overflow-y: auto;
   background: rgb(10 32 38 / 0.8);
   border: 2px solid rgb(247 236 210 / 0.2);
-  border-radius: 1rem; padding: 0.8rem 0.8rem 0.8rem 2rem;
-  line-height: 1.55; color: var(--cream);
+  border-radius: 1rem; padding: 0.2rem 0.8rem 0.8rem;
+  line-height: 1.45; color: var(--cream);
+}
+/* Match history: a coloured band per player, consequences indented. */
+.log section { border-left: 3px solid var(--owner); padding-left: 0.7rem; margin-top: 0.8rem; }
+.log h3 { margin: 0 0 0.25rem; font-size: 0.95rem; color: var(--owner); }
+.log ol, .log ul { margin: 0; padding: 0; list-style: none; }
+.log li { margin: 0.2rem 0; }
+.log ul { font-size: 0.88rem; opacity: 0.82; }
+.log ol ul { padding-left: 0.9rem; }
+
+/* AI turn, one move at a time. */
+.replay {
+  width: min(44rem, 100%); margin: auto auto 0;
+  display: grid; gap: 0.45rem;
+  padding: 0.6rem 0.8rem;
+  background: rgb(9 26 32 / 0.8);
+  border: 1.5px solid rgb(255 244 220 / 0.25); border-radius: 1.2rem;
+  color: var(--cream);
+  pointer-events: auto;
+}
+/* Fixed height: the buttons stay under the finger from move to move. */
+.replay-body { display: flex; align-items: center; gap: 0.8rem; height: 6.6rem; }
+.replay-card { flex: none; width: 4.5rem; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.replay-card .card-face { aspect-ratio: 5 / 7.2; width: 100%; }
+.replay-text { flex: 1; min-width: 0; max-height: 100%; overflow-y: auto; }
+.replay-text h2 { margin: 0.1rem 0 0.3rem; font-size: 1.15rem; line-height: 1.25; }
+.replay-text ul { margin: 0; padding-left: 1.1rem; line-height: 1.45; }
+.replay-count { margin: 0; font-size: 0.85rem; font-weight: 700; color: #f4bd4f; }
+.replay-nav, .replay-skip { display: grid; grid-template-columns: 2fr 3fr; gap: 0.5rem; }
+.replay-nav button, .replay-skip button { margin: 0; min-height: 2.75rem; padding: 0.4rem 0.5rem; }
+.replay-skip button { font-size: 0.82rem; }
+.replay .ghost { color: var(--cream); }
+.replay button:disabled { opacity: 0.45; }
+.replay-hint { display: none; margin: 0; font-size: 0.85rem; line-height: 1.4; opacity: 0.8; }
+/* Wide screens: beside the board, which stays entirely in view. */
+@media (min-width: 62rem) and (min-height: 38rem) {
+  .hud .replay { position: absolute; left: 0.6rem; bottom: 0.4rem; width: 21rem; margin: 0; padding: 1rem; gap: 0.6rem; }
+  .hud .replay-body { flex-direction: column; justify-content: flex-end; align-items: stretch; height: auto; min-height: 9rem; }
+  .hud .replay-card { width: 10rem; align-self: center; }
+  .hud .replay-text { flex: none; max-height: 13rem; }
+  .hud .replay-text h2 { font-size: 1.45rem; }
+  .hud .replay-hint { display: block; }
 }
 
 /* ---------- overlay / tutorial ---------- */
@@ -1149,10 +1190,11 @@ html.in-match, html.in-match body { overflow: hidden; height: 100%; overscroll-b
 .hud-status .status.toast { color: #ffd2bf; border-color: rgb(255 150 120 / 0.5); }
 
 .hud-log {
-  position: absolute; right: max(0.6rem, env(safe-area-inset-right)); top: 4.2rem;
-  width: min(22rem, 80vw);
+  /* Beside the menu buttons, never over them. */
+  position: absolute; right: calc(max(0.6rem, env(safe-area-inset-right)) + 3.1rem); top: 4.2rem;
+  width: min(24rem, calc(100vw - 4.6rem)); z-index: 2;
 }
-.hud-log .log { max-height: 40dvh; margin: 0; }
+.hud-log .log { max-height: 55dvh; margin: 0; }
 
 .hud-bottom {
   margin-top: auto;
@@ -1220,6 +1262,19 @@ html.in-match, html.in-match body { overflow: hidden; height: 100%; overscroll-b
   .hud-end { padding-bottom: 0; }
   .hud-end .end-turn { min-height: 2.6rem; }
   .hud-bottom .last-log { display: none; }
+  .replay { gap: 0.3rem; padding: 0.4rem 0.6rem; }
+  .replay-nav button, .replay-skip button { min-height: 2.2rem; }
+  .replay-body { height: 4.4rem; }
+  .replay-card { width: 3rem; }
+}
+/* Landscape phones: a narrow panel beside the board. */
+@media (max-height: 30rem) and (min-width: 40rem) {
+  .hud .replay { position: absolute; left: max(0.6rem, env(safe-area-inset-left)); bottom: 0.4rem; width: 15.5rem; margin: 0; }
+  .hud .replay-nav button { font-size: 0.85rem; }
+  .hud .replay-body { height: 8rem; }
+  .hud .replay-text h2 { font-size: 1rem; }
+  .hud .replay-text ul { font-size: 0.85rem; }
+  .hud .replay-skip button { font-size: 0.75rem; }
 }
 
 /* Elixir drop flying from the board to the HUD gauge. */

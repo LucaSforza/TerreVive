@@ -31,24 +31,24 @@ import {
   GOD_POS,
   ROWS,
   WELLS,
-  attack,
+  attack as engineAttack,
   attackTargets,
-  cancelPendingLand,
+  cancelPendingLand as engineCancelPendingLand,
   cardPlayable,
   cellAt,
-  chooseLandAction,
+  chooseLandAction as engineChooseLandAction,
   creaturesOf,
   effectiveAtk,
-  endTurn,
+  endTurn as engineEndTurn,
   eventTargets,
   hexDistance,
   landCount,
   legalLandCells,
-  moveCreature,
+  moveCreature as engineMoveCreature,
   moveTargets,
   neighbors,
-  placeLand,
-  playCard,
+  placeLand as enginePlaceLand,
+  playCard as enginePlayCard,
   rand,
   summonCells,
   wellCharged,
@@ -58,6 +58,7 @@ import {
   type LandAction,
   type PlayerState,
 } from './engine';
+import type { Intent } from './intents';
 
 /** Monotonic clock without DOM types (Node, browser, terminal hosts). */
 const nowMs = (): number =>
@@ -81,6 +82,47 @@ const PARAMS: Record<Difficulty, Params> = {
   normal: { mistake: 0, tradeBar: 14, faceBar: 12, lookahead: 2, lookaheadDecisions: 3, noise: 14, budgetMs: 120 },
   hard: { mistake: 0, tradeBar: 8, faceBar: 16, lookahead: 3, lookaheadDecisions: 5, noise: 0, budgetMs: 260 },
 };
+
+// ---------- recorded engine actions ----------
+
+// planAiTurn() needs the actions of the turn as intents. The AI calls the
+// engine only through these wrappers; an action is written down only when its
+// state is registered here, so the simulations on clones leave no trace.
+const recordings = new WeakMap<GameState, Intent[]>();
+type Pos = { col: number; row: number };
+const pos = (p: Pos): Pos => ({ col: p.col, row: p.row });
+const record = (state: GameState, intent: Intent): void => {
+  recordings.get(state)?.push(intent);
+};
+
+function attack(state: GameState, from: Pos, target: Pos): void {
+  engineAttack(state, from, target);
+  record(state, { kind: 'attack', from: pos(from), target: pos(target) });
+}
+function moveCreature(state: GameState, from: Pos, to: Pos): void {
+  engineMoveCreature(state, from, to);
+  record(state, { kind: 'move', from: pos(from), to: pos(to) });
+}
+function playCard(state: GameState, handUid: number, target?: Pos): void {
+  enginePlayCard(state, handUid, target);
+  record(state, { kind: 'play-card', handUid, ...(target && { target: pos(target) }) });
+}
+function chooseLandAction(state: GameState, action: LandAction): void {
+  engineChooseLandAction(state, action);
+  record(state, { kind: 'land-action', action });
+}
+function placeLand(state: GameState, col: number, row: number): void {
+  enginePlaceLand(state, col, row);
+  record(state, { kind: 'place-land', col, row });
+}
+function cancelPendingLand(state: GameState): void {
+  engineCancelPendingLand(state);
+  record(state, { kind: 'cancel-land' });
+}
+function endTurn(state: GameState): void {
+  engineEndTurn(state);
+  record(state, { kind: 'end-turn' });
+}
 
 /** Any card effect (one-shot, summon, death or turn-start), read as data. */
 type AnyEffect = Effect | SummonEffect | DeathEffect | TurnEffect | HarvestEffect;
@@ -139,6 +181,7 @@ function cloneState(state: GameState): GameState {
     winner: state.winner,
     wells: state.wells.map((w) => ({ ...w })),
     log: [],
+    step: state.step,
     rngState: state.rngState,
     nextUid: state.nextUid,
   };
@@ -1215,4 +1258,16 @@ export function takeAiTurn(state: GameState, difficulty: Difficulty = 'normal'):
       /* match ended during the turn */
     }
   }
+}
+
+/**
+ * Decides the whole AI turn without touching `state`: the intents that play
+ * it, in order, and the RNG state the AI's choices leave behind.
+ */
+export function planAiTurn(state: GameState, difficulty: Difficulty = 'normal'): { intents: Intent[]; rngState: number } {
+  const plan = cloneState(state);
+  const intents: Intent[] = [];
+  recordings.set(plan, intents);
+  takeAiTurn(plan, difficulty);
+  return { intents, rngState: plan.rngState };
 }
