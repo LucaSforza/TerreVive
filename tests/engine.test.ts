@@ -48,11 +48,11 @@ function giveLand(state: GameState, col: number, row: number, owner: number, typ
 }
 
 describe('cards and decks', () => {
-  it('pool of 69 original cards: 17 neutral, 13 per element, 5 legendary', () => {
-    expect(CARDS).toHaveLength(69);
-    expect(CARDS.filter((c) => c.element === 'neutra')).toHaveLength(17);
+  it('pool of 79 original cards: 19 neutral, 15 per element, 5 legendary', () => {
+    expect(CARDS).toHaveLength(79);
+    expect(CARDS.filter((c) => c.element === 'neutra')).toHaveLength(19);
     for (const el of ELEMENTS) {
-      expect(CARDS.filter((c) => c.element === el)).toHaveLength(13);
+      expect(CARDS.filter((c) => c.element === el)).toHaveLength(15);
     }
     const ids = new Set(CARDS.map((c) => c.id));
     expect(ids.size).toBe(CARDS.length);
@@ -61,6 +61,7 @@ describe('cards and decks', () => {
     for (const card of CARDS) {
       expect(card.keywords.includes('legendary')).toBe(Boolean(card.legendary));
       expect(card.keywords.includes('last-breath')).toBe(Boolean(card.onDeath));
+      expect(card.keywords.includes('wellspring')).toBe(Boolean(card.onHarvest));
     }
   });
 
@@ -451,7 +452,7 @@ describe('expansion: Ultimo Respiro', () => {
     playCard(s, tempesta);
     expect(cellAt(s, 3, 5).occupant).toBeNull();
     expect(cellAt(s, 3, 7).occupant).toBeNull();
-    expect(s.players[1].hand.length).toBe(enemyHand + 2); // Custode: draws 2
+    expect(s.players[1].hand.length).toBe(enemyHand + 1); // Custode: draws 1
     expect(s.players[0].hand.length).toBe(ownHand + 1); // Alchimista: draws 1 (tempesta given and played)
     const breaths = s.log.filter((e) => e.key === 'log.lastBreath').map((e) => e.params?.card);
     expect(breaths).toEqual(['d-custode', 'n-alchimista']);
@@ -740,7 +741,7 @@ describe('expansion: more Ultimi Respiri and aura bounce', () => {
     cellAt(s, 3, 7).occupant!.hp = 1;
     giveLand(s, 4, 7, 0, 'fuoco');
     playCard(s, giveCard(s, 'f-eruzione'), { col: 3, row: 7 });
-    expect(s.players[0].hp).toBe(13);
+    expect(s.players[0].hp).toBe(14);
 
     giveLand(s, 4, 6, 0, 'deserto');
     playCard(s, giveCard(s, 'd-sciacallo'), { col: 4, row: 6 });

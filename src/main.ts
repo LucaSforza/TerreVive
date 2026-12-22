@@ -40,6 +40,8 @@ import {
   createGame,
   effectiveAtk,
   endTurn,
+  eventNeedsTarget,
+  eventTargets,
   landCount,
   legalLandCells,
   moveCreature,
@@ -76,10 +78,10 @@ import {
   upsertDeck,
   type Settings,
 } from './storage';
+import homeTallUrl from './assets/home/home-tall.webp';
+import homeWideUrl from './assets/home/home-wide.webp';
 import { musicOn, playSfx, setMusicOn, syncMusic, type SfxName } from './audio';
-import { preloadSceneAssets } from './scene3d';
-import { createBoard3dView } from './view/board3d';
-import { createBoard2dView } from './view/board2d';
+import { createIslesView } from './view/isles';
 import type { BoardHighlight, BoardView, ElixirHarvest } from './view/boardView';
 import { GameSession } from './model/session';
 import { applyIntent } from './model/intents';
@@ -274,19 +276,8 @@ function currentTargets(): Map<string, TargetKind> {
     if (!def) return out;
     if (def.type !== 'event') {
       for (const c of summonCells(game, game.turn)) out.set(key(c), 'summon');
-    } else if (def.effect?.kind === 'empower') {
-      for (const c of game.cells)
-        if (c.occupant?.owner === game.turn && CARD_BY_ID[c.occupant.defId].type !== 'structure')
-          out.set(key(c), 'event');
-    } else if (def.effect?.kind === 'bounce') {
-      for (const c of game.cells)
-        if (c.occupant && c.occupant.owner !== game.turn && CARD_BY_ID[c.occupant.defId].type !== 'structure')
-          out.set(key(c), 'event');
-    } else if (def.effect?.kind === 'damage' || def.effect?.kind === 'heal') {
-      for (const c of game.cells) {
-        if (c.occupant) out.set(key(c), 'event');
-        else if (c.god !== null && !(def.effect.kind === 'damage' && def.effect.onlyCreature)) out.set(key(c), 'event');
-      }
+    } else if (def.effect) {
+      for (const c of eventTargets(game, game.turn, def.effect)) out.set(key(c), 'event');
     }
   }
   if (selection?.kind === 'creature') {
@@ -678,7 +669,7 @@ function startOnlineHost(code: string): void {
   screen = 'online';
   online.host = new HostSession(
     joinTransport(matchRoomId(code)),
-    { nickname: myNickname(), deck: myDeckPayload(), boardView: settings.board },
+    { nickname: myNickname(), deck: myDeckPayload() },
     {
       onState: (state) => {
         const before = boardSnapshot();
@@ -692,7 +683,12 @@ function startOnlineHost(code: string): void {
           seenHandUids.clear();
           tutorialStep = -1;
         }
-        if (state.winner === null) matchRecorded = false;
+        if (state.winner === null) {
+          matchRecorded = false;
+          // A new match: without this the host could not vote a second rematch.
+          online.rematchVoted = false;
+          online.rematchFromOpponent = false;
+        }
         playBoardEventSounds(before);
         afterAction();
         render();
@@ -715,13 +711,14 @@ function startOnlineGuest(code: string): void {
   screen = 'online';
   online.guest = new GuestSession(
     joinTransport(matchRoomId(code)),
-    { nickname: myNickname(), deck: myDeckPayload(), boardView: settings.board },
+    { nickname: myNickname(), deck: myDeckPayload() },
     {
       onState: (redacted) => {
         const before = boardSnapshot();
         const wasInGame = screen === 'game';
         game = toViewState(redacted, 1);
         online.connected = true;
+        online.ended = null; // the host answered again after a dropped connection
         online.opponentName = redacted.players[0].name;
         if (online.guest?.sessionToken) persistSession(code, online.guest.sessionToken);
         if (!wasInGame) {
@@ -848,7 +845,7 @@ function cardBackHtml(extraClass = ''): string {
 
 /** Elixir as filled and empty gems (the number remains the source of truth). */
 function gemsHtml(elixir: number): string {
-  const slots = Math.min(16, Math.max(10, elixir));
+  const slots = Math.min(12, Math.max(10, elixir)); // more would push the number out of the panel
   let pips = '';
   for (let i = 0; i < slots; i++) pips += `<span class="gem ${i < elixir ? 'full' : 'empty'}"></span>`;
   return `<span class="gems" role="img" aria-label="${esc(t('game.elixirAria', { elixir: elixir }))}">${pips}</span><strong class="gems-num">${elixir}</strong>`;
@@ -908,25 +905,47 @@ function tutorialHtml(): string {
   </div>`;
 }
 
+/** Cards fanned on the home page: one per element, plus a neutral one. */
+const HOME_CARDS = ['v-cervo', 'f-fenice', 'n-cavaliere', 'a-leviatano', 'd-sfinge'];
+
 function homeHtml(): string {
   const stats = loadStats();
-  return `<main class="shell home">
-    <header class="hero">
-      <div class="hero-island" aria-hidden="true"><span class="hero-hex">⬢</span><span class="hero-tree">🌳</span><span class="hero-crystal">💎</span></div>
-      <h1 class="logo">Terre <span>Vive</span></h1>
-      <p class="tagline">${esc(t('home.tagline'))}</p>
+  const tile = (attrs: string, icon: string, label: string, note = ''): string =>
+    `<button type="button" class="home-tile" ${attrs}><span aria-hidden="true">${icon}</span><strong>${esc(label)}</strong>${note ? `<small>${esc(note)}</small>` : ''}</button>`;
+  return `<main class="home">
+    <section class="home-hero">
+      <picture class="home-art" aria-hidden="true">
+        <source media="(max-width: 47.99rem)" srcset="${homeTallUrl}" />
+        <img src="${homeWideUrl}" alt="" fetchpriority="high" />
+      </picture>
       ${langSwitchHtml()}
-    </header>
-    <nav class="home-menu">
-      <button type="button" class="menu-btn primary-menu" data-action="nav" data-screen="setup" data-mode="ai"><span>🤖</span> ${esc(t('home.playVsAi'))}</button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="setup" data-mode="2p"><span>👥</span> ${esc(t('home.twoPlayers'))}</button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="online"><span>🌐</span> ${esc(t('home.online'))}</button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="collection"><span>🃏</span> ${esc(t('home.collection'))} <small>${esc(t('common.cards', { count: CARDS.length }))}</small></button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="decks"><span>🎴</span> ${esc(t('home.myDecks'))} <small>${esc(t('home.customCount', { count: loadDecks().length }))}</small></button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="stats"><span>📊</span> ${esc(t('home.statistics'))} <small>${esc(t('home.matchesCount', { count: stats.total }))}</small></button>
-      <button type="button" class="menu-btn" data-action="rules"><span>📖</span> ${esc(t('common.rules'))}</button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="settings"><span>⚙️</span> ${esc(t('common.settings'))}</button>
-    </nav>
+      <div class="home-pitch">
+        <h1 class="logo">Terre <span>Vive</span></h1>
+        <p class="tagline">${esc(t('home.tagline'))}</p>
+        <div class="home-play">
+          <button type="button" class="home-cta" data-action="nav" data-screen="setup" data-mode="ai">${esc(t('home.playVsAi'))}</button>
+          <button type="button" class="home-alt" data-action="nav" data-screen="online">${esc(t('home.online'))}</button>
+          <button type="button" class="home-alt" data-action="nav" data-screen="setup" data-mode="2p">${esc(t('home.twoPlayers'))}</button>
+        </div>
+        <p class="home-free">${esc(t('home.free'))}</p>
+      </div>
+    </section>
+    <section class="home-more">
+      <button type="button" class="home-fan" data-action="nav" data-screen="collection" aria-label="${esc(t('home.collection'))}">
+        ${HOME_CARDS.map((id, i) => `<span class="fan-card" style="--i:${i - 2}">${cardFaceHtml(CARD_BY_ID[id])}</span>`).join('')}
+      </button>
+      <div class="home-cards">
+        <h2>${esc(t('home.cardsTitle', { count: CARDS.length }))}</h2>
+        <p>${esc(t('home.cardsText'))}</p>
+        <nav class="home-tiles">
+          ${tile('data-action="nav" data-screen="collection"', '🃏', t('home.collection'), t('common.cards', { count: CARDS.length }))}
+          ${tile('data-action="nav" data-screen="decks"', '🎴', t('home.myDecks'), t('home.customCount', { count: loadDecks().length }))}
+          ${tile('data-action="nav" data-screen="stats"', '📊', t('home.statistics'), t('home.matchesCount', { count: stats.total }))}
+          ${tile('data-action="rules"', '📖', t('common.rules'))}
+          ${tile('data-action="nav" data-screen="settings"', '⚙️', t('common.settings'))}
+        </nav>
+      </div>
+    </section>
     <p class="privacy">${esc(t('home.privacy'))}</p>
   </main>`;
 }
@@ -1002,11 +1021,6 @@ function onlineHtml(): string {
         <select id="deck-0" data-deck-select="0">
           ${decks.map((d) => `<option value="${esc(d.id)}" ${d.id === current.id ? 'selected' : ''}>${elementEmoji(d.element)} ${esc(d.name)} (${esc(elementName(d.element))})</option>`).join('')}
         </select></label>
-      <fieldset><legend>${esc(t('settings.board'))}</legend><div class="choices">
-        ${(['3d', '2d'] as const)
-          .map((b) => `<button type="button" data-action="board-view" data-board="${b}" class="${settings.board === b ? 'selected' : ''}">${esc(t(`board.${b}` as MsgKey))}</button>`)
-          .join('')}
-      </div><p class="hint">${esc(t('online.boardHint'))}</p></fieldset>
       ${
         waiting
           ? `<p class="status">${esc(online.status ? formatMessage(online.status) : '')}</p>
@@ -1259,11 +1273,6 @@ function settingsHtml(): string {
         ${langSwitchHtml()}
         <p class="hint">${esc(t('settings.languageHint'))}</p>
       </fieldset>
-      <fieldset><legend>${esc(t('settings.board'))}</legend><div class="choices">
-        ${(['3d', '2d'] as const)
-          .map((b) => `<button type="button" data-action="board-view" data-board="${b}" class="${settings.board === b ? 'selected' : ''}">${esc(t(`board.${b}` as MsgKey))}</button>`)
-          .join('')}
-      </div><p class="hint">${esc(t('settings.boardHint'))}</p></fieldset>
       <fieldset><legend>${esc(t('settings.quality'))}</legend><div class="choices">
         ${(['bassa', 'media', 'alta'] as const)
           .map((q) => `<button type="button" data-action="quality" data-quality="${q}" class="${settings.quality === q ? 'selected' : ''}">${esc(t(`quality.${q}` as MsgKey))}</button>`)
@@ -1295,35 +1304,14 @@ let session: GameSession | null = null;
 let boardHost: HTMLElement | null = null;
 let sceneFailed = false;
 
-// Environment models (Blender glTF) load in the background from app start.
-// A match started before they arrive uses the procedural fallback, and the
-// scene is rebuilt once with the real models as soon as they are in.
-let sceneAssetsReady = false;
-let sceneBuiltBeforeAssets = false;
-void preloadSceneAssets().then(() => {
-  sceneAssetsReady = true;
-  if (boardScene && sceneBuiltBeforeAssets) {
-    boardScene.dispose();
-    boardScene = null;
-    boardHost = null;
-    sceneBuiltBeforeAssets = false;
-    if (screen === 'game') render();
-  }
-});
-
 function ensureScene(): void {
   if (boardScene || sceneFailed) return;
-  sceneBuiltBeforeAssets = !sceneAssetsReady;
   try {
     const viewEvents = {
       onCell: (col: number, row: number) => onCellClick(col, row),
       onElixir: (e: { x: number; y: number; owner: number }) => flyElixirToGauge(e.x, e.y, e.owner),
     };
-    // Same BoardView contract, two renderers; 2D is also the no-WebGL fallback.
-    boardScene =
-      settings.board === '2d'
-        ? createBoard2dView(viewEvents)
-        : (createBoard3dView(viewEvents, settings.quality) ?? createBoard2dView(viewEvents));
+    boardScene = createIslesView(viewEvents, settings.quality);
     boardHost = boardScene?.element ?? null;
   } catch {
     boardScene = null;
@@ -1388,7 +1376,7 @@ function opponentHandHtml(opponent: number): string {
 }
 
 function cellHtml2d(cell: Cell, viewPlayer: number, targets: Map<string, TargetKind>): string {
-  // Rotate continuous odd-r coords for player 2 (see board2d.ts cellPos):
+  // Rotate continuous odd-r coords for player 2:
   // flipping indices + re-applying the shift shears hex adjacency.
   const x = cell.col + (cell.row % 2 === 1 ? 0.5 : 0);
   const left = ((viewPlayer === 1 ? COLS - 0.5 - x : x) / 7.5) * 100;
@@ -1433,7 +1421,7 @@ function detailHtml(): string {
     const def = selectedCardDef();
     if (!def) return '';
     const playable = cardPlayable(game, game.turn, def);
-    const noTarget = def.type === 'event' && !['damage', 'heal', 'empower', 'bounce'].includes(def.effect?.kind ?? '');
+    const noTarget = def.type === 'event' && !(def.effect && eventNeedsTarget(def.effect));
     const hint = !playable
       ? def.cost > game.players[game.turn].elixir
         ? t('detail.needElixir', { cost: def.cost })
@@ -1591,7 +1579,6 @@ function gameHtml(): string {
           ${opponentHandHtml(opponent)}
         </div>
         <div class="hud-menu">
-          <button type="button" class="hud-btn" data-action="board-view" data-board="${settings.board === '2d' ? '3d' : '2d'}" aria-label="${esc(t('game.switchBoard'))}" title="${esc(t('game.switchBoard'))}">${settings.board === '2d' ? '3D' : '2D'}</button>
           <button type="button" class="hud-btn" data-action="rules" aria-label="${esc(t('common.rules'))}" title="${esc(t('common.rules'))}">📖</button>
           <button type="button" class="hud-btn ${showLog ? 'on' : ''}" data-action="toggle-log" aria-label="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}" title="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}">📜</button>
         </div>
@@ -1694,7 +1681,12 @@ function updateSceneInsets(): void {
   const top = app.querySelector('.hud-top')?.getBoundingClientRect();
   const dock = app.querySelector('.hud-dock')?.getBoundingClientRect();
   const h = window.innerHeight;
-  boardScene.setInsets(top ? top.bottom + 4 : 0, dock ? Math.max(0, h - dock.top - dock.height * 0.4) : 0);
+  // Keep the whole board clear of the hand, and of the land actions too
+  // where they sit above it (narrow screens).
+  const land = app.querySelector('.hud-bottom .land-actions');
+  const inFlow = !!land && getComputedStyle(land).position !== 'absolute';
+  const cover = inFlow ? land.getBoundingClientRect().top : dock ? dock.top + dock.height * 0.12 : h;
+  boardScene.setInsets(top ? top.bottom + 22 : 0, Math.max(0, h - cover));
 }
 window.addEventListener('resize', () => {
   if (screen === 'game') updateSceneInsets();
@@ -1887,7 +1879,7 @@ function startDrag(d: DragState, cardEl: HTMLElement): void {
   }
   d.noTargetEvent =
     d.def.type === 'event' &&
-    !['damage', 'heal', 'empower', 'bounce'].includes(d.def.effect?.kind ?? '') &&
+    !(d.def.effect && eventNeedsTarget(d.def.effect)) &&
     !!game &&
     cardPlayable(game, game.turn, d.def);
   sfx('click');
@@ -2378,14 +2370,6 @@ app.addEventListener('click', (event) => {
       render();
       break;
     }
-    case 'board-view':
-      settings = saveSettings({ board: el.dataset.board as Settings['board'] });
-      boardScene?.dispose();
-      boardScene = null;
-      boardHost = null;
-      sceneFailed = false;
-      render();
-      break;
     case 'quality':
       settings = saveSettings({ quality: el.dataset.quality as Settings['quality'] });
       boardScene?.setQuality?.(settings.quality);

@@ -24,7 +24,7 @@
 //
 // The engine state is read through its typed fields (wells via wellCharged()
 // from engine.ts). No defensive field guessing.
-import { CARD_BY_ID, CARDS, type CardDef, type DeathEffect, type Effect, type SummonEffect, type TurnEffect } from './cards';
+import { CARD_BY_ID, CARDS, type CardDef, type DeathEffect, type Effect, type HarvestEffect, type SummonEffect, type TurnEffect } from './cards';
 import {
   COLS,
   GOD_HP,
@@ -40,6 +40,7 @@ import {
   creaturesOf,
   effectiveAtk,
   endTurn,
+  eventTargets,
   hexDistance,
   landCount,
   legalLandCells,
@@ -82,7 +83,7 @@ const PARAMS: Record<Difficulty, Params> = {
 };
 
 /** Any card effect (one-shot, summon, death or turn-start), read as data. */
-type AnyEffect = Effect | SummonEffect | DeathEffect | TurnEffect;
+type AnyEffect = Effect | SummonEffect | DeathEffect | TurnEffect | HarvestEffect;
 
 // ---------- fast typed state clone ----------
 
@@ -189,7 +190,15 @@ function effectValue(eff: AnyEffect | undefined, ctx: { ownCreatures: number; en
     case 'heal':
       return eff.amount * 6;
     case 'damage':
-      return eff.amount * 9 + (eff.draw ?? 0) * 14;
+      return eff.amount * 9 + (eff.draw ?? 0) * 14 + (eff.push ? 9 : 0);
+    case 'push':
+      return 12 + (eff.draw ?? 0) * 14;
+    case 'push-adjacent':
+      return 9;
+    case 'raise-land':
+      return eff.amount * 9 + ('draw' in eff ? (eff.draw ?? 0) * 14 : 0);
+    case 'empower-self':
+      return eff.atk * 7.5 + eff.hp * 5.5;
     case 'damage-god':
       return eff.amount * 9;
     case 'damage-strongest-creature':
@@ -279,6 +288,11 @@ function unitValue(state: GameState, info: BoardInfo, cell: Cell, c: Creature, d
   // Last Breath: expected value on death, discounted.
   if (def.onDeath) v += effectValue(def.onDeath, ctx) * 0.55;
   else if (c.keywords.includes('last-breath')) v += 6;
+  // Wellspring: it pays every turn it stands next to a well.
+  if (def.onHarvest) {
+    const nearWell = WELL_IDX.some((w) => distIdx(w, idx(cell.col, cell.row)) === 1);
+    v += effectValue(def.onHarvest, ctx) * (nearWell ? 1.6 : 0.4);
+  }
   // Exposure: adjacent to enemies that can kill it next turn.
   if (!c.shieldUp && def.type === 'creature') {
     let danger = 0;
@@ -456,6 +470,20 @@ function summonScore(state: GameState, owner: number, cell: Cell, defId: string)
   WELLS.forEach((well) => {
     if (hexDistance(cell, well) === 1) score += wellCharged(state, well.col, well.row) ? 9 : 3;
   });
+  if (def.onHarvest) score -= Math.min(...WELLS.map((well) => hexDistance(cell, well))) * 4;
+  if (def.onSummon?.kind === 'push-adjacent') {
+    score += 7 * neighbors(cell.col, cell.row).filter((n) => {
+      const occ = cellAt(state, n.col, n.row).occupant;
+      return occ !== null && occ.owner !== owner && CARD_BY_ID[occ.defId].type === 'creature';
+    }).length;
+  }
+  if (def.onSummon?.kind === 'raise-land') {
+    const room = neighbors(cell.col, cell.row).some((n) => {
+      const c = cellAt(state, n.col, n.row);
+      return c.land === null && !c.well && c.god === null;
+    });
+    if (!room) score -= 8;
+  }
   if (def.keywords.includes('haste') && hexDistance(cell, enemyGod) === 1) score += 22;
   if (def.keywords.includes('taunt')) score += -hexDistance(cell, ownGod) * 1.6 + 6;
   if (def.keywords.includes('ranged')) score += hexDistance(cell, enemyGod) * 0.5;
@@ -481,6 +509,10 @@ function positionScore(state: GameState, owner: number, cell: Cell, creature: Cr
     }
     const charged = wellCharged(state, WELLS[wi].col, WELLS[wi].row);
     score += coveredByOther ? (charged ? 2 : 0.5) : charged ? 13 : 3;
+  }
+  if (CARD_BY_ID[creature.defId]?.onHarvest) {
+    const d = Math.min(...WELL_IDX.map((w) => distIdx(cellIdx, w)));
+    score += d === 1 ? 10 : -d * 2;
   }
   if (distIdx(cellIdx, GOD_IDX[1 - owner]) === 1) score += 10;
   let nearest = 99;
@@ -615,6 +647,15 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
         if (!eff?.onlyCreature) push({ ...GOD_POS[1 - owner] });
         break;
       }
+      case 'raise-land': {
+        const cells = eventTargets(state, owner, eff)
+          .sort((a, b) => landCellScore(state, owner, b) - landCellScore(state, owner, a))
+          .slice(0, opts.targetsPerEvent);
+        // Prior: the evaluation sees the land, not the summons it allows later.
+        for (const cell of cells) push({ col: cell.col, row: cell.row }, 9);
+        break;
+      }
+      case 'push':
       case 'bounce': {
         // Prefer expensive/buffed targets: sort by value + cost.
         const targets = [...enemyUnits]
@@ -1025,6 +1066,25 @@ function playCardsEasy(state: GameState): void {
             : 0;
         if (((foes.length >= 2 && kills >= 1) || kills >= 2) && ownLoss <= kills) {
           playCard(state, h.uid);
+          acted = true;
+          break;
+        }
+        continue;
+      }
+      if (eff.kind === 'raise-land') {
+        const cells = eventTargets(state, owner, eff);
+        const best = cells.reduce((a, b) => (landCellScore(state, owner, b) > landCellScore(state, owner, a) ? b : a));
+        playCard(state, h.uid, best);
+        acted = true;
+        break;
+      }
+      if (eff.kind === 'push') {
+        // Shove away whatever is closest to the own god.
+        const foe = eventTargets(state, owner, eff).sort(
+          (a, b) => hexDistance(a, GOD_POS[owner]) - hexDistance(b, GOD_POS[owner]),
+        )[0];
+        if (hexDistance(foe, GOD_POS[owner]) <= 4 && rand(state) >= params.mistake) {
+          playCard(state, h.uid, foe);
           acted = true;
           break;
         }

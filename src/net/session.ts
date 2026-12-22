@@ -11,9 +11,7 @@ import {
   createMatch,
   makeHello,
   makeSessionToken,
-  boardViewPref,
   redactState,
-  type BoardViewPref,
   type DeckPayload,
   type Intent,
   type NetMessage,
@@ -22,8 +20,8 @@ import {
 import type { Transport } from './transport';
 
 export type SessionEvent =
-  | { kind: 'guest-joined'; nickname: string; boardView?: BoardViewPref }
-  | { kind: 'guest-reconnected'; nickname: string; boardView?: BoardViewPref }
+  | { kind: 'guest-joined'; nickname: string }
+  | { kind: 'guest-reconnected'; nickname: string }
   | { kind: 'guest-left' }
   | { kind: 'host-left'; reason: string }
   | { kind: 'rejected'; errorKey: string }
@@ -39,8 +37,6 @@ export interface HostCallbacks {
 export class HostSession {
   state: GameState | null = null;
   guestNickname: string | null = null;
-  /** Guest's declared board view, informative only: never imposed back. */
-  guestBoardView: BoardViewPref | undefined;
   private guestPeerId: string | null = null;
   private guestDeck: DeckPayload | null = null;
   private sessionToken: string | null = null;
@@ -49,7 +45,7 @@ export class HostSession {
 
   constructor(
     private transport: Transport,
-    private me: { nickname: string; deck: DeckPayload; boardView?: BoardViewPref },
+    private me: { nickname: string; deck: DeckPayload },
     private callbacks: HostCallbacks,
   ) {
     transport.onMessage((peerId, raw) => this.handle(peerId, raw as NetMessage));
@@ -98,7 +94,6 @@ export class HostSession {
           return;
         }
         this.guestPeerId = peerId;
-        this.guestBoardView = boardViewPref(hello.boardView);
         if (!isReconnect) {
           // On reconnect keep the deck the match was created with: a rematch
           // must not pick up a different deck sent in the new hello.
@@ -114,14 +109,12 @@ export class HostSession {
           hostElement: this.me.deck.element,
           yourIndex: 1,
           sessionToken: this.sessionToken!,
-          ...(boardViewPref(this.me.boardView) ? { hostBoardView: this.me.boardView } : {}),
         });
         this.broadcastState();
         this.callbacks.onState(this.state!);
         this.callbacks.onEvent({
           kind: isReconnect ? 'guest-reconnected' : 'guest-joined',
           nickname: hello.nickname,
-          boardView: this.guestBoardView,
         });
         return;
       }
@@ -206,8 +199,6 @@ export interface GuestCallbacks {
 
 export class GuestSession {
   hostNickname: string | null = null;
-  /** Host's declared board view, informative only: our view stays local. */
-  hostBoardView: BoardViewPref | undefined;
   private hostPeerId: string | null = null;
   private closed = false;
   /** Set from the welcome message; persist it to reconnect after a reload. */
@@ -215,7 +206,7 @@ export class GuestSession {
 
   constructor(
     private transport: Transport,
-    private me: { nickname: string; deck: DeckPayload; boardView?: BoardViewPref },
+    private me: { nickname: string; deck: DeckPayload },
     private callbacks: GuestCallbacks,
     reconnectToken?: string,
   ) {
@@ -241,7 +232,7 @@ export class GuestSession {
     if (!this.hostPeerId) return;
     this.transport.send(this.hostPeerId, {
       type: 'hello',
-      hello: makeHello(this.me.nickname, this.me.deck, this.sessionToken ?? undefined, this.me.boardView),
+      hello: makeHello(this.me.nickname, this.me.deck, this.sessionToken ?? undefined),
     });
   }
 
@@ -257,7 +248,6 @@ export class GuestSession {
       case 'welcome':
         this.hostPeerId = peerId;
         this.hostNickname = message.hostNickname;
-        this.hostBoardView = boardViewPref(message.hostBoardView);
         this.sessionToken = message.sessionToken;
         return;
       case 'state':

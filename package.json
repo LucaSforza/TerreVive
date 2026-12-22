@@ -1,14 +1,15 @@
 {
   "name": "terre-vive",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "dev": "vite --host 0.0.0.0",
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
-    "check:model": "tsc -p tsconfig.model.json"
+    "check:model": "tsc -p tsconfig.model.json",
+    "balance": "node scripts/balance.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

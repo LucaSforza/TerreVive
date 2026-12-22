@@ -111,6 +111,8 @@ describe('AI', () => {
       'a-sirena', 'a-kraken', 'a-guardiano-marea', 'a-fontana', 'a-ondata',
       'v-cervo', 'v-madre-foresta', 'v-spirito-foglia', 'v-semi', 'v-tasso',
       'd-ginn', 'd-sciacallo', 'd-custode', 'd-miraggio', 'd-obelisco',
+      'n-cartografa', 'n-ariete', 'f-minatore', 'f-cometa', 'a-rana', 'a-corrente',
+      'v-ape', 'v-germoglio', 'd-rabdomante', 'd-verme',
     ].filter((id) => CARD_BY_ID[id]);
     if (newIds.length === 0) return; // engine/cards without the expansion: nothing to try
     const deck = Array.from({ length: 28 }, (_, i) => newIds[i % newIds.length]);

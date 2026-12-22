@@ -61,21 +61,15 @@ with children:
 - `Head` (optional): origin at the neck. The code may turn it toward targets.
 - `Weapon` (optional): the main held prop.
 
-Gods: root empties `God_A` and `God_B`, two distinct deities, each 2.0–2.4 tall.
-They stand on the large god islet (the code places them).
-- Their silhouettes are regal and benevolent: the robed guardian spirits of the arena.
-- Each god has a `Body`, a raised hand holding an `Orb` (a mesh with its origin
-  at the orb centre), and `OwnerAccent` parts.
-
 ## Output
 One file per element. Each file holds all the roots of that element:
 `src/assets/models/units_neutra.glb`, `units_fuoco.glb`, `units_acqua.glb`,
-`units_natura.glb`, `units_deserto.glb`, and `gods.glb`.
+`units_natura.glb`, and `units_deserto.glb`.
 
 Element by card-id prefix: `n-` neutra, `f-` fuoco, `a-` acqua, `v-` natura,
 `d-` deserto.
 
-Sources go in `assets/blender/units_<element>.blend` and `assets/blender/gods.blend`.
+Sources go in `assets/blender/units_<element>.blend`.
 
 Export: glTF binary, +Y up, apply modifiers, include custom properties off, no
 animations, JPEG or PNG textures. Target size: ≤ 1.5 MB per file.

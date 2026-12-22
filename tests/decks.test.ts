@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { takeAiTurn } from '../src/model/ai';
-import { playSfx } from '../src/audio';
+import { nextTrack, playSfx } from '../src/audio';
 import { CARD_BY_ID, CARDS } from '../src/model/cards';
 import {
   DECK_SIZE,
@@ -196,7 +196,7 @@ describe('collection: filterCards / sortCards / rarityOf', () => {
     expect(filterCards({ query: 'FALCO' })).toHaveLength(1);
 
     const fireEvents = filterCards({ element: 'fuoco', type: 'event' });
-    expect(fireEvents.map((c) => c.id).sort()).toEqual(['f-eruzione', 'f-lama-brace', 'f-scintille']);
+    expect(fireEvents.map((c) => c.id).sort()).toEqual(['f-cometa', 'f-eruzione', 'f-lama-brace', 'f-scintille']);
 
     const legendaries = filterCards({ legendary: true });
     expect(legendaries.map((c) => c.id).sort()).toEqual([
@@ -304,7 +304,6 @@ describe('storage: settings', () => {
     expect(loadSettings()).toEqual({
       language: 'it', // set by beforeEach via setLang
       quality: 'media',
-      board: '3d',
       animations: true,
       audio: true,
       tutorialDone: false,
@@ -314,7 +313,6 @@ describe('storage: settings', () => {
     expect(updated).toEqual({
       language: 'it',
       quality: 'alta',
-      board: '3d',
       animations: true,
       audio: true,
       tutorialDone: true,
@@ -323,6 +321,10 @@ describe('storage: settings', () => {
 
     saveSettings({ audio: false });
     expect(loadSettings()).toMatchObject({ quality: 'alta', audio: false, tutorialDone: true });
+
+    // Settings saved when the game had several board views still load.
+    saveSettings({ board: '2d' } as Partial<ReturnType<typeof loadSettings>>);
+    expect(loadSettings()).toEqual({ ...updated, audio: false });
   });
 });
 
@@ -390,6 +392,17 @@ describe('storage: match statistics', () => {
 });
 
 describe('audio', () => {
+  it('the playlist plays every track before repeating, never twice in a row', () => {
+    const tracks = ['a', 'b', 'c', 'd', 'e'];
+    let previous: string | undefined;
+    for (let round = 0; round < 40; round++) {
+      const played = tracks.map(() => nextTrack(tracks));
+      expect([...played].sort()).toEqual(tracks);
+      expect(played[0]).not.toBe(previous);
+      previous = played[4];
+    }
+  });
+
   it('playSfx is a safe no-op without WebAudio or with audio disabled', () => {
     expect(() => playSfx('click', false)).not.toThrow();
     expect(() => playSfx('victory', true)).not.toThrow(); // Node: no audio API

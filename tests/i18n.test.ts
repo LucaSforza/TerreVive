@@ -87,8 +87,24 @@ describe('language: default, persistence, reload', () => {
 });
 
 describe('localized cards', () => {
-  it('all 69 cards have a name and text in both languages, with no extras', () => {
-    expect(CARDS).toHaveLength(69);
+  it('every number of a card’s effects appears in its text', () => {
+    for (const card of CARDS) {
+      const effects = [card.effect, card.onSummon, card.onDeath, card.onHarvest, card.onTurnStart].flat().filter((e) => e !== undefined);
+      for (const lang of ['en', 'it'] as const) {
+        const text = CARD_TEXT[lang][card.id].text;
+        for (const effect of effects) {
+          const e = effect as { kind: string; amount?: number; draw?: number; atk?: number; hp?: number };
+          // Sprouting spells its 2 lands as "1 … and 1".
+          if (e.amount && card.id !== 'v-germoglio') expect(text, `${card.id} ${lang}`).toMatch(new RegExp(`(^|[^0-9])${e.amount}([^0-9]|$)`));
+          if (e.draw) expect(text, `${card.id} ${lang}`).toContain(String(e.draw));
+          if (e.atk !== undefined) expect(text, `${card.id} ${lang}`).toContain(`+${e.atk}/+${e.hp}`);
+        }
+      }
+    }
+  });
+
+  it('all 79 cards have a name and text in both languages, with no extras', () => {
+    expect(CARDS).toHaveLength(79);
     for (const lang of ['en', 'it'] as const) {
       expect(Object.keys(CARD_TEXT[lang]).sort()).toEqual(CARDS.map((c) => c.id).sort());
       for (const card of CARDS) {

@@ -24,8 +24,8 @@ start.
   your choice: 2 neutral lands, 1 land of your element, draw 1 card,
   or +1 elixir.
 - 4 elements (**Fire, Water, Nature, Desert**) plus neutral cards:
-  69 original cards across creatures, events, and structures (45 base
-  + 24 expansion, including 5 legendaries), with an elixir cost and
+  79 original cards across creatures, events, and structures (45 base
+  + 34 from the expansions, including 5 legendaries), with an elixir cost and
   an elemental-land requirement that is never consumed.
 - Creatures are summoned on your free lands, move 1 hex, and attack
   once per turn (not on the turn they are summoned, unless they have
@@ -46,14 +46,13 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
 
 ## Features
 
-- **Cartoon 3D graphics** (Three.js): real 3D models — an arena
-  inside an elliptical stadium with stands, an animated crowd,
-  banners for the 4 elements, entrance arches, and torches; grassy
-  islets on a turquoise sea, sun and distant clouds, animated water,
-  monumental god-statues, and a dedicated, recognizable 3D figurine
-  for each of the 53 units (creatures and structures); focused,
+- **Cartoon 3D graphics** (Three.js): a table-top
+  archipelago of hex islets on an open sea, god-statues, crystal
+  wells, a map-style camera (pan, zoom, rotate), and a dedicated, recognizable 3D figurine
+  for each of the 60 units (creatures and structures); focused,
   reducible animations and Low/Medium/High graphics quality.
-- **Illustrated cards**: all 69 cards with a painted illustration in
+- **Illustrated cards**: all 79 cards illustrated (the 10 newest
+  with placeholder renders) in
   a wood-and-parchment frame rendered in code (texts drawn by code,
   ready for new languages); a fanned hand you drag onto the board.
 - **English / Italian**: English by default, EN/IT selector with the
@@ -64,11 +63,12 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
 - **Deckbuilder**: 28-card decks, at most 3 copies (1 for
   legendaries), neutral cards + one element; multiple decks saved
   locally, plus 4 prebuilt decks.
-- **Complete collection**: all 69 cards unlocked from the start, with
+- **Complete collection**: all 79 cards unlocked from the start, with
   search and filters by element, type, cost, and keyword.
 - **Interactive tutorial**, local **statistics**, **settings**
-  (audio, animations, quality), and mutable **audio** with generated
-  ambient music.
+  (audio, animations, quality), and mutable **audio** with five
+  original background tunes, composed for the game and released
+  under the same license (`scripts/music.py`).
 - **PWA**: installable and playable offline (manifest, service
   worker, and icons in `public/`).
 - No account, no backend, no analytics: saves and statistics stay on
@@ -100,10 +100,9 @@ best-effort fallback, with no uptime guarantee.
 
 ## Development
 
-TypeScript + Vite, mobile-first. The game engine (`src/engine.ts`) is
-pure, deterministic from a seed, and separate from the UI; cards live
-in `src/cards.ts`, the heuristic AI in `src/ai.ts`, and the Three.js
-scene in `src/scene3d.ts`.
+TypeScript + Vite, mobile-first. The rules, cards and AI (`src/model/`) are
+pure, deterministic from a seed, and separate from the UI; the Three.js
+board lives in `src/view/isles/` ([docs](docs/ISLES_VIEW.md)).
 
 ```bash
 npm install
@@ -134,11 +133,9 @@ terre-vive/
 │   ├── icons/               # SVG icons (regular and maskable)
 │   └── favicon.svg
 ├── src/
-│   ├── engine.ts            # pure game engine (rules)
-│   ├── cards.ts             # definitions of the 69 cards and base decks
-│   ├── ai.ts                # heuristic AI (3 difficulties)
+│   ├── model/               # pure rules engine, card definitions, AI
+│   ├── view/isles/          # Three.js 3D board
 │   ├── main.ts              # UI: screens, hand, board interaction
-│   ├── scene3d.ts           # Three.js 3D board, stadium, figurines
 │   ├── cardart.ts           # card frame SVG (leaves, shields, icons, card back)
 │   ├── decks.ts             # deck rules, deck codes, collection filters and sorting
 │   ├── storage.ts           # localStorage: decks, settings, statistics
