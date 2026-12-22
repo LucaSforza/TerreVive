@@ -891,7 +891,7 @@ function enterLobby(): void {
 /**
  * Card face as in the approved concept: carved-wood frame with corner leaves, cost gem
  * at the top left (color per element), name on a parchment ribbon, illustration in an
- * arched window with a gold band (all 69 cards have one, see cardart.ts), element icons
+ * arched window with a gold band (all 79 cards have one, see cardart.ts), element icons
  * engraved on the sides = required lands, parchment text box, attack and health shields
  * with the number on a plaque underneath.
  * The same frame serves the hand, the collection, the deckbuilder and the detail view.

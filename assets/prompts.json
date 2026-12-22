@@ -635,7 +635,7 @@
       "nome": "Cartografa delle Isole",
       "elemento": "neutra",
       "tipo": "creatura",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/n-cartografa.webp",
       "prompt": "a cheerful young cartographer with a red beret, blue coat and leather satchel unrolling a hand-drawn map of islands on a grassy cliff, a small new islet rising from the turquoise sea behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     },
@@ -644,7 +644,7 @@
       "nome": "Ariete da Guerra",
       "elemento": "neutra",
       "tipo": "creatura",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/n-ariete.webp",
       "prompt": "a sturdy woolly battle ram with huge golden spiral horns and a small steel forehead plate, lowering its head to charge across a meadow, dust flying, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     },
@@ -653,7 +653,7 @@
       "nome": "Minatore di Lava",
       "elemento": "fuoco",
       "tipo": "creatura",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/f-minatore.webp",
       "prompt": "a stocky bearded lava miner with a brass helmet lamp and a pickaxe on cracked volcanic ground, glowing magma veins opening at his feet, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     },
@@ -662,7 +662,7 @@
       "nome": "Cometa",
       "elemento": "fuoco",
       "tipo": "evento",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/f-cometa.webp",
       "prompt": "a blazing comet with a long golden and orange fire tail plunging towards dark volcanic rocks, shockwave of sparks at the point of impact, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     },
@@ -671,7 +671,7 @@
       "nome": "Rana dei Pozzi",
       "elemento": "acqua",
       "tipo": "creatura",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/a-rana.webp",
       "prompt": "a plump friendly green frog with a pink water lily on its head, sitting in a stone well glowing with turquoise elixir, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     },
@@ -680,7 +680,7 @@
       "nome": "Risacca",
       "elemento": "acqua",
       "tipo": "evento",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/a-corrente.webp",
       "prompt": "a powerful curling undertow wave dragging driftwood and foam back out to sea, turquoise and deep blue water, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     },
@@ -689,7 +689,7 @@
       "nome": "Ape Regina",
       "elemento": "natura",
       "tipo": "creatura",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/v-ape.webp",
       "prompt": "a fluffy queen bee with a tiny golden crown and translucent wings hovering over forest flowers, pollen glowing in the light, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     },
@@ -698,7 +698,7 @@
       "nome": "Germoglio",
       "elemento": "natura",
       "tipo": "evento",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/v-germoglio.webp",
       "prompt": "a bright magical seedling with a white flower sprouting from the sea foam, fresh green land spreading around its roots, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     },
@@ -707,7 +707,7 @@
       "nome": "Rabdomante",
       "elemento": "deserto",
       "tipo": "creatura",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/d-rabdomante.webp",
       "prompt": "an old desert dowser with a teal turban and white beard holding a forked wooden rod with a glowing drop of water at the tip, dunes behind, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     },

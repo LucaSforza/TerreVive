@@ -276,7 +276,7 @@ Marked **"in this version"**: present in this release.
 | Feature | Status | Notes |
 |---|---|---|
 | 3D board (Three.js) | ✅ in this version | A table-top archipelago: hex islets on an open sea, crystal wells, statue-gods, a dedicated figurine for each unit, map-style camera; see `docs/ISLES_VIEW.md` |
-| Illustrated cards + frame in code | ✅ in this version | 70 painted illustrations + 9 placeholder renders, wood/parchment frame in CSS/SVG (§5.1) |
+| Illustrated cards + frame in code | ✅ in this version | 79 painted illustrations, wood/parchment frame in CSS/SVG (§5.1) |
 | Physical hand (fan + drag) | ✅ prototype | Lifting, dragging onto the board, elastic return (§5.1) |
 | Languages EN/IT | ✅ in this version | English default, EN/IT selector, choice saved locally (§5.1) |
 | Match against AI (3 difficulties) | ✅ in this version | Local heuristic AI, no server; its turn is shown one move at a time, with back, skip turn and skip for the whole match |
@@ -331,8 +331,8 @@ Derived rules, binding for the rest of development:
    glossary, validations and match log (the engine emits keys with parameters, not
    strings).
 
-Status: 70 cards have their painted illustration, 9 of the 10 added in 0.4.0 a placeholder
-render (status `segnaposto`) (`src/assets/cards/<id>.webp`,
+Status: all 79 cards have their painted illustration (status `fatta`)
+(`src/assets/cards/<id>.webp`,
 source sheets in `assets/art-sheets/`, prompts and status in `assets/prompts.json`);
 no residual emoji fallback in hand, collection, deck builder and detail views. Each
 of the 60 units (creatures and structures; events have no figurine) also has its
