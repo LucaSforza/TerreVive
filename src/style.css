@@ -210,6 +210,8 @@ button:disabled { opacity: 0.4; cursor: default; }
   padding: 0.65rem 0.8rem; width: 100%;
 }
 .deck-style { margin: 0.2rem 0 0; color: var(--ink-soft); border-left: 4px solid var(--el, var(--accent)); padding-left: 0.6rem; }
+.deck-style p { margin: 0; line-height: 1.4; }
+.deck-style p + p { margin-top: 0.35rem; }
 .hint { color: var(--ink-soft); font-size: 0.92rem; line-height: 1.45; }
 .status { margin: 0.7rem 0 0; line-height: 1.45; }
 .status.toast { color: #ffb59d; font-weight: 700; }
@@ -741,6 +743,8 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 }
 .deck-row-main { display: grid; gap: 0.15rem; flex: 1; min-width: 12rem; }
 .deck-row-main small { color: var(--ink-soft); }
+/* Prebuilt decks carry a guide: full width, with the actions below. */
+.deck-row:has(.deck-style) .deck-row-main { flex-basis: 100%; }
 .deck-row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .deck-row-actions .ghost { color: var(--ink); }
 .import-panel textarea { margin-bottom: 0.2rem; }

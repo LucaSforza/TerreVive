@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARDS, buildDeck, type Element } from '../src/model/cards';
+import { CARDS, PREBUILT_DECKS, type Element } from '../src/model/cards';
 import { LocalizedError, formatError, setLang } from '../src/i18n';
 import {
   attack,
@@ -65,9 +65,15 @@ describe('cards and decks', () => {
     }
   });
 
-  it('prebuilt 28-card decks with expansion cards, legendary max 1', () => {
+  it('prebuilt 28-card decks: legal copies, one element, two different decks each', () => {
     for (const el of ELEMENTS) {
-      const deck = buildDeck(el);
+      const own = PREBUILT_DECKS.filter((d) => d.element === el);
+      expect(own).toHaveLength(2);
+      expect([...own[0].cards].sort()).not.toEqual([...own[1].cards].sort());
+      // Each element shows a legendary in at least one of its decks.
+      expect(own.some((d) => d.cards.some((id) => CARDS.find((c) => c.id === id)!.legendary))).toBe(true);
+    }
+    for (const { element: el, cards: deck } of PREBUILT_DECKS) {
       expect(deck).toHaveLength(28);
       for (const id of deck) expect(CARDS.some((c) => c.id === id)).toBe(true);
       const counts = new Map<string, number>();
@@ -77,8 +83,6 @@ describe('cards and decks', () => {
         expect(count).toBeLessThanOrEqual(def.legendary ? 1 : 3);
         expect(def.element === 'neutra' || def.element === el).toBe(true);
       }
-      // Each preset includes at least one legendary and new cards.
-      expect(deck.some((id) => CARDS.find((c) => c.id === id)!.legendary)).toBe(true);
     }
   });
 });

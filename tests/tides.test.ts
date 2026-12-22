@@ -187,15 +187,14 @@ describe('new cards', () => {
     for (const difficulty of ['easy', 'normal', 'hard'] as const) {
       for (const id of ids) {
         const def = CARD_BY_ID[id];
-        const s = game(def.element === 'neutra' ? 'fuoco' : def.element);
-        const type = s.players[0].element;
-        land(s, 0, type, [2, 7], [3, 7], [1, 6], [2, 5]);
-        land(s, 1, 'neutra', [3, 5], [3, 4], [2, 4]);
-        put(s, 3, 5, 'n-bruto', 1, { hp: 2 }); // easy only uses damage to kill
         let played = false;
         for (let attempt = 0; attempt < 12 && !played; attempt++) {
-          const run = structuredClone(s);
-          run.rngState = attempt * 7919;
+          // A different match each time: whether a card is the best play depends on the hands.
+          const run = game(def.element === 'neutra' ? 'fuoco' : def.element, 42 + attempt);
+          const type = run.players[0].element;
+          land(run, 0, type, [2, 7], [3, 7], [1, 6], [2, 5]);
+          land(run, 1, 'neutra', [3, 5], [3, 4], [2, 4]);
+          put(run, 3, 5, 'n-bruto', 1, { hp: 2 }); // easy only uses damage to kill
           run.landActionUsed = true;
           run.players[0].hand = [];
           give(run, id);

@@ -255,9 +255,10 @@ The complete rules, as the engine applies them, are in [RULES.md](RULES.md).
 - The deck builder validates in real time (count, copies, element) and flags
   problems before saving; an invalid deck cannot be used in a match.
 - Multiple decks can be saved per element, with name, duplication and deletion;
-  the 4 prebuilt decks (one per element: 18 elemental cards + 10 neutrals, with
-  expansion cards and the legendary in 1 copy) remain always available as a
-  starting point and for the AI.
+  the 8 prebuilt decks remain always available as a starting point and for the AI:
+  two per element with different plans, each with a description and a strategy tip
+  (`PREBUILT_DECKS` in `src/model/cards.ts`). Desert has two fast decks: a slow one
+  drew too many cards and lost to fatigue. `npm run balance` compares all of them.
 
 ### 4.2 Collection
 

@@ -3,7 +3,7 @@
 import {
   CARDS,
   CARD_BY_ID,
-  buildDeck,
+  PREBUILT_DECKS,
   type CardDef,
   type CardElement,
   type Element,
@@ -17,6 +17,7 @@ import {
   dateLocale,
   t,
   type Message,
+  type MsgKey,
 } from './i18n';
 
 export interface SavedDeck {
@@ -249,15 +250,15 @@ export function importDeckCode(code: string): SavedDeck {
 // ---------- prebuilt decks ----------
 
 /**
- * The 4 prebuilt decks, one per element. updatedAt is 0: they are presets and
+ * The prebuilt decks, two per element. updatedAt is 0: they are presets and
  * must not be saved in storage (see storage.ts).
  */
 export function presetDecks(): SavedDeck[] {
-  return ELEMENTS.map((element) => ({
-    id: `preset-${element}`,
-    name: t('decks.presetName', { element }),
+  return PREBUILT_DECKS.map(({ id, element, cards }) => ({
+    id,
+    name: t(`${id}.name` as MsgKey),
     element,
-    cards: buildDeck(element),
+    cards: [...cards],
     updatedAt: 0,
   }));
 }

@@ -135,7 +135,7 @@ const en = {
   'elementStyle.fuoco': 'Aggressive: direct damage and fast creatures.',
   'elementStyle.acqua': 'Control: flying, healing and extra cards.',
   'elementStyle.natura': 'Big creatures, taunt and buffs.',
-  'elementStyle.deserto': 'Value: shields, ranged attacks and treasures.',
+  'elementStyle.deserto': 'Fast: immediate attacks, shields and ranged creatures.',
   // Adjective for the land type: "X land" (Italian: "terra X").
   'land.neutra': 'neutral',
   'land.fuoco': 'Fire',
@@ -220,7 +220,47 @@ const en = {
   'decks.newDeckName': 'New deck',
   'decks.copyName': '{name} (copy)',
   'decks.unnamed': 'Unnamed deck',
-  'decks.presetName': '{element} Deck',
+  'decks.strategy': 'Strategy:',
+  'preset-fuoco.name': 'Burning Assault',
+  'preset-fuoco.about':
+    'Cheap attackers and damage straight to the god: it wants to win before the enemy settles.',
+  'preset-fuoco.plan':
+    'Raise Fire lands early and advance with the Lava Miners. Trade the Salamanders gladly: dying, they hurt every enemy creature. Shoot from afar with Dragonets and Pyromancers, and keep the Eruptions for the last points of the god.',
+  'preset-fuoco-2.name': 'Heart of the Volcano',
+  'preset-fuoco-2.about':
+    'Clears the board with spells, then lands Golems and Phoenixes.',
+  'preset-fuoco-2.plan':
+    'In the first turns hold the way with the Guardians and remove threats with your events. Save the Shower of Sparks for when the enemy has at least three creatures. With two or more creatures on the board, the Blazing Forge makes every attack heavier.',
+  'preset-acqua.name': 'Rising Tide',
+  'preset-acqua.about':
+    'Mobile creatures that live off the crystal wells and grow turn after turn.',
+  'preset-acqua.plan':
+    'Send Undines and Frogs next to the wells at once: you gain elixir, and the Frogs grow at every harvest. Use the Serpents, which move twice, to slip past the defenders, while the Turtles hold the centre.',
+  'preset-acqua-2.name': 'Deep Waters',
+  'preset-acqua-2.about':
+    'A wall of sturdy creatures and healing that holds on until the giants arrive.',
+  'preset-acqua-2.plan':
+    'Play the Moon Fountain as soon as you can: it gives elixir and healing every turn. Block the way to your god with creatures that have Taunt, and send the costliest enemy back to hand with the Surge. Then close with Leviathans and Kraken. Do not draw more than you need: an empty deck hurts your god.',
+  'preset-natura.name': 'Wild Pack',
+  'preset-natura.about':
+    'Many solid creatures that make each other stronger and run at the enemy.',
+  'preset-natura.plan':
+    'Fill the board with Cubs and Badgers, then play the Alpha Wolf: it strengthens all the others, so the more you have, the better. Boars and Stags move twice and reach the god first. Keep the Roots for whoever blocks the way.',
+  'preset-natura-2.name': 'Ancient Forest',
+  'preset-natura-2.about':
+    'Grows its lands calmly and buries the enemy under huge creatures.',
+  'preset-natura-2.plan':
+    'Create Nature lands early, with the Sprouting too: the big creatures need two or three. Dryads and Badgers buy you time, the Ancient Trees shield the others. Leave two free Nature lands next to where you summon the Mother of the Forest, so that both cubs arrive.',
+  'preset-deserto.name': 'Desert Raid',
+  'preset-deserto.about':
+    'Pure speed: creatures that attack the turn they arrive or move twice.',
+  'preset-deserto.plan':
+    'Extend your lands towards the enemy god right away, with a Desert one near the front: Scorpions and Jackals summoned there strike at once. Push the defenders away with Sand Worms and Rams, and attack the god whenever you can instead of chasing every creature.',
+  'preset-deserto-2.name': 'Obelisk Siege',
+  'preset-deserto-2.about':
+    'Presses from a distance: archers and Obelisks wear the god down every turn.',
+  'preset-deserto-2.plan':
+    'Get two Desert lands and place an Obelisk early, far from the enemy: it deals 1 damage to the god every turn wherever it stands. Put a Guardian in front and shoot from behind it with Nomads and Archers. Keep the Mirage to save the creature that matters most.',
   'decks.importedName': 'Imported deck',
   'decks.invalidToast': 'Invalid deck: {error}',
   'decks.exportReady': 'Code ready: copy it and share it.',
@@ -572,7 +612,7 @@ const it: Record<MsgKey, string> = {
   'elementStyle.fuoco': 'Aggressivo: danni diretti e creature veloci.',
   'elementStyle.acqua': 'Controllo: volo, cure e carte extra.',
   'elementStyle.natura': 'Creature grosse, provocazione e potenziamenti.',
-  'elementStyle.deserto': 'Valore: scudi, distanza e tesori.',
+  'elementStyle.deserto': 'Veloce: attacchi immediati, scudi e creature a distanza.',
   'land.neutra': 'neutrale',
   'land.fuoco': 'Fuoco',
   'land.acqua': 'Acqua',
@@ -655,7 +695,47 @@ const it: Record<MsgKey, string> = {
   'decks.newDeckName': 'Nuovo mazzo',
   'decks.copyName': '{name} (copia)',
   'decks.unnamed': 'Mazzo senza nome',
-  'decks.presetName': 'Mazzo {element}',
+  'decks.strategy': 'Strategia:',
+  'preset-fuoco.name': 'Assalto Rovente',
+  'preset-fuoco.about':
+    'Attaccanti economici e danni diretti al dio: vuole vincere prima che il nemico si sistemi.',
+  'preset-fuoco.plan':
+    'Crea presto terre Fuoco e avanza con i Minatori di Lava. Sacrifica volentieri le Salamandre: morendo feriscono tutte le creature nemiche. Colpisci da lontano con Draghetti e Piromanti e tieni le Eruzioni per gli ultimi punti del dio.',
+  'preset-fuoco-2.name': 'Cuore del Vulcano',
+  'preset-fuoco-2.about':
+    'Ripulisce il campo con le magie, poi schiera Golem e Fenici.',
+  'preset-fuoco-2.plan':
+    'Nei primi turni chiudi la strada con i Guardiani ed elimina le minacce con gli eventi. Conserva la Pioggia di Scintille per quando il nemico ha almeno tre creature. Con due o più creature in campo, la Forgia Ardente appesantisce ogni attacco.',
+  'preset-acqua.name': 'Marea Montante',
+  'preset-acqua.about':
+    'Creature mobili che vivono dei pozzi di cristallo e crescono turno dopo turno.',
+  'preset-acqua.plan':
+    'Manda subito Ondine e Rane accanto ai pozzi: guadagni elisir e le Rane crescono a ogni raccolta. Usa i Serpenti, che muovono due volte, per aggirare i difensori, mentre le Tartarughe tengono il centro.',
+  'preset-acqua-2.name': 'Acque Profonde',
+  'preset-acqua-2.about':
+    'Un muro di creature robuste e cure che resiste finché arrivano i giganti.',
+  'preset-acqua-2.plan':
+    'Gioca la Fontana di Luna appena puoi: dà elisir e cure ogni turno. Sbarra la strada verso il tuo dio con le creature con Provocazione e rimanda in mano il nemico più costoso con l’Ondata. Poi chiudi con Leviatani e Kraken. Non pescare più del necessario: il mazzo vuoto ferisce il tuo dio.',
+  'preset-natura.name': 'Branco Selvaggio',
+  'preset-natura.about':
+    'Tante creature solide che si rafforzano a vicenda e corrono verso il nemico.',
+  'preset-natura.plan':
+    'Riempi il campo di Cuccioli e Tassi, poi gioca il Lupo Alfa: potenzia tutte le altre, quindi più ne hai meglio è. Cinghiali e Cervi muovono due volte e arrivano per primi al dio. Tieni le Radici per chi sbarra la strada.',
+  'preset-natura-2.name': 'Foresta Antica',
+  'preset-natura-2.about':
+    'Fa crescere le sue terre con calma e travolge il nemico con creature enormi.',
+  'preset-natura-2.plan':
+    'Crea presto terre Natura, anche con il Germoglio: le creature grandi ne chiedono due o tre. Driadi e Tassi ti fanno guadagnare tempo, gli Antichi Alberi proteggono gli altri. Lascia due terre Natura libere accanto a dove evochi la Madre della Foresta, così arrivano entrambi i cuccioli.',
+  'preset-deserto.name': 'Razzia nel Deserto',
+  'preset-deserto.about':
+    'Velocità pura: creature che attaccano appena arrivano o muovono due volte.',
+  'preset-deserto.plan':
+    'Allunga subito le tue terre verso il dio nemico, con una terra Deserto vicino al fronte: Scorpioni e Sciacalli evocati lì colpiscono all’istante. Allontana i difensori con Vermi e Arieti e attacca il dio appena puoi, senza inseguire ogni creatura.',
+  'preset-deserto-2.name': 'Assedio degli Obelischi',
+  'preset-deserto-2.about':
+    'Preme da lontano: tiratori e Obelischi logorano il dio ogni turno.',
+  'preset-deserto-2.plan':
+    'Procurati due terre Deserto e piazza presto un Obelisco, lontano dai nemici: fa 1 danno al dio ogni turno, ovunque si trovi. Metti davanti un Guardiano e tira da dietro con Nomadi e Arcieri. Tieni il Miraggio per salvare la creatura più importante.',
   'decks.importedName': 'Mazzo importato',
   'decks.invalidToast': 'Mazzo non valido: {error}',
   'decks.exportReady': 'Codice pronto: copialo e condividilo.',
@@ -1257,6 +1337,12 @@ export function elementName(element: CardElement): string {
 
 export function elementStyle(element: Element): string {
   return t(`elementStyle.${element}` as MsgKey);
+}
+
+/** Description and strategy tip of a prebuilt deck, null for any other deck. */
+export function presetGuide(deckId: string): { about: string; plan: string } | null {
+  if (!(`${deckId}.about` in DICTS.en)) return null;
+  return { about: t(`${deckId}.about` as MsgKey), plan: t(`${deckId}.plan` as MsgKey) };
 }
 
 /** Land type adjective, e.g. "neutral/Fire land" in English, "terra neutrale/Fuoco" in Italian. */

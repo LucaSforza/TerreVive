@@ -231,46 +231,98 @@ export const CARDS: CardDef[] = [
 
 export const CARD_BY_ID: Record<string, CardDef> = Object.fromEntries(CARDS.map((card) => [card.id, card]));
 
-/**
- * Prebuilt 28-card decks (18 elemental + 10 neutral), updated with the expansion:
- * they include new cards and the element's legendary (Queen of the Isles in the
- * Desert deck) as 1 copy, as validation requires.
- */
-const PREBUILT_DECKS: Record<Element, string[]> = {
-  fuoco: [
-    'f-imp', 'f-imp', 'f-lanciere', 'f-lanciere', 'f-draghetto', 'f-draghetto',
-    'f-minatore', 'f-salamandra', 'f-cometa', 'f-piromante', 'f-fenice',
-    'f-forgia', 'f-golem', 'f-salamandra', 'f-eruzione', 'f-cometa',
-    'f-lama-brace', 'f-fenice-antica',
-    'n-recluta', 'n-recluta', 'n-falco', 'n-ariete', 'n-cacciatore',
-    'n-alchimista', 'n-saggia', 'n-mercato', 'n-allenamento', 'n-cavaliere',
-  ],
-  acqua: [
-    'a-ondina', 'a-ondina', 'a-rana', 'a-tartaruga', 'a-serpente',
-    'a-serpente', 'a-rana', 'a-sirena', 'a-maga', 'a-guardiano-marea',
-    'a-leviatano', 'a-kraken', 'a-guardiano-marea', 'a-fontana', 'a-getto', 'a-getto',
-    'a-ondata', 'a-corrente',
-    'n-guardiano', 'n-guardiano', 'n-bardo', 'n-arciere', 'n-arciere',
-    'n-saggia', 'n-alchimista', 'n-rifornimenti', 'n-cartografa', 'n-torre',
-  ],
-  natura: [
-    'v-orso', 'v-orso', 'v-ape', 'v-driade', 'v-spirito-foglia',
-    'v-spirito-foglia', 'v-tasso', 'v-tasso', 'v-cinghiale', 'v-cinghiale',
-    'v-cervo', 'v-lupo', 'v-albero', 'v-madre-foresta', 'v-lupo',
-    'v-germoglio', 'v-semi', 'v-radici',
-    'n-recluta', 'n-guardiano', 'n-bruto', 'n-bruto', 'n-bardo',
-    'n-cacciatore', 'n-allenamento', 'n-saggia', 'n-ariete', 'n-mercato',
-  ],
-  deserto: [
-    'd-scorpione', 'd-scorpione', 'd-sciacallo', 'd-sciacallo', 'd-nomade',
-    'd-nomade', 'n-mercato', 'd-rabdomante', 'd-custode', 'd-golem', 'd-sfinge',
-    'd-ginn', 'd-sfinge', 'd-obelisco', 'd-golem', 'd-oasi', 'd-verme',
-    'd-miraggio',
-    'n-recluta', 'n-bruto', 'n-arciere', 'n-guardiano', 'n-regina',
-    'n-alchimista', 'n-cartografa', 'd-predone', 'n-cavaliere', 'n-colosso',
-  ],
-};
+export interface PrebuiltDeck {
+  /** Stable id: the setup screen and shared links to a preset rely on it. */
+  id: string;
+  element: Element;
+  cards: string[];
+}
 
+/** Expands [card, copies] pairs into a deck list. */
+const list = (...entries: [id: string, copies: number][]): string[] =>
+  entries.flatMap(([id, copies]) => Array<string>(copies).fill(id));
+
+/**
+ * Prebuilt 28-card decks, two per element with different plans: first the
+ * faster one, then the slower one. Names, descriptions and strategy tips are
+ * in i18n (`preset.<id>.*`). Compare them with `npm run balance`.
+ */
+export const PREBUILT_DECKS: PrebuiltDeck[] = [
+  {
+    id: 'preset-fuoco',
+    element: 'fuoco',
+    cards: list(
+      ['f-imp', 3], ['f-lanciere', 2], ['f-salamandra', 3], ['f-draghetto', 3], ['f-piromante', 3],
+      ['f-minatore', 3], ['f-eruzione', 3], ['f-scintille', 1], ['f-golem', 3], ['f-fenice', 1],
+      ['n-cavaliere', 3],
+    ),
+  },
+  {
+    id: 'preset-fuoco-2',
+    element: 'fuoco',
+    cards: list(
+      ['f-salamandra', 1], ['f-draghetto', 3], ['f-minatore', 3], ['f-lama-brace', 2], ['f-eruzione', 3],
+      ['f-golem', 3], ['f-fenice', 3], ['f-forgia', 2], ['f-scintille', 2], ['f-fenice-antica', 1],
+      ['n-guardiano', 3], ['n-saggia', 2],
+    ),
+  },
+  {
+    id: 'preset-acqua',
+    element: 'acqua',
+    cards: list(
+      ['a-ondina', 3], ['a-corrente', 1], ['a-rana', 3], ['a-getto', 3], ['a-serpente', 3],
+      ['a-sirena', 3], ['a-tartaruga', 3], ['a-maga', 2], ['a-leviatano', 1],
+      ['n-arciere', 2], ['n-cavaliere', 2], ['n-falco', 2],
+    ),
+  },
+  {
+    id: 'preset-acqua-2',
+    element: 'acqua',
+    cards: list(
+      ['a-getto', 3], ['a-ondata', 2], ['a-marea', 2], ['a-fontana', 2], ['a-faro', 1],
+      ['a-tartaruga', 3], ['a-maga', 3], ['a-guardiano-marea', 3], ['a-leviatano', 2], ['a-kraken', 1],
+      ['n-guardiano', 3], ['n-saggia', 3],
+    ),
+  },
+  {
+    id: 'preset-natura',
+    element: 'natura',
+    cards: list(
+      ['v-orso', 3], ['v-tasso', 3], ['v-crescita', 2], ['v-radici', 3], ['v-cinghiale', 3],
+      ['v-cervo', 3], ['v-ape', 2], ['v-lupo', 3], ['v-albero', 1],
+      ['n-bruto', 2], ['n-cavaliere', 3],
+    ),
+  },
+  {
+    id: 'preset-natura-2',
+    element: 'natura',
+    cards: list(
+      ['v-orso', 3], ['v-driade', 3], ['v-tasso', 3], ['v-germoglio', 2], ['v-radici', 2],
+      ['v-cinghiale', 3], ['v-lupo', 3], ['v-albero', 3], ['v-madre-foresta', 1],
+      ['n-saggia', 3], ['n-cacciatore', 2],
+    ),
+  },
+  {
+    id: 'preset-deserto',
+    element: 'deserto',
+    cards: list(
+      ['d-scorpione', 3], ['d-sciacallo', 3], ['d-miraggio', 2], ['d-predone', 3], ['d-nomade', 3],
+      ['d-golem', 3], ['d-verme', 2],
+      ['n-falco', 2], ['n-bruto', 2], ['n-cavaliere', 3], ['n-ariete', 2],
+    ),
+  },
+  {
+    id: 'preset-deserto-2',
+    element: 'deserto',
+    cards: list(
+      ['d-scorpione', 3], ['d-sciacallo', 2], ['d-miraggio', 2], ['d-nomade', 3], ['d-obelisco', 2],
+      ['d-rabdomante', 2], ['d-custode', 1], ['d-golem', 2], ['d-verme', 2],
+      ['n-guardiano', 2], ['n-falco', 2], ['n-arciere', 2], ['n-bruto', 2], ['n-regina', 1],
+    ),
+  },
+];
+
+/** The default deck of an element: its first prebuilt one. */
 export function buildDeck(element: Element): string[] {
-  return [...PREBUILT_DECKS[element]];
+  return [...PREBUILT_DECKS.find((deck) => deck.element === element)!.cards];
 }

@@ -165,17 +165,25 @@ describe('localized cards', () => {
   it('preset deck names follow the language', () => {
     setLang('en');
     expect(presetDecks().map((d) => d.name)).toEqual([
-      'Fire Deck',
-      'Water Deck',
-      'Nature Deck',
-      'Desert Deck',
+      'Burning Assault',
+      'Heart of the Volcano',
+      'Rising Tide',
+      'Deep Waters',
+      'Wild Pack',
+      'Ancient Forest',
+      'Desert Raid',
+      'Obelisk Siege',
     ]);
     setLang('it');
     expect(presetDecks().map((d) => d.name)).toEqual([
-      'Mazzo Fuoco',
-      'Mazzo Acqua',
-      'Mazzo Natura',
-      'Mazzo Deserto',
+      'Assalto Rovente',
+      'Cuore del Vulcano',
+      'Marea Montante',
+      'Acque Profonde',
+      'Branco Selvaggio',
+      'Foresta Antica',
+      'Razzia nel Deserto',
+      'Assedio degli Obelischi',
     ]);
   });
 });
