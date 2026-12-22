@@ -716,7 +716,7 @@
       "nome": "Verme delle Sabbie",
       "elemento": "deserto",
       "tipo": "creatura",
-      "stato": "segnaposto",
+      "stato": "fatta",
       "file": "src/assets/cards/d-verme.webp",
       "prompt": "a giant friendly-fierce sand worm with a round toothed mouth and stalk eyes bursting out of a dune, sand cascading around it, warm painterly storybook illustration for a fantasy card game, soft gouache brushstrokes, golden-hour light, rich saturated colors, charming and slightly cute character design, single clear subject centered in the upper two thirds, detailed scenic background, portrait composition, no text, no letters, no watermark, no card frame, no border"
     }
