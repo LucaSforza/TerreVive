@@ -36,7 +36,9 @@ export type Effect =
   // Moves an enemy creature one hex away from your god (see pushCreature).
   | { kind: 'push'; draw?: number }
   // Creates lands of the card's element: the target cell, then cells next to it.
-  | { kind: 'raise-land'; amount: number; draw?: number };
+  | { kind: 'raise-land'; amount: number; draw?: number }
+  // Turns one of your neutral lands into a land of your element (Wandering Market).
+  | { kind: 'convert-land' };
 
 export type SummonEffect =
   | { kind: 'draw'; amount: number }
@@ -144,7 +146,7 @@ export const CARDS: CardDef[] = [
   c({ id: 'n-rifornimenti', element: 'neutra', type: 'event', cost: 2, emoji: '🎒', effect: { kind: 'draw', amount: 2 } }),
   c({ id: 'n-pozione', element: 'neutra', type: 'event', cost: 1, emoji: '🧪', effect: { kind: 'heal', amount: 4 } }),
   c({ id: 'n-allenamento', element: 'neutra', type: 'event', cost: 2, emoji: '💪', effect: { kind: 'empower', atk: 2, hp: 2 } }),
-  c({ id: 'n-mercato', element: 'neutra', type: 'event', cost: 1, emoji: '🪙', effect: { kind: 'elixir', amount: 2 } }),
+  c({ id: 'n-mercato', element: 'neutra', type: 'event', cost: 1, emoji: '🪙', effect: { kind: 'convert-land' } }),
   // Expansion
   c({ id: 'n-alchimista', expansion: true, element: 'neutra', type: 'creature', cost: 3, atk: 2, hp: 3, keywords: ['last-breath'], emoji: '⚗️', onDeath: { kind: 'draw', amount: 1 } }),
   c({ id: 'n-bardo', expansion: true, element: 'neutra', type: 'creature', cost: 2, atk: 1, hp: 3, emoji: '🎶', auraHp: 1 }),

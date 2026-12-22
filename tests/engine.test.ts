@@ -479,7 +479,7 @@ describe('expansion: Ultimo Respiro', () => {
     giveLand(s, 2, 7, 0, 'fuoco');
     placeManual(s, 3, 7, 'f-fenice-antica', 0, 6, 3); // Anna's land (owner 1)
     cellAt(s, 3, 7).landOwner = 1;
-    giveLand(s, 3, 6, 0); // free adjacent own land
+    giveLand(s, 3, 6, 0, 'fuoco'); // free adjacent own land
     const eruzione = giveCard(s, 'f-eruzione');
     playCard(s, eruzione, { col: 3, row: 7 });
     expect(cellAt(s, 3, 7).occupant).toBeNull();
@@ -501,8 +501,8 @@ describe('expansion: new summons and events', () => {
     giveLand(s, 3, 7, 0, 'natura');
     giveLand(s, 2, 7, 0, 'natura');
     giveLand(s, 4, 7, 0, 'natura');
-    giveLand(s, 4, 6, 0); // adjacent to (3,7): neighbors on an odd row -> (4,7),(4,6),(3,6)...
-    giveLand(s, 3, 6, 0);
+    giveLand(s, 4, 6, 0, 'natura'); // adjacent to (3,7): neighbors on an odd row -> (4,7),(4,6),(3,6)...
+    giveLand(s, 3, 6, 0, 'natura');
     const uid = giveCard(s, 'v-madre-foresta');
     playCard(s, uid, { col: 3, row: 7 });
     const cubs = s.cells.filter((c) => c.occupant?.defId === 'v-orso');
@@ -513,7 +513,8 @@ describe('expansion: new summons and events', () => {
     giveLand(s2, 3, 7, 0, 'natura');
     giveLand(s2, 0, 7, 0, 'natura'); // requirements, not adjacent
     giveLand(s2, 1, 7, 0, 'natura');
-    giveLand(s2, 4, 6, 0); // only free adjacent own land
+    giveLand(s2, 4, 6, 0, 'natura'); // only free adjacent Nature land
+    giveLand(s2, 3, 6, 0); // neutral: not for a Bear Cub
     const uid2 = giveCard(s2, 'v-madre-foresta');
     playCard(s2, uid2, { col: 3, row: 7 });
     expect(s2.cells.filter((c) => c.occupant?.defId === 'v-orso')).toHaveLength(1);
@@ -554,7 +555,7 @@ describe('expansion: new summons and events', () => {
     expect(cellAt(s, 2, 7).occupant).toMatchObject({ atk: 4, hp: 6 }); // not itself
     giveLand(s, 4, 7, 0, 'deserto');
     giveLand(s, 5, 7, 0, 'deserto');
-    giveLand(s, 4, 6, 0);
+    giveLand(s, 4, 6, 0, 'deserto');
     const handBefore = s.players[0].hand.length;
     const djinn = giveCard(s, 'd-ginn');
     playCard(s, djinn, { col: 4, row: 6 });

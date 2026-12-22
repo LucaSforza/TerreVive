@@ -31,24 +31,24 @@ import {
   GOD_POS,
   ROWS,
   WELLS,
-  attack,
+  attack as engineAttack,
   attackTargets,
-  cancelPendingLand,
+  cancelPendingLand as engineCancelPendingLand,
   cardPlayable,
   cellAt,
-  chooseLandAction,
+  chooseLandAction as engineChooseLandAction,
   creaturesOf,
   effectiveAtk,
-  endTurn,
+  endTurn as engineEndTurn,
   eventTargets,
   hexDistance,
   landCount,
   legalLandCells,
-  moveCreature,
+  moveCreature as engineMoveCreature,
   moveTargets,
   neighbors,
-  placeLand,
-  playCard,
+  placeLand as enginePlaceLand,
+  playCard as enginePlayCard,
   rand,
   summonCells,
   wellCharged,
@@ -58,6 +58,7 @@ import {
   type LandAction,
   type PlayerState,
 } from './engine';
+import type { Intent } from './intents';
 
 /** Monotonic clock without DOM types (Node, browser, terminal hosts). */
 const nowMs = (): number =>
@@ -81,6 +82,47 @@ const PARAMS: Record<Difficulty, Params> = {
   normal: { mistake: 0, tradeBar: 14, faceBar: 12, lookahead: 2, lookaheadDecisions: 3, noise: 14, budgetMs: 120 },
   hard: { mistake: 0, tradeBar: 8, faceBar: 16, lookahead: 3, lookaheadDecisions: 5, noise: 0, budgetMs: 260 },
 };
+
+// ---------- recorded engine actions ----------
+
+// planAiTurn() needs the actions of the turn as intents. The AI calls the
+// engine only through these wrappers; an action is written down only when its
+// state is registered here, so the simulations on clones leave no trace.
+const recordings = new WeakMap<GameState, Intent[]>();
+type Pos = { col: number; row: number };
+const pos = (p: Pos): Pos => ({ col: p.col, row: p.row });
+const record = (state: GameState, intent: Intent): void => {
+  recordings.get(state)?.push(intent);
+};
+
+function attack(state: GameState, from: Pos, target: Pos): void {
+  engineAttack(state, from, target);
+  record(state, { kind: 'attack', from: pos(from), target: pos(target) });
+}
+function moveCreature(state: GameState, from: Pos, to: Pos): void {
+  engineMoveCreature(state, from, to);
+  record(state, { kind: 'move', from: pos(from), to: pos(to) });
+}
+function playCard(state: GameState, handUid: number, target?: Pos): void {
+  enginePlayCard(state, handUid, target);
+  record(state, { kind: 'play-card', handUid, ...(target && { target: pos(target) }) });
+}
+function chooseLandAction(state: GameState, action: LandAction): void {
+  engineChooseLandAction(state, action);
+  record(state, { kind: 'land-action', action });
+}
+function placeLand(state: GameState, col: number, row: number): void {
+  enginePlaceLand(state, col, row);
+  record(state, { kind: 'place-land', col, row });
+}
+function cancelPendingLand(state: GameState): void {
+  engineCancelPendingLand(state);
+  record(state, { kind: 'cancel-land' });
+}
+function endTurn(state: GameState): void {
+  engineEndTurn(state);
+  record(state, { kind: 'end-turn' });
+}
 
 /** Any card effect (one-shot, summon, death or turn-start), read as data. */
 type AnyEffect = Effect | SummonEffect | DeathEffect | TurnEffect | HarvestEffect;
@@ -139,6 +181,7 @@ function cloneState(state: GameState): GameState {
     winner: state.winner,
     wells: state.wells.map((w) => ({ ...w })),
     log: [],
+    step: state.step,
     rngState: state.rngState,
     nextUid: state.nextUid,
   };
@@ -197,6 +240,8 @@ function effectValue(eff: AnyEffect | undefined, ctx: { ownCreatures: number; en
       return 9;
     case 'raise-land':
       return eff.amount * 9 + ('draw' in eff ? (eff.draw ?? 0) * 14 : 0);
+    case 'convert-land':
+      return 14;
     case 'empower-self':
       return eff.atk * 7.5 + eff.hp * 5.5;
     case 'damage-god':
@@ -374,6 +419,7 @@ export function evaluatePosition(state: GameState, me: number): number {
   // Lands: quantity, unlocking element requirements, progress toward wells/god.
   const elementalSeen: [number, number] = [0, 0];
   const elementalLands: [number, number] = [0, 0];
+  let freeElemental = 0;
   for (const cell of state.cells) {
     if (cell.land === null || cell.landOwner === null) continue;
     const owner = cell.landOwner;
@@ -385,6 +431,7 @@ export function evaluatePosition(state: GameState, me: number): number {
     v += Math.max(0, 4 - distIdx(cellIdx, GOD_IDX[1 - owner])) * 0.35;
     if (cell.land === state.players[owner].element) {
       elementalLands[owner]++;
+      if (owner === me && !cell.occupant) freeElemental++;
       if (elementalSeen[owner] < 3) {
         v += 2;
         elementalSeen[owner]++;
@@ -394,11 +441,15 @@ export function evaluatePosition(state: GameState, me: number): number {
   }
 
   // Elixir and hand.
+  let stuck = 0;
   score += elixirScore(state.players[me].elixir) - elixirScore(state.players[enemy].elixir);
   for (const h of state.players[me].hand) {
     const def = CARD_BY_ID[h.defId];
     score += def ? handCardValue(state, me, def, elementalLands[me]) : 12;
+    // Units of an element are stuck in the hand without a free land of it.
+    if (def && def.type !== 'event' && def.element !== 'neutra' && freeElemental === 0) stuck++;
   }
+  score -= Math.min(stuck, 3) * 7;
   const enemyHand = state.players[enemy].hand.length;
   score -= Math.min(enemyHand, 5) * 15 + Math.max(0, enemyHand - 5) * 8;
   if (enemyHand >= 8) score += 6; // will draw nothing / discard
@@ -447,6 +498,22 @@ export function evaluatePosition(state: GameState, me: number): number {
 }
 
 // ---------- placement scores (shared) ----------
+
+/** True if an elemental unit in hand, payable soon, has no free land of its element. */
+function lacksSummonLand(state: GameState, owner: number): boolean {
+  const player = state.players[owner];
+  return player.hand.some((h) => {
+    const def = CARD_BY_ID[h.defId];
+    return def && def.type !== 'event' && def.element !== 'neutra' && def.cost <= player.elixir + 3 &&
+      summonCells(state, owner, def).length === 0;
+  });
+}
+
+/** Own neutral lands worth converting first: free and well placed. */
+function convertTargets(state: GameState, owner: number): Cell[] {
+  const score = (c: Cell): number => landCellScore(state, owner, c) - (c.occupant ? 12 : 0);
+  return eventTargets(state, owner, { kind: 'convert-land' }).sort((a, b) => score(b) - score(a));
+}
 
 function landCellScore(state: GameState, owner: number, cell: Cell): number {
   const enemyGod = GOD_POS[1 - owner];
@@ -623,14 +690,13 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
 
   // Cards in hand: one copy per defId, generic targets per effect kind.
   const seen = new Set<string>();
-  const summonable = summonCells(state, owner);
   for (const hand of state.players[owner].hand) {
     if (seen.has(hand.defId)) continue;
     seen.add(hand.defId);
     const def = CARD_BY_ID[hand.defId];
     if (!def || !cardPlayable(state, owner, def)) continue;
     if (def.type !== 'event') {
-      const cells = [...summonable]
+      const cells = summonCells(state, owner, def)
         .sort((a, b) => summonScore(state, owner, b, def.id) - summonScore(state, owner, a, def.id))
         .slice(0, opts.summonCellsPerCard);
       for (const cell of cells) {
@@ -655,6 +721,11 @@ function generateActions(state: GameState, owner: number, opts: GenOptions): Act
         for (const cell of cells) push({ col: cell.col, row: cell.row }, 9);
         break;
       }
+      case 'convert-land':
+        for (const cell of convertTargets(state, owner).slice(0, opts.targetsPerEvent)) {
+          push({ col: cell.col, row: cell.row }, lacksSummonLand(state, owner) ? 14 : 4);
+        }
+        break;
       case 'push':
       case 'bounce': {
         // Prefer expensive/buffed targets: sort by value + cost.
@@ -813,7 +884,7 @@ function chooseLandSmart(state: GameState, difficulty: Difficulty): void {
         const def = CARD_BY_ID[h.defId];
         return def && def.req === lands + 1 && def.cost <= player.elixir + 4;
       });
-      if (unlocks) score += 16;
+      if (unlocks || lacksSummonLand(state, owner)) score += 16;
       else if (lands >= 3) score -= 10;
     }
     if (action === 'two-neutral' && landCount(state, owner) >= 11) score -= 8;
@@ -839,7 +910,7 @@ function chooseLandSimulated(state: GameState): void {
     return def && def.req > elementLands && def.cost <= player.elixir + 3;
   });
   let action: LandAction;
-  if (needsElement && elementLands < 3) action = 'element';
+  if ((needsElement && elementLands < 3) || lacksSummonLand(state, owner)) action = 'element';
   else if (player.hand.length <= 2) action = 'draw';
   else if (landCount(state, owner) < 9) action = 'two-neutral';
   else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.elixir + 1)) action = 'elixir';
@@ -1023,9 +1094,9 @@ function playCardsEasy(state: GameState): void {
       .map((h) => ({ h, def: CARD_BY_ID[h.defId] }))
       .filter(({ def }) => def && def.type !== 'event' && cardPlayable(state, owner, def))
       .sort((a, b) => b.def.cost - a.def.cost);
-    if (summonable.length && summonCells(state, owner).length) {
+    if (summonable.length) {
       const { h, def } = summonable[0];
-      const cells = summonCells(state, owner);
+      const cells = summonCells(state, owner, def);
       const cell = cells.reduce((best, c) =>
         summonScore(state, owner, c, def.id) > summonScore(state, owner, best, def.id) ? c : best,
       );
@@ -1075,6 +1146,12 @@ function playCardsEasy(state: GameState): void {
         const cells = eventTargets(state, owner, eff);
         const best = cells.reduce((a, b) => (landCellScore(state, owner, b) > landCellScore(state, owner, a) ? b : a));
         playCard(state, h.uid, best);
+        acted = true;
+        break;
+      }
+      if (eff.kind === 'convert-land') {
+        if (!lacksSummonLand(state, owner) && landCount(state, owner, player.element) >= 3) continue;
+        playCard(state, h.uid, convertTargets(state, owner)[0]);
         acted = true;
         break;
       }
@@ -1164,7 +1241,7 @@ function landActionEasy(state: GameState): void {
   });
   const totalLands = landCount(state, owner);
   let action: LandAction;
-  if (needsElement && elementLands < 3) action = 'element';
+  if ((needsElement && elementLands < 3) || lacksSummonLand(state, owner)) action = 'element';
   else if (player.hand.length <= 2) action = 'draw';
   else if (totalLands < 9) action = 'two-neutral';
   else if (player.hand.some((h) => CARD_BY_ID[h.defId]?.cost === player.elixir + 1)) action = 'elixir';
@@ -1215,4 +1292,16 @@ export function takeAiTurn(state: GameState, difficulty: Difficulty = 'normal'):
       /* match ended during the turn */
     }
   }
+}
+
+/**
+ * Decides the whole AI turn without touching `state`: the intents that play
+ * it, in order, and the RNG state the AI's choices leave behind.
+ */
+export function planAiTurn(state: GameState, difficulty: Difficulty = 'normal'): { intents: Intent[]; rngState: number } {
+  const plan = cloneState(state);
+  const intents: Intent[] = [];
+  recordings.set(plan, intents);
+  takeAiTurn(plan, difficulty);
+  return { intents, rngState: plan.rngState };
 }

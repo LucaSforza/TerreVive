@@ -77,6 +77,7 @@ export function createIslesView(events: BoardViewEvents, quality: Quality): Boar
   const detach = attachInput(stage.canvas, stage, (x, y) => {
     const cell = pick(x, y);
     if (cell) events.onCell(cell.col, cell.row);
+    else events.onEmptyTap?.();
   });
 
   if (import.meta.env.DEV) (window as unknown as { __tvIsles?: unknown }).__tvIsles = stage;

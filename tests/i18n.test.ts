@@ -120,11 +120,11 @@ describe('localized cards', () => {
     setLang('en');
     expect(cardName('f-fenice')).toBe('Young Phoenix');
     expect(cardName('n-torre')).toBe('Watchtower');
-    expect(cardText('n-mercato')).toBe('Gain 2 elixir.');
+    expect(cardText('n-mercato')).toBe('Turn one of your neutral lands into a land of your element.');
     expect(cardText('f-fenice')).toContain('Flying');
     setLang('it');
     expect(cardName('f-fenice')).toBe('Fenice Giovane');
-    expect(cardText('n-mercato')).toBe('Ottieni 2 elisir.');
+    expect(cardText('n-mercato')).toBe('Trasforma una tua terra neutrale in una terra del tuo elemento.');
   });
 
   it('elements and keywords are localized', () => {

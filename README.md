@@ -27,7 +27,8 @@ start.
   79 original cards across creatures, events, and structures (45 base
   + 34 from the expansions, including 5 legendaries), with an elixir cost and
   an elemental-land requirement that is never consumed.
-- Creatures are summoned on your free lands, move 1 hex, and attack
+- Creatures are summoned on your free lands (cards of an element only
+  on lands of that element), move 1 hex, and attack
   once per turn (not on the turn they are summoned, unless they have
   Haste); combat damage is simultaneous and reciprocal, with
   counterattack only when adjacent. Keywords: Haste, Flying, Taunt,
@@ -42,7 +43,7 @@ start.
   deals increasing damage to your own god, so games always end:
   typically **10–20 minutes**.
 
-Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-current-version).
+Complete rules and glossary in [docs/RULES.md](docs/RULES.md).
 
 ## Features
 
@@ -51,8 +52,7 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
   wells, a map-style camera (pan, zoom, rotate), and a dedicated, recognizable 3D figurine
   for each of the 60 units (creatures and structures); focused,
   reducible animations and Low/Medium/High graphics quality.
-- **Illustrated cards**: all 79 cards illustrated (the 10 newest
-  with placeholder renders) in
+- **Illustrated cards**: all 79 cards with a painted illustration in
   a wood-and-parchment frame rendered in code (texts drawn by code,
   ready for new languages); a fanned hand you drag onto the board.
 - **English / Italian**: English by default, EN/IT selector with the
@@ -60,6 +60,10 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
 - **Against the AI** (Easy / Normal / Hard), **2 players**
   pass-and-play on the same device, or **online friendly matches**
   peer-to-peer with a friend or through the public lobby (see below).
+- **AI turn move by move**: read each move at your own pace, step
+  back, or skip the turn or all of them; a full **match history**
+  is one tap away in every mode.
+  ([screenshot](docs/images/ai-turn-desktop.webp))
 - **Deckbuilder**: 28-card decks, at most 3 copies (1 for
   legendaries), neutral cards + one element; multiple decks saved
   locally, plus 4 prebuilt decks.
@@ -126,7 +130,8 @@ terre-vive/
 │   ├── concept/             # approved visual references (not game assets)
 │   └── prompts.json         # image prompts and generation status
 ├── docs/
-│   └── DESIGN.md            # vision, art direction, rules, roadmap
+│   ├── DESIGN.md            # vision, art direction, roadmap
+│   └── RULES.md             # complete game rules
 ├── public/
 │   ├── manifest.webmanifest # PWA: name, colors, icons
 │   ├── sw.js                # service worker (cache version stamped at build time)

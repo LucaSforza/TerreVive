@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { takeAiTurn } from '../src/model/ai';
 import { CARD_BY_ID, type Element } from '../src/model/cards';
 import {
-  cardPlayable, cellAt, createGame, eventTargets, GOD_POS, HAND_LIMIT, hexDistance, moveCreature,
+  cardPlayable, cellAt, createGame, summonCells, eventTargets, GOD_POS, HAND_LIMIT, hexDistance, moveCreature,
   playCard, SLAM_DAMAGE, type Creature, type GameState, type LandType,
 } from '../src/model/engine';
 import { CARD_TEXT } from '../src/i18n';
@@ -206,4 +206,53 @@ describe('new cards', () => {
       }
     }
   }, 60_000);
+});
+
+describe('Elemental cards need lands of their element', () => {
+  it('a Fire creature is refused on a neutral land, even with the requirement met', () => {
+    const s = game();
+    land(s, 0, 'neutra', [3, 7]);
+    land(s, 0, 'fuoco', [2, 7]);
+    const uid = give(s, 'f-imp');
+    expect(() => playCard(s, uid, { col: 3, row: 7 })).toThrow('err.summonElementLand');
+    expect(s.players[0].elixir).toBe(20);
+    expect(summonCells(s, 0, CARD_BY_ID['f-imp']).map((c) => [c.col, c.row])).toEqual([[2, 7]]);
+    playCard(s, uid, { col: 2, row: 7 });
+    expect(cellAt(s, 2, 7).occupant?.defId).toBe('f-imp');
+    // The only Fire land is taken: a second one cannot be played.
+    expect(cardPlayable(s, 0, CARD_BY_ID['f-imp'])).toBe(false);
+  });
+
+  it('structures follow the same rule; neutral cards go on any own land', () => {
+    const s = game();
+    land(s, 0, 'neutra', [3, 7]);
+    land(s, 0, 'fuoco', [2, 7]);
+    expect(() => playCard(s, give(s, 'f-forgia'), { col: 3, row: 7 })).toThrow('err.summonElementLand');
+    playCard(s, give(s, 'n-torre'), { col: 3, row: 7 });
+    playCard(s, give(s, 'n-bruto'), { col: 2, row: 7 });
+    expect(cellAt(s, 2, 7).occupant?.defId).toBe('n-bruto');
+  });
+});
+
+describe('Wandering Market', () => {
+  it('turns an own neutral land into one of the player’s element, even if occupied', () => {
+    const s = game();
+    land(s, 0, 'neutra', [3, 7], [4, 7]);
+    land(s, 1, 'neutra', [3, 1]);
+    put(s, 4, 7, 'n-bruto', 0);
+    expect(eventTargets(s, 0, CARD_BY_ID['n-mercato'].effect!).map((c) => [c.col, c.row])).toEqual([[3, 7], [4, 7]]);
+    playCard(s, give(s, 'n-mercato'), { col: 4, row: 7 });
+    expect(cellAt(s, 4, 7)).toMatchObject({ land: 'fuoco', landOwner: 0 });
+    expect(cellAt(s, 4, 7).occupant?.defId).toBe('n-bruto');
+    expect(s.players[0].elixir).toBe(19);
+    expect(() => playCard(s, give(s, 'n-mercato'), { col: 3, row: 1 })).toThrow('err.ownNeutralLand');
+    expect(() => playCard(s, give(s, 'n-mercato'), { col: 4, row: 7 })).toThrow('err.ownNeutralLand');
+  });
+
+  it('is not playable without a neutral land', () => {
+    const s = game();
+    land(s, 0, 'fuoco', [3, 7]);
+    s.players[0].elixir = 5;
+    expect(cardPlayable(s, 0, CARD_BY_ID['n-mercato'])).toBe(false);
+  });
 });
