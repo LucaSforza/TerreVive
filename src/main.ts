@@ -897,7 +897,14 @@ function enterLobby(): void {
  * The same frame serves the hand, the collection, the deckbuilder and the detail view.
  * Sizes use cqw units (style.css), so the face scales with its container.
  */
-function cardFaceHtml(def: CardDef, opts: { count?: number; dimmed?: boolean } = {}): string {
+function cardFaceHtml(
+  def: CardDef,
+  opts: { count?: number; dimmed?: boolean; unit?: { atk: number; hp: number; maxHp: number } } = {},
+): string {
+  // A unit on the board shows its current attack and health, coloured if changed.
+  const { atk, hp, maxHp } = opts.unit ?? { atk: def.atk, hp: def.hp, maxHp: def.hp };
+  const atkTone = atk > def.atk ? 'up' : atk < def.atk ? 'down' : '';
+  const hpTone = hp < maxHp ? 'down' : hp > def.hp ? 'up' : '';
   const art = cardArtUrl(def.id);
   const artHtml = art
     ? `<img class="cf-img" src="${art}" alt="" draggable="false" />`
@@ -914,9 +921,9 @@ function cardFaceHtml(def: CardDef, opts: { count?: number; dimmed?: boolean } =
       : `${
           def.type === 'structure'
             ? `<span class="cf-shield cf-structure" title="${esc(t('card.structureTitle'))}">${shieldSvg('structure')}</span>`
-            : `<span class="cf-shield cf-atk" title="${esc(t('card.attackTitle', { atk: def.atk }))}">${shieldSvg('atk')}<span class="cf-plaque">${def.atk}</span></span>`
+            : `<span class="cf-shield cf-atk" title="${esc(t('card.attackTitle', { atk }))}">${shieldSvg('atk')}<span class="cf-plaque ${atkTone}">${atk}</span></span>`
         }
-         <span class="cf-shield cf-hp" title="${esc(t('card.healthTitle', { hp: def.hp }))}">${shieldSvg('hp')}<span class="cf-plaque">${def.hp}</span></span>`;
+         <span class="cf-shield cf-hp" title="${esc(t('card.healthTitle', { hp }))}">${shieldSvg('hp')}<span class="cf-plaque ${hpTone}">${hp}</span></span>`;
   const legendary = isLegendary(def);
   return `<span class="card-face el-${def.element} type-${def.type} ${art ? 'has-art' : 'no-art'} ${opts.dimmed ? 'dimmed' : ''} ${legendary ? 'legendary' : ''}"
       style="--el:${elementColor(def.element)};--name-chars:${cardName(def).length}">
@@ -1563,13 +1570,10 @@ function detailHtml(): string {
   if (cell.occupant) {
     const occ = cell.occupant;
     const def = CARD_BY_ID[occ.defId];
-    const mine = occ.owner === game.turn;
-    return `<div class="detail">
-      <div class="detail-main"><strong>${def.emoji} ${esc(cardName(def))}</strong> <span class="detail-cost">⚔️${effectiveAtk(game, occ)} ❤️${occ.hp}/${occ.maxHp}</span>
-      <p>${esc(cardText(def))}</p>
-      ${mine && isHumanTurn() ? `<p class="hint">${esc(occ.movesLeft > 0 ? t('detail.canMove') : '')}${esc(occ.attacksLeft > 0 ? t('detail.canAttack') : '')}${esc(occ.movesLeft === 0 && occ.attacksLeft === 0 ? t('detail.alreadyActed') : '')}</p>` : ''}
-      </div>
-      <div class="detail-actions"><button type="button" class="ghost small" data-action="deselect">${esc(t('common.cancel'))}</button></div>
+    // The card itself, with the unit's current numbers; tapping it opens it large.
+    return `<div class="unit-card">
+      <button type="button" class="unit-card-face" data-action="card-detail" data-card="${def.id}" aria-label="${esc(cardName(def))}">${cardFaceHtml(def, { unit: { atk: effectiveAtk(game, occ), hp: occ.hp, maxHp: occ.maxHp } })}</button>
+      <button type="button" class="hud-btn unit-card-close" data-action="deselect" aria-label="${esc(t('common.close'))}">✕</button>
     </div>`;
   }
   return '';

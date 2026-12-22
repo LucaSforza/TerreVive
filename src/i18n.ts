@@ -363,9 +363,6 @@ const en = {
     'Each well holds a charge of elixir and refills at the start of every turn. As soon as one of your creatures is adjacent to a charged well on your turn, you immediately collect +1 elixir and the well empties. At most 1 elixir per well per turn.',
   'detail.wellCharged': 'Charged with elixir.',
   'detail.wellDischarged': 'Empty: it refills at the start of the next turn.',
-  'detail.canMove': 'Can move (blue). ',
-  'detail.canAttack': 'Can attack (red).',
-  'detail.alreadyActed': 'It has already acted this turn.',
 
   'hand.deck': 'Deck',
   'hand.discard': 'Discard',
@@ -802,9 +799,6 @@ const it: Record<MsgKey, string> = {
     'Ogni pozzo contiene una carica di elisir e si ricarica a inizio di ogni turno. Appena una tua creatura è adiacente a un pozzo carico nel tuo turno, raccogli subito +1 elisir e il pozzo si svuota. Massimo 1 elisir per pozzo a turno.',
   'detail.wellCharged': 'Carico di elisir.',
   'detail.wellDischarged': 'Scarico: si ricarica a inizio del turno successivo.',
-  'detail.canMove': 'Può muovere (azzurro). ',
-  'detail.canAttack': 'Può attaccare (rosso).',
-  'detail.alreadyActed': 'Ha già agito in questo turno.',
 
   'hand.deck': 'Mazzo',
   'hand.discard': 'Scarti',
