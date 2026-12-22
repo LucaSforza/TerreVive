@@ -495,7 +495,7 @@ Marked **"in this version"**: present in this release.
 
 | Feature | Status | Notes |
 |---|---|---|
-| 3D cartoon board (Three.js) | ✅ in this version | Real 3D models: an arena inside an elliptical stadium (stands, crowd, banners, arches, torches), islets, grass, trees, volcano, wells, statue-gods, a dedicated figurine for each of the 53 units (coherent chibi kit, outline, idle); sun, distant clouds, animated water (§5.1) |
+| 3D board (Three.js) | ✅ in this version | A table-top archipelago: hex islets on an open sea, crystal wells, statue-gods, a dedicated figurine for each unit, map-style camera; see `docs/ISLES_VIEW.md` |
 | Illustrated cards + frame in code | ✅ in this version | 69/69 painted illustrations, wood/parchment frame in CSS/SVG (§5.1) |
 | Physical hand (fan + drag) | ✅ prototype | Lifting, dragging onto the board, elastic return (§5.1) |
 | Languages EN/IT | ✅ in this version | English default, EN/IT selector, choice saved locally (§5.1) |
@@ -520,7 +520,7 @@ is pure and separate from the UI, tested with AI-vs-AI simulations.
 Visual direction approved by the project owner after seeing sample illustrations
 and concept art. The concepts are **visual references**, not game assets:
 
-- Full arena: `assets/concept/media-generation-arena-concept-0-162068fc-73f1-4d6f-bc63-d5f7341d3c79.jpg`
+- Full board: `assets/concept/media-generation-arena-concept-0-162068fc-73f1-4d6f-bc63-d5f7341d3c79.jpg`
   (hexagonal islets on a turquoise sea, grassy meadows with flowers, a forest with
   pines and mushrooms, a volcano with lava, a lake with water lilies, a desert with
   cacti, blue crystal wells, monumental statue-gods, sun, clouds, birds, golden
@@ -534,9 +534,9 @@ and concept art. The concepts are **visual references**, not game assets:
 
 Derived rules, binding for the rest of development:
 
-1. **Arena = real 3D models.** Islands, trees, grass, volcano, wells, gods and
+1. **Board = real 3D models.** Islands, trees, grass, volcano, wells, gods and
    creatures are modelled and animated Three.js geometries. No flat images that
-   "suggest" the arena.
+   "suggest" the board.
 2. **Illustrations only on the cards.** The painted images live in the arched
    window of the card. They contain no text: name, cost, text, attack/health and
    frame are rendered in code (HTML/CSS/SVG) over the image, with texts from the
@@ -562,26 +562,10 @@ Undine, Current Serpent, Mist Lighthouse, Bear Cub, Dryad, Wild Boar, Hidden Oas
 Sand Scorpion, Nomad Archer, Sandstone Golem): no residual generic
 silhouettes for units.
 
-Update after the first phone feedback (December 2026):
-
-- **Arena inside a stadium**: elliptical tiered stands in warm stone around the
-  board, stylised instanced crowd with a gentle wave, banners and flags of the 4
-  elements, entrance arches behind the two gods, torches/braziers with animated
-  flames, a light colonnade on the upper edge. The stadium is oriented to the
-  camera (near side low, back high) and rotates 180° when player 2 flips the view,
-  so it never occludes the board, wells or gods; sea and sky stay visible above the
-  stands. Low/Medium/High quality respected (crowd and details reduced on low).
-- **White dots corrected**: water glints and pollen drastically reduced in size,
-  density and opacity (discreet golden sparks, almost invisible pollen, absent on
-  low quality): they must no longer look like snow.
-- **Clouds and framing**: distant clouds, high and small, with slow drift in place
-  (never above the gods); a mobile camera further away and slightly higher, so
-  wells and gods fit whole in the frame even on narrow screens.
-
-To be evaluated on the phone: rendering of the stadium and crowd, legibility of the
-53 figurines, drag fluidity and performance with a full board, rendering of the
-frame in hand and in the collection.
-
+Update (December 2026, 0.4.0): the stadium arena and the painted 2D board were
+removed. They were heavy, and the arena took more screen than the board. The only
+board is now the 3D archipelago (`docs/ISLES_VIEW.md`): no stadium or crowd, a
+camera that pans, zooms and rotates freely, and the board filling the screen.
 
 ## 6. Roadmap to the free release
 

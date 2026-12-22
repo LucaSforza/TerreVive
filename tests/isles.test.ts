@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COLS, ROWS } from '../src/model/engine';
-import { boardViewPref } from '../src/net/protocol';
 import {
   dragTo, hitPlane, homeCamera, limit, project, screenRay, zoomAt, type Viewport,
 } from '../src/view/isles/camera';
@@ -11,20 +10,6 @@ import { pickCell } from '../src/view/isles/pick';
 
 const desktop: Viewport = { w: 1540, h: 784, top: 95, bottom: 190 };
 const phone: Viewport = { w: 390, h: 844, top: 90, bottom: 260 };
-
-describe('isles view: independence', () => {
-  it('never imports the arena scene', () => {
-    const dir = join(process.cwd(), 'src/view/isles');
-    for (const file of readdirSync(dir)) {
-      expect(readFileSync(join(dir, file), 'utf8'), file).not.toMatch(/from\s+['"][^'"]*scene3d/);
-    }
-  });
-
-  it('is a valid view preference in the handshake; unknown values are ignored', () => {
-    expect(boardViewPref('isles')).toBe('isles');
-    expect(boardViewPref('hologram')).toBeUndefined();
-  });
-});
 
 describe('isles view: camera', () => {
   it.each([['desktop', desktop], ['phone', phone]])('home framing shows every cell between the HUD bands (%s)', (_n, vp) => {

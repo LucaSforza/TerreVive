@@ -1,10 +1,9 @@
 # 3D isles view
 
-A lightweight 3D board (`settings.board = 'isles'`): a table-top diorama of
-hex islets on an open sea. It implements the same `BoardView` contract as the
-arena and the 2D board, and is independent from both. It shares only the
-model, the contract, the card art and the `.glb` files; `tests/isles.test.ts`
-fails if it ever imports `src/scene3d`.
+The game's board: a table-top diorama of hex islets on an open sea. It
+implements the `BoardView` contract (`src/view/boardView.ts`) and knows only
+the model, that contract, the card art and the `.glb` files, so another view
+could replace it. Without WebGL, `main.ts` falls back to a plain HTML grid.
 
 ## Modules (`src/view/isles/`)
 

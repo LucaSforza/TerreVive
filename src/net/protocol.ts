@@ -38,29 +38,18 @@ export interface DeckPayload {
   cards: string[];
 }
 
-/** Board renderer preference. Purely local: each player renders the same
- *  model with their own view; it is declared in the handshake for
- *  information only and never imposed, synchronized or blocking. */
-export type BoardViewPref = '3d' | 'isles' | '2d';
-
-export function boardViewPref(value: unknown): BoardViewPref | undefined {
-  return value === '3d' || value === 'isles' || value === '2d' ? value : undefined;
-}
-
 export interface Hello {
   protocol: number;
   gameVersion: string;
   nickname: string;
   deck: DeckPayload;
-  /** Informative only: the guest's local board view. Never validated. */
-  boardView?: BoardViewPref;
   /** Reconnection token (guest only): proves "I am the same guest as before". */
   sessionToken?: string;
 }
 
 export type NetMessage =
   | { type: 'hello'; hello: Hello }
-  | { type: 'welcome'; hostNickname: string; hostElement: Element; yourIndex: 1; sessionToken: string; hostBoardView?: BoardViewPref }
+  | { type: 'welcome'; hostNickname: string; hostElement: Element; yourIndex: 1; sessionToken: string }
   | { type: 'state'; state: Snapshot }
   | { type: 'intent'; intent: Intent }
   | { type: 'rejected'; error: Message }
@@ -100,7 +89,6 @@ export function makeHello(
   nickname: string,
   deck: DeckPayload,
   sessionToken?: string,
-  boardView?: BoardViewPref,
 ): Hello {
   return {
     protocol: PROTOCOL_VERSION,
@@ -108,7 +96,6 @@ export function makeHello(
     nickname: nickname.slice(0, 24),
     deck,
     ...(sessionToken ? { sessionToken } : {}),
-    ...(boardViewPref(boardView) ? { boardView } : {}),
   };
 }
 

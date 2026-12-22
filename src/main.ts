@@ -77,9 +77,6 @@ import {
   type Settings,
 } from './storage';
 import { musicOn, playSfx, setMusicOn, syncMusic, type SfxName } from './audio';
-import { preloadSceneAssets } from './scene3d';
-import { createBoard3dView } from './view/board3d';
-import { createBoard2dView } from './view/board2d';
 import { createIslesView } from './view/isles';
 import type { BoardHighlight, BoardView, ElixirHarvest } from './view/boardView';
 import { GameSession } from './model/session';
@@ -679,7 +676,7 @@ function startOnlineHost(code: string): void {
   screen = 'online';
   online.host = new HostSession(
     joinTransport(matchRoomId(code)),
-    { nickname: myNickname(), deck: myDeckPayload(), boardView: settings.board },
+    { nickname: myNickname(), deck: myDeckPayload() },
     {
       onState: (state) => {
         const before = boardSnapshot();
@@ -716,7 +713,7 @@ function startOnlineGuest(code: string): void {
   screen = 'online';
   online.guest = new GuestSession(
     joinTransport(matchRoomId(code)),
-    { nickname: myNickname(), deck: myDeckPayload(), boardView: settings.board },
+    { nickname: myNickname(), deck: myDeckPayload() },
     {
       onState: (redacted) => {
         const before = boardSnapshot();
@@ -1003,11 +1000,6 @@ function onlineHtml(): string {
         <select id="deck-0" data-deck-select="0">
           ${decks.map((d) => `<option value="${esc(d.id)}" ${d.id === current.id ? 'selected' : ''}>${elementEmoji(d.element)} ${esc(d.name)} (${esc(elementName(d.element))})</option>`).join('')}
         </select></label>
-      <fieldset><legend>${esc(t('settings.board'))}</legend><div class="choices">
-        ${BOARD_VIEWS
-          .map((b) => `<button type="button" data-action="board-view" data-board="${b}" class="${settings.board === b ? 'selected' : ''}">${esc(t(`board.${b}` as MsgKey))}</button>`)
-          .join('')}
-      </div><p class="hint">${esc(t('online.boardHint'))}</p></fieldset>
       ${
         waiting
           ? `<p class="status">${esc(online.status ? formatMessage(online.status) : '')}</p>
@@ -1260,11 +1252,6 @@ function settingsHtml(): string {
         ${langSwitchHtml()}
         <p class="hint">${esc(t('settings.languageHint'))}</p>
       </fieldset>
-      <fieldset><legend>${esc(t('settings.board'))}</legend><div class="choices">
-        ${BOARD_VIEWS
-          .map((b) => `<button type="button" data-action="board-view" data-board="${b}" class="${settings.board === b ? 'selected' : ''}">${esc(t(`board.${b}` as MsgKey))}</button>`)
-          .join('')}
-      </div><p class="hint">${esc(t('settings.boardHint'))}</p></fieldset>
       <fieldset><legend>${esc(t('settings.quality'))}</legend><div class="choices">
         ${(['bassa', 'media', 'alta'] as const)
           .map((q) => `<button type="button" data-action="quality" data-quality="${q}" class="${settings.quality === q ? 'selected' : ''}">${esc(t(`quality.${q}` as MsgKey))}</button>`)
@@ -1291,54 +1278,19 @@ const LAND_COLORS: Record<string, string> = {
   deserto: '#c9a13b',
 };
 
-const BOARD_VIEWS: ReadonlyArray<Settings['board']> = ['3d', 'isles', '2d'];
-/** HUD switch: icon of the view the button leads to. */
-const BOARD_ICONS: Record<Settings['board'], string> = { '3d': '🏟️', isles: '🏝️', '2d': '2D' };
-
 let boardScene: BoardView | null = null;
 let session: GameSession | null = null;
 let boardHost: HTMLElement | null = null;
 let sceneFailed = false;
 
-// Environment models (Blender glTF) load in the background from app start.
-// A match started before they arrive uses the procedural fallback, and the
-// scene is rebuilt once with the real models as soon as they are in.
-let sceneAssetsReady = false;
-let sceneBuiltBeforeAssets = false;
-// Only for players on the arena view: the other views never pay its download.
-let arenaPreloadStarted = false;
-function preloadArena(): void {
-  if (arenaPreloadStarted || settings.board !== '3d') return;
-  arenaPreloadStarted = true;
-  void preloadSceneAssets().then(onArenaAssets);
-}
-function onArenaAssets(): void {
-  sceneAssetsReady = true;
-  if (boardScene && sceneBuiltBeforeAssets) {
-    boardScene.dispose();
-    boardScene = null;
-    boardHost = null;
-    sceneBuiltBeforeAssets = false;
-    if (screen === 'game') render();
-  }
-}
-preloadArena();
-
 function ensureScene(): void {
   if (boardScene || sceneFailed) return;
-  preloadArena();
-  sceneBuiltBeforeAssets = settings.board === '3d' && !sceneAssetsReady;
   try {
     const viewEvents = {
       onCell: (col: number, row: number) => onCellClick(col, row),
       onElixir: (e: { x: number; y: number; owner: number }) => flyElixirToGauge(e.x, e.y, e.owner),
     };
-    // Same BoardView contract, three renderers; 2D is also the no-WebGL fallback.
-    boardScene =
-      settings.board === '2d'
-        ? createBoard2dView(viewEvents)
-        : ((settings.board === 'isles' ? createIslesView : createBoard3dView)(viewEvents, settings.quality) ??
-          createBoard2dView(viewEvents));
+    boardScene = createIslesView(viewEvents, settings.quality);
     boardHost = boardScene?.element ?? null;
   } catch {
     boardScene = null;
@@ -1403,7 +1355,7 @@ function opponentHandHtml(opponent: number): string {
 }
 
 function cellHtml2d(cell: Cell, viewPlayer: number, targets: Map<string, TargetKind>): string {
-  // Rotate continuous odd-r coords for player 2 (see board2d.ts cellPos):
+  // Rotate continuous odd-r coords for player 2:
   // flipping indices + re-applying the shift shears hex adjacency.
   const x = cell.col + (cell.row % 2 === 1 ? 0.5 : 0);
   const left = ((viewPlayer === 1 ? COLS - 0.5 - x : x) / 7.5) * 100;
@@ -1595,8 +1547,6 @@ function gameHtml(): string {
     : '';
 
   if (boardScene) {
-    const nextBoard = BOARD_VIEWS[(BOARD_VIEWS.indexOf(settings.board) + 1) % BOARD_VIEWS.length];
-    const switchLabel = t('game.switchBoard', { view: t(`board.${nextBoard}` as MsgKey) });
     // Full-screen match: the 3D canvas covers the viewport, the HUD floats on top.
     return `<main class="game-full">
     <div id="board-slot"></div>
@@ -1608,7 +1558,6 @@ function gameHtml(): string {
           ${opponentHandHtml(opponent)}
         </div>
         <div class="hud-menu">
-          <button type="button" class="hud-btn" data-action="board-view" data-board="${nextBoard}" aria-label="${esc(switchLabel)}" title="${esc(switchLabel)}">${BOARD_ICONS[nextBoard]}</button>
           <button type="button" class="hud-btn" data-action="rules" aria-label="${esc(t('common.rules'))}" title="${esc(t('common.rules'))}">📖</button>
           <button type="button" class="hud-btn ${showLog ? 'on' : ''}" data-action="toggle-log" aria-label="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}" title="${esc(showLog ? t('game.hideLog') : t('game.showLog'))}">📜</button>
         </div>
@@ -1711,16 +1660,12 @@ function updateSceneInsets(): void {
   const top = app.querySelector('.hud-top')?.getBoundingClientRect();
   const dock = app.querySelector('.hud-dock')?.getBoundingClientRect();
   const h = window.innerHeight;
-  if (settings.board === 'isles') {
-    // The isles view keeps the whole board clear of the hand, and of the
-    // land actions too where they sit above it (narrow screens).
-    const land = app.querySelector('.hud-bottom .land-actions');
-    const inFlow = !!land && getComputedStyle(land).position !== 'absolute';
-    const cover = inFlow ? land.getBoundingClientRect().top : dock ? dock.top + dock.height * 0.12 : h;
-    boardScene.setInsets(top ? top.bottom + 4 : 0, Math.max(0, h - cover));
-    return;
-  }
-  boardScene.setInsets(top ? top.bottom + 4 : 0, dock ? Math.max(0, h - dock.top - dock.height * 0.4) : 0);
+  // Keep the whole board clear of the hand, and of the land actions too
+  // where they sit above it (narrow screens).
+  const land = app.querySelector('.hud-bottom .land-actions');
+  const inFlow = !!land && getComputedStyle(land).position !== 'absolute';
+  const cover = inFlow ? land.getBoundingClientRect().top : dock ? dock.top + dock.height * 0.12 : h;
+  boardScene.setInsets(top ? top.bottom + 4 : 0, Math.max(0, h - cover));
 }
 window.addEventListener('resize', () => {
   if (screen === 'game') updateSceneInsets();
@@ -1750,7 +1695,6 @@ function render(): void {
     }
   }
   document.documentElement.classList.toggle('in-match', screen === 'game' && !!boardScene);
-  document.documentElement.classList.toggle('isles-view', settings.board === 'isles');
   const logEl = app.querySelector('.log');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
 }
@@ -2405,14 +2349,6 @@ app.addEventListener('click', (event) => {
       render();
       break;
     }
-    case 'board-view':
-      settings = saveSettings({ board: el.dataset.board as Settings['board'] });
-      boardScene?.dispose();
-      boardScene = null;
-      boardHost = null;
-      sceneFailed = false;
-      render();
-      break;
     case 'quality':
       settings = saveSettings({ quality: el.dataset.quality as Settings['quality'] });
       boardScene?.setQuality?.(settings.quality);

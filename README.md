@@ -46,11 +46,9 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
 
 ## Features
 
-- **Cartoon 3D graphics** (Three.js): real 3D models — an arena
-  inside an elliptical stadium with stands, an animated crowd,
-  banners for the 4 elements, entrance arches, and torches; grassy
-  islets on a turquoise sea, sun and distant clouds, animated water,
-  monumental god-statues, and a dedicated, recognizable 3D figurine
+- **Cartoon 3D graphics** (Three.js): a table-top
+  archipelago of hex islets on an open sea, god-statues, crystal
+  wells, a map-style camera (pan, zoom, rotate), and a dedicated, recognizable 3D figurine
   for each of the 53 units (creatures and structures); focused,
   reducible animations and Low/Medium/High graphics quality.
 - **Illustrated cards**: all 69 cards with a painted illustration in
@@ -100,10 +98,9 @@ best-effort fallback, with no uptime guarantee.
 
 ## Development
 
-TypeScript + Vite, mobile-first. The game engine (`src/engine.ts`) is
-pure, deterministic from a seed, and separate from the UI; cards live
-in `src/cards.ts`, the heuristic AI in `src/ai.ts`, and the Three.js
-scene in `src/scene3d.ts`.
+TypeScript + Vite, mobile-first. The rules, cards and AI (`src/model/`) are
+pure, deterministic from a seed, and separate from the UI; the Three.js
+board lives in `src/view/isles/` ([docs](docs/ISLES_VIEW.md)).
 
 ```bash
 npm install
@@ -134,11 +131,9 @@ terre-vive/
 │   ├── icons/               # SVG icons (regular and maskable)
 │   └── favicon.svg
 ├── src/
-│   ├── engine.ts            # pure game engine (rules)
-│   ├── cards.ts             # definitions of the 69 cards and base decks
-│   ├── ai.ts                # heuristic AI (3 difficulties)
+│   ├── model/               # pure rules engine, card definitions, AI
+│   ├── view/isles/          # Three.js 3D board
 │   ├── main.ts              # UI: screens, hand, board interaction
-│   ├── scene3d.ts           # Three.js 3D board, stadium, figurines
 │   ├── cardart.ts           # card frame SVG (leaves, shields, icons, card back)
 │   ├── decks.ts             # deck rules, deck codes, collection filters and sorting
 │   ├── storage.ts           # localStorage: decks, settings, statistics

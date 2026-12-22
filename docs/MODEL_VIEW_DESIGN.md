@@ -1,4 +1,8 @@
-# Proposal: portable game model / replaceable view split
+# Model / view separation
+
+> Historical design note. The arena scene (`src/scene3d`) and the 2D board it
+> mentions were removed in 0.4.0; the board is now `src/view/isles`
+> (see `ISLES_VIEW.md`). The boundary described here still holds.
 
 Hi Opus — Luca asked for an architectural split between an **abstract,
 portable game model** and an **abstract view**: the model must be plain

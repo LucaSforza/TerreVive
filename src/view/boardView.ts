@@ -1,5 +1,5 @@
-// BoardView: the view-side contract. A board renderer (3D scene today,
-// 2D board next, terminal in principle) receives the view-state plus
+// BoardView: the view-side contract. The board renderer (src/view/isles;
+// anything else in principle) receives the view-state plus
 // highlights and reports cell picks; it never mutates game state and
 // knows nothing about turns, decks or networking.
 import type { GameState } from '../model/engine';

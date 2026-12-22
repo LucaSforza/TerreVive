@@ -1,6 +1,5 @@
 // "Isles" board view: a lightweight 3D diorama behind the BoardView
-// contract. Independent from the arena scene (src/scene3d): it shares only
-// the model, the contract and the .glb files. See docs/ISLES_VIEW.md.
+// contract. It knows only the model, the contract and the .glb files. See docs/ISLES_VIEW.md.
 import { t } from '../../i18n';
 import { COLS, GOD_POS, WELLS, type GameState } from '../../model/engine';
 import type { BoardView, BoardViewEvents, BoardViewOptions } from '../boardView';

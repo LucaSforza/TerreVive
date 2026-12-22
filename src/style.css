@@ -723,21 +723,6 @@ html.no-motion .card-face.legendary::after { animation: none; background-positio
 .pb-name small { color: var(--muted); font-weight: 600; }
 .pb-stats { font-variant-numeric: tabular-nums; }
 
-.board3d {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 4.6;
-  max-height: 47dvh;
-  margin-top: 0.55rem;
-  border-radius: 1.25rem;
-  overflow: hidden;
-  border: 2px solid rgb(247 236 210 / 0.25);
-  background: linear-gradient(180deg, #f2c98a 0%, #7fb5a8 45%, #1d5a63 100%);
-  touch-action: none;
-}
-.board3d canvas { display: block; width: 100%; height: 100%; }
-@media (min-width: 48rem) { .board3d { aspect-ratio: 4 / 3.4; } }
-
 .board {
   position: relative;
   width: 100%;
@@ -1045,11 +1030,6 @@ fieldset .lang-switch { margin-top: 0.2rem; }
 /* ---------- full-screen match: 3D canvas behind, HUD on top ---------- */
 html.in-match, html.in-match body { overflow: hidden; height: 100%; overscroll-behavior: none; }
 .game-full { position: fixed; inset: 0; overflow: hidden; background: #0b2a33; }
-.game-full .board3d {
-  position: absolute; inset: 0;
-  width: 100%; height: 100%; max-height: none; aspect-ratio: auto;
-  margin: 0; border: 0; border-radius: 0;
-}
 .hud {
   --glass: rgb(9 26 32 / 0.48);
   --glass-strong: rgb(9 26 32 / 0.66);
@@ -1194,122 +1174,6 @@ html.in-match, html.in-match body { overflow: hidden; height: 100%; overscroll-b
   100% { filter: brightness(1); transform: scale(1); }
 }
 
-/* ---------- 2D board view (painted tiles, card-art tokens) ---------- */
-.game-full .board2d {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  box-sizing: border-box;
-  background: #10222b url('./assets/board2d-bg.webp') center / cover no-repeat;
-}
-@media (min-aspect-ratio: 1/1) {
-  .game-full .board2d { background-image: url('./assets/board2d-bg-desktop.webp'); }
-}
-.board2d-grid {
-  position: relative;
-  width: min(98vw, 50dvh, 560px);
-  /* odd-r pointy-top tessellation: 7.5 hex-widths by 7 hex-heights */
-  aspect-ratio: 7.5 / 8.083;
-  filter: drop-shadow(0 10px 24px rgb(0 0 0 / 0.45));
-}
-.board2d-grid::before {
-  content: ''; position: absolute; inset: -1.5%;
-  background: rgb(8 32 42 / 0.38);
-  border: 1px solid rgb(190 240 235 / 0.25);
-  border-radius: 18px;
-}
-@media (min-aspect-ratio: 1/1) {
-  .board2d-grid { width: min(58dvh, 640px); }
-}
-.b2-hex {
-  position: absolute; width: 13.33%; height: 14.29%;
-  padding: 0; border: 0; background: none; cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-/* Tile art clipped to the exact pointy-top hexagon so neighbours
-   tessellate edge-to-edge; a hair of inset leaves a clean grout line. */
-.b2-tile {
-  position: absolute; inset: 1.2%; width: 97.6%; height: 97.6%;
-  object-fit: cover; object-position: 50% 42%;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  pointer-events: none;
-}
-.b2-hex.water .b2-tile { opacity: 0.26; filter: saturate(0.5) brightness(1.15); }
-.b2-hex.hl { z-index: 3; }
-.b2-hex.hl::after {
-  content: ''; position: absolute; inset: 1.2%;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: rgb(255 225 130 / 0.38);
-  box-shadow: inset 0 0 0 3px #ffe182;
-  animation: b2-pulse 0.9s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-.b2-hex.hl-attack::after { background: rgb(255 90 80 / 0.42); }
-.b2-hex.hl-selected::after { background: rgb(140 230 255 / 0.4); }
-@keyframes b2-pulse { from { opacity: 0.55; } to { opacity: 1; } }
-.b2-owner-dot {
-  position: absolute; left: 50%; bottom: 7%; translate: -50% 0;
-  width: 14%; aspect-ratio: 1; border-radius: 50%;
-  border: 2px solid rgb(0 0 0 / 0.45); z-index: 2; pointer-events: none;
-}
-.b2-token, .b2-god {
-  position: absolute; left: 50%; top: 50%; translate: -50% -52%;
-  width: 72%; aspect-ratio: 1; border-radius: 50%;
-  border: 3px solid var(--owner);
-  background: #1c2b33; z-index: 4; pointer-events: none;
-  box-shadow: 0 4px 10px rgb(0 0 0 / 0.55);
-}
-.b2-token img {
-  width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%;
-  border-radius: 50%; display: block;
-}
-.b2-token.ready { box-shadow: 0 0 0 3px rgb(255 240 180 / 0.85), 0 4px 10px rgb(0 0 0 / 0.55); }
-.b2-token.spent { filter: saturate(0.55) brightness(0.82); }
-.b2-emoji { font-size: 1.4rem; display: grid; place-items: center; height: 100%; }
-.b2-god { display: grid; place-items: center; font-size: 1.5rem; background: radial-gradient(circle at 50% 35%, #3d5a68, #16262e); }
-.b2-badge {
-  position: absolute; bottom: -8%; font-size: 0.62rem; font-weight: 800;
-  background: rgb(12 22 28 / 0.88); color: #fff; border-radius: 999px;
-  padding: 0.05rem 0.32rem; line-height: 1.25; white-space: nowrap;
-}
-.b2-atk { left: -14%; }
-.b2-hp { right: -14%; }
-.b2-shield { top: -12%; right: -10%; bottom: auto; }
-.b2-god .b2-hp { right: 50%; translate: 50% 0; }
-/* Elixir well: stone pillar with the orb on top. Charged = full glowing
-   orb; spent = hollow grey orb on the same pillar. */
-.b2-well {
-  position: absolute; left: 50%; bottom: 6%; translate: -50% 0;
-  width: 64%; z-index: 3; pointer-events: none;
-}
-.b2-well svg { display: block; width: 100%; height: auto; overflow: visible; }
-.b2-well-shadow { fill: rgb(0 0 0 / 0.35); }
-.b2-pillar { fill: #8d99a4; stroke: #4c5a64; stroke-width: 2; }
-.b2-pillar-light { fill: #b9c4cc; }
-.b2-pillar-cap { fill: #a7b4bd; stroke: #4c5a64; stroke-width: 2; }
-.b2-well.charged .b2-orb {
-  fill: #54e6dd; stroke: #d9fffc; stroke-width: 2.5;
-  filter: drop-shadow(0 0 7px #6fe9e4) drop-shadow(0 0 16px rgb(84 230 221 / 0.75));
-  animation: b2-pulse 1.1s ease-in-out infinite alternate;
-}
-.b2-well.charged .b2-orb-shine { fill: rgb(255 255 255 / 0.9); }
-.b2-well.spent .b2-orb { fill: rgb(70 90 100 / 0.35); stroke: #7d8f99; stroke-width: 2.5; }
-.b2-well.spent .b2-orb-shine { fill: rgb(255 255 255 / 0.18); }
-.b2-well.spent { filter: saturate(0.55) brightness(0.88); }
-
-/* Elixir orb flying from the pillar to the collecting token (2D view). */
-.b2-orb-fly {
-  position: fixed; z-index: 60; width: 26px; height: 26px; border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(circle at 35% 30%, #eafffd, #54e6dd 55%, #1d9e97);
-  box-shadow: 0 0 14px #6fe9e4, 0 0 30px rgb(84 230 221 / 0.7);
-}
-.b2-well.recharged .b2-orb { animation: b2-orb-pop 0.7s ease-out, b2-pulse 1.1s ease-in-out 0.7s infinite alternate; }
-@keyframes b2-orb-pop {
-  0% { transform: scale(0.2); opacity: 0.2; }
-  60% { transform: scale(1.35); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
 /* ---------- isles view (src/view/isles) ---------- */
 
 .board-isles { position: absolute; inset: 0; overflow: hidden; background: #0f5a66; }
@@ -1327,9 +1191,9 @@ html.in-match, html.in-match body { overflow: hidden; height: 100%; overscroll-b
 /* Wide screens: land actions and the piece panel move to the side columns,
    leaving the middle of the board (and your first cells) uncovered. */
 @media (min-width: 64rem) and (min-height: 30.01rem) {
-  .isles-view .hud-bottom .land-actions,
-  .isles-view .hud-bottom .detail { position: absolute; bottom: 9.5rem; width: 15rem; }
-  .isles-view .hud-bottom .land-actions { left: 0.6rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
-  .isles-view .hud-bottom .land-actions:is(.pending, .done) { grid-template-columns: 1fr; }
-  .isles-view .hud-bottom .detail { right: 0.6rem; bottom: 6.5rem; width: 17rem; }
+  .hud-bottom .land-actions,
+  .hud-bottom .detail { position: absolute; bottom: 9.5rem; width: 15rem; }
+  .hud-bottom .land-actions { left: 0.6rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+  .hud-bottom .land-actions:is(.pending, .done) { grid-template-columns: 1fr; }
+  .hud-bottom .detail { right: 0.6rem; bottom: 6.5rem; width: 17rem; }
 }

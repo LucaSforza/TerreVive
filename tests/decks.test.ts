@@ -304,7 +304,6 @@ describe('storage: settings', () => {
     expect(loadSettings()).toEqual({
       language: 'it', // set by beforeEach via setLang
       quality: 'media',
-      board: '3d',
       animations: true,
       audio: true,
       tutorialDone: false,
@@ -314,7 +313,6 @@ describe('storage: settings', () => {
     expect(updated).toEqual({
       language: 'it',
       quality: 'alta',
-      board: '3d',
       animations: true,
       audio: true,
       tutorialDone: true,
@@ -324,11 +322,9 @@ describe('storage: settings', () => {
     saveSettings({ audio: false });
     expect(loadSettings()).toMatchObject({ quality: 'alta', audio: false, tutorialDone: true });
 
-    // Every board view survives a reload.
-    for (const board of ['isles', '2d', '3d'] as const) {
-      saveSettings({ board });
-      expect(loadSettings().board).toBe(board);
-    }
+    // Settings saved when the game had several board views still load.
+    saveSettings({ board: '2d' } as Partial<ReturnType<typeof loadSettings>>);
+    expect(loadSettings()).toEqual({ ...updated, audio: false });
   });
 });
 
