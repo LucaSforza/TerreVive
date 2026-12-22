@@ -17,7 +17,7 @@ import {
   type SavedDeck,
 } from '../src/decks';
 import { createGame } from '../src/model/engine';
-import { LocalizedError, cardName, formatError, formatMessage, setLang } from '../src/i18n';
+import { LocalizedError, cardName, formatError, formatMessage, presetGuide, setLang } from '../src/i18n';
 import {
   __resetStorageForTests,
   deleteDeck,
@@ -52,7 +52,7 @@ const errorText = (errors: ReturnType<typeof validateDeck>['errors']): string =>
   errors.map(formatMessage).join(' ');
 
 describe('validateDeck', () => {
-  it('accepts the 4 prebuilt decks', () => {
+  it('accepts the prebuilt decks', () => {
     for (const deck of presetDecks()) {
       expect(deck.cards).toHaveLength(DECK_SIZE);
       expect(validateDeck(deck)).toEqual({ ok: true, errors: [] });
@@ -76,7 +76,7 @@ describe('validateDeck', () => {
     const cards = [...preset('fuoco').cards];
     // Brings n-recluta to 4 copies by replacing other neutral/elemental cards.
     let replaced = 0;
-    for (let i = 0; i < cards.length && replaced < 2; i++) {
+    for (let i = 0; i < cards.length && replaced < 4; i++) {
       if (cards[i] !== 'n-recluta') {
         cards[i] = 'n-recluta';
         replaced++;
@@ -99,17 +99,18 @@ describe('validateDeck', () => {
   it('legendary: at most 1 copy, 2 copies rejected with a dedicated error', () => {
     expect(maxCopiesOf(CARD_BY_ID['n-regina'])).toBe(1);
     expect(maxCopiesOf(CARD_BY_ID['n-recluta'])).toBe(MAX_COPIES);
-    // The Desert preset contains 1 Regina and is valid.
-    expect(preset('deserto').cards.filter((id) => id === 'n-regina')).toHaveLength(1);
-    expect(validateDeck(preset('deserto')).ok).toBe(true);
-    const cards = [...preset('deserto').cards];
-    cards[cards.indexOf('n-colosso')] = 'n-regina'; // second copy
+    // The second Desert preset contains 1 Regina and is valid.
+    const siege = presetDecks().find((d) => d.id === 'preset-deserto-2')!;
+    expect(siege.cards.filter((id) => id === 'n-regina')).toHaveLength(1);
+    expect(validateDeck(siege).ok).toBe(true);
+    const cards = [...siege.cards];
+    cards[cards.indexOf('n-bruto')] = 'n-regina'; // second copy
     const result = validateDeck({ element: 'deserto', cards });
     expect(result.ok).toBe(false);
     expect(result.errors.map((e) => e.key)).toContain('deckErr.legendaryCopies');
     expect(errorText(result.errors)).toMatch(/Regina delle Isole è leggendaria.*massimo è 1/);
     // An elemental legendary too: 2 Krakens in a Water deck.
-    const water = [...preset('acqua').cards];
+    const water = [...presetDecks().find((d) => d.id === 'preset-acqua-2')!.cards];
     water[water.indexOf('a-leviatano')] = 'a-kraken';
     expect(validateDeck({ element: 'acqua', cards: water }).ok).toBe(false);
   });
@@ -253,20 +254,42 @@ describe('collection: filterCards / sortCards / rarityOf', () => {
 });
 
 describe('presetDecks', () => {
-  it('returns the 4 presets with the expected ids and names', () => {
+  it('returns two presets per element with the expected ids and names', () => {
     const presets = presetDecks();
     expect(presets.map((d) => d.id)).toEqual([
       'preset-fuoco',
+      'preset-fuoco-2',
       'preset-acqua',
+      'preset-acqua-2',
       'preset-natura',
+      'preset-natura-2',
       'preset-deserto',
+      'preset-deserto-2',
     ]);
     expect(presets.map((d) => d.name)).toEqual([
-      'Mazzo Fuoco',
-      'Mazzo Acqua',
-      'Mazzo Natura',
-      'Mazzo Deserto',
+      'Assalto Rovente',
+      'Cuore del Vulcano',
+      'Marea Montante',
+      'Acque Profonde',
+      'Branco Selvaggio',
+      'Foresta Antica',
+      'Razzia nel Deserto',
+      'Assedio degli Obelischi',
     ]);
+  });
+});
+
+describe('preset guides', () => {
+  it('every preset has a description and a strategy in both languages', () => {
+    for (const lang of ['en', 'it'] as const) {
+      setLang(lang);
+      for (const deck of presetDecks()) {
+        const guide = presetGuide(deck.id)!;
+        expect(guide.about.length).toBeGreaterThan(20);
+        expect(guide.plan.length).toBeGreaterThan(80);
+      }
+    }
+    expect(presetGuide('mazzo-test')).toBeNull();
   });
 });
 

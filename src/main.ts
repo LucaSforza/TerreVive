@@ -16,6 +16,7 @@ import {
   dateLocale,
   elementName,
   elementStyle,
+  presetGuide,
   formatMessage,
   getLang,
   initI18n,
@@ -1069,7 +1070,16 @@ function deckPickerHtml(playerIdx: number): string {
     <select id="deck-${playerIdx}" data-deck-select="${playerIdx}">
       ${decks.map((d) => `<option value="${esc(d.id)}" ${d.id === current.id ? 'selected' : ''}>${elementEmoji(d.element)} ${esc(d.name)} (${esc(elementName(d.element))})</option>`).join('')}
     </select></label>
-  <p class="deck-style" style="--el:${elementColor(current.element)}">${esc(elementStyle(current.element))}</p>`;
+  ${deckGuideHtml(current)}`;
+}
+
+/** What a deck does and how to play it; custom decks only get their element's style. */
+function deckGuideHtml(deck: SavedDeck): string {
+  const guide = presetGuide(deck.id);
+  return `<div class="deck-style" style="--el:${elementColor(deck.element)}">
+    <p>${esc(guide?.about ?? elementStyle(deck.element))}</p>
+    ${guide ? `<p><strong>${esc(t('decks.strategy'))}</strong> ${esc(guide.plan)}</p>` : ''}
+  </div>`;
 }
 
 function setupHtml(): string {
@@ -1133,6 +1143,7 @@ function onlineHtml(): string {
         <select id="deck-0" data-deck-select="0">
           ${decks.map((d) => `<option value="${esc(d.id)}" ${d.id === current.id ? 'selected' : ''}>${elementEmoji(d.element)} ${esc(d.name)} (${esc(elementName(d.element))})</option>`).join('')}
         </select></label>
+      ${deckGuideHtml(current)}
       ${
         waiting
           ? `<p class="status">${esc(online.status ? formatMessage(online.status) : '')}</p>
@@ -1243,6 +1254,7 @@ function decksHtml(): string {
       <div class="deck-row-main">
         <strong>${elementEmoji(d.element)} ${esc(d.name)}</strong>
         <small>${esc(t('decks.rowMeta', { element: d.element, count: d.cards.length, size: DECK_SIZE, avg: stats.avgCost.toFixed(1) }))}${valid ? '' : esc(t('decks.rowInvalid'))}</small>
+        ${preset ? deckGuideHtml(d) : ''}
       </div>
       <div class="deck-row-actions">
         ${preset ? `<button type="button" class="ghost small" data-action="deck-duplicate" data-deck="${esc(d.id)}">${esc(t('decks.duplicate'))}</button>` : `

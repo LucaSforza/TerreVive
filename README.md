@@ -66,7 +66,8 @@ Complete rules and glossary in [docs/RULES.md](docs/RULES.md).
   ([screenshot](docs/images/ai-turn-desktop.webp))
 - **Deckbuilder**: 28-card decks, at most 3 copies (1 for
   legendaries), neutral cards + one element; multiple decks saved
-  locally, plus 4 prebuilt decks.
+  locally, plus 8 prebuilt decks (two per element, each with a
+  description and a strategy tip).
 - **Complete collection**: all 79 cards unlocked from the start, with
   search and filters by element, type, cost, and keyword.
 - **Interactive tutorial**, local **statistics**, **settings**
