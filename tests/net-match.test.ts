@@ -45,7 +45,7 @@ function legalIntents(view: GameState, me: number): Intent[] {
   for (const card of view.players[me].hand) {
     const def = CARD_BY_ID[card.defId];
     if (!cardPlayable(view, me, def)) continue;
-    const targets = def.effect ? eventTargets(view, me, def.effect) : summonCells(view, me);
+    const targets = def.effect ? eventTargets(view, me, def.effect) : summonCells(view, me, def);
     if (def.effect && !eventNeedsTarget(def.effect)) out.push({ kind: 'play-card', handUid: card.uid });
     for (const t of targets) out.push({ kind: 'play-card', handUid: card.uid, target: at(t) });
   }

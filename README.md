@@ -27,7 +27,8 @@ start.
   79 original cards across creatures, events, and structures (45 base
   + 34 from the expansions, including 5 legendaries), with an elixir cost and
   an elemental-land requirement that is never consumed.
-- Creatures are summoned on your free lands, move 1 hex, and attack
+- Creatures are summoned on your free lands (cards of an element only
+  on lands of that element), move 1 hex, and attack
   once per turn (not on the turn they are summoned, unless they have
   Haste); combat damage is simultaneous and reciprocal, with
   counterattack only when adjacent. Keywords: Haste, Flying, Taunt,
@@ -63,6 +64,7 @@ Complete rules and glossary in [docs/RULES.md](docs/RULES.md).
 - **AI turn move by move**: read each move at your own pace, step
   back, or skip the turn or all of them; a full **match history**
   is one tap away in every mode.
+  ([screenshot](docs/images/ai-turn-desktop.webp))
 - **Deckbuilder**: 28-card decks, at most 3 copies (1 for
   legendaries), neutral cards + one element; multiple decks saved
   locally, plus 4 prebuilt decks.

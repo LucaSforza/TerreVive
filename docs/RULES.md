@@ -80,7 +80,8 @@ Placement rules:
 - Before placing the first land you can cancel the choice and recover the action;
   once a land is placed, the action is spent.
 - The choice is the strategic heart of the game: two neutrals give space and
-  speed, one elemental unlocks the strong cards, draw and elixir give up territory
+  speed, one elemental gives your element's cards a place to be summoned and
+  unlocks the strong ones, draw and elixir give up territory
   for immediate resources.
 
 ## 5. Cards: costs, requirements, types
@@ -93,8 +94,10 @@ cheap but require many lands, or the reverse.
 
 Three card types:
 
-- **Creatures**: summoned onto one of your **own free lands** (neutral or
-  elemental, it does not matter). They have attack and health; they stay on the
+- **Creatures**: summoned onto one of your **own free lands**. A card of an
+  element goes only on a **land of that element**; a neutral card goes on any
+  land of yours, neutral or elemental. The rule is about summoning only: once on
+  the board, a creature walks on every land. They have attack and health; they stay on the
   field until their health drops to 0.
 - **Structures**: summoned like creatures and occupy the land, but they are
   immobile and do not attack; they give continuous or start-of-turn effects
@@ -109,6 +112,10 @@ Creature or structure? Effects that damage "a creature" or "all (enemy)
 creatures" hit **structures too**. Empowering, Push, returning to the hand and
 "the creature with the highest attack" involve creatures only.
 
+**Wandering Market** (neutral event) turns one of your neutral lands, free or
+occupied, into a land of your element: it opens a summoning point where you
+need it, and counts for the requirements.
+
 Other rules:
 
 - A cell hosts **at most one** creature or structure.
@@ -118,6 +125,8 @@ Other rules:
   god, area damage, damage to the enemy creature with the most attack — ties
   resolved in board order —, empowering the others, summoning allied creatures on
   adjacent free own lands), resolved right after the summon.
+- Creatures summoned by an effect follow the same land rule as cards from the
+  hand: Fire units need a Fire land, and so on.
 - Some creatures have **Last Breath** (§9): an effect on death, however it
   happens.
 - Events can also **return an enemy creature to its owner's hand** (bounce: it
@@ -209,10 +218,10 @@ Notes on the expansion mechanics:
   current health **never drops below 1**: losing the aura does not kill a wounded
   creature.
 - **Ancient Phoenix** (Last Breath): summons a Young Phoenix on its own cell if
-  that is a free own land, otherwise on the first free adjacent own land,
+  that is a free own Fire land, otherwise on the first free adjacent one,
   otherwise nothing.
 - **Mother of the Forest**: on summon, summons up to 2 Bear Cubs on free adjacent
-  own lands (as many as there are).
+  own Nature lands (as many as there are).
 
 ## 10. Elements and identity
 

@@ -286,7 +286,7 @@ function currentTargets(): Map<string, TargetKind> {
     const def = selectedCardDef();
     if (!def) return out;
     if (def.type !== 'event') {
-      for (const c of summonCells(game, game.turn)) out.set(key(c), 'summon');
+      for (const c of summonCells(game, game.turn, def)) out.set(key(c), 'summon');
     } else if (def.effect) {
       for (const c of eventTargets(game, game.turn, def.effect)) out.set(key(c), 'event');
     }
@@ -1533,7 +1533,9 @@ function detailHtml(): string {
         ? t('detail.needElixir', { cost: def.cost })
         : def.req > landCount(game, game.turn, def.element as Element)
           ? t('detail.needLands', { req: def.req, element: def.element })
-          : t('detail.noFreeLand')
+          : def.type === 'event'
+            ? t('detail.noTarget')
+            : t(def.element === 'neutra' ? 'detail.noFreeLand' : 'detail.noFreeElementLand', { element: def.element })
       : def.type !== 'event'
         ? t('detail.tapLand')
         : noTarget

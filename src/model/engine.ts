@@ -381,21 +381,26 @@ export function legalLandCells(state: GameState, owner: number): Cell[] {
   });
 }
 
-export function summonCells(state: GameState, owner: number): Cell[] {
-  return state.cells.filter((c) => c.land !== null && c.landOwner === owner && c.occupant === null);
+/** Elemental cards only stand on lands of their element; neutral ones anywhere. */
+const landSuits = (def: CardDef, land: LandType | null): boolean =>
+  land !== null && (def.element === 'neutra' || land === def.element);
+
+/** Free own lands where `def` can be summoned, from the hand or by an effect. */
+export function summonCells(state: GameState, owner: number, def: CardDef): Cell[] {
+  return state.cells.filter((c) => c.landOwner === owner && c.occupant === null && landSuits(def, c.land));
 }
 
 export function cardPlayable(state: GameState, playerIdx: number, def: CardDef): boolean {
   const player = state.players[playerIdx];
   if (def.cost > player.elixir) return false;
   if (def.req > 0 && landCount(state, playerIdx, def.element as LandType) < def.req) return false;
-  if (def.type !== 'event' && summonCells(state, playerIdx).length === 0) return false;
+  if (def.type !== 'event' && summonCells(state, playerIdx, def).length === 0) return false;
   if (def.effect && eventNeedsTarget(def.effect)) return eventTargets(state, playerIdx, def.effect).length > 0;
   return true;
 }
 
 export function eventNeedsTarget(effect: Effect): boolean {
-  return ['damage', 'heal', 'empower', 'bounce', 'push', 'raise-land'].includes(effect.kind);
+  return ['damage', 'heal', 'empower', 'bounce', 'push', 'raise-land', 'convert-land'].includes(effect.kind);
 }
 
 /** Legal target cells of an event (empty for events without a target). */
@@ -414,6 +419,8 @@ export function eventTargets(state: GameState, playerIdx: number, effect: Effect
       return state.cells.filter((c) => c.occupant !== null || c.god !== null);
     case 'raise-land':
       return legalLandCells(state, playerIdx);
+    case 'convert-land':
+      return state.cells.filter((c) => c.land === 'neutra' && c.landOwner === playerIdx);
     default:
       return [];
   }
@@ -691,7 +698,7 @@ function applyDeathEffect(state: GameState, creature: Creature, col: number, row
       const deathCell = cellAt(state, col, row);
       const legal = (cell: Cell): boolean =>
         cell.occupant === null && cell.god === null && !cell.well &&
-        cell.land !== null && cell.landOwner === owner;
+        cell.landOwner === owner && landSuits(CARD_BY_ID[eff.cardId], cell.land);
       const target = legal(deathCell)
         ? deathCell
         : neighbors(col, row).map((n) => cellAt(state, n.col, n.row)).find(legal);
@@ -813,6 +820,7 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
     if (cell.land === null || cell.landOwner !== state.turn || cell.occupant !== null) {
       throw new LocalizedError('err.summonOwnLandOnly');
     }
+    if (!landSuits(def, cell.land)) throw new LocalizedError('err.summonElementLand', { element: def.element });
     state.step += 1;
     player.elixir -= def.cost;
     player.hand.splice(idx, 1);
@@ -847,6 +855,8 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
       }
     } else if (effect.kind === 'raise-land') {
       if (!legalLandCells(state, state.turn).includes(targetCell)) throw new LocalizedError('err.landNotPlaceable');
+    } else if (effect.kind === 'convert-land') {
+      if (!eventTargets(state, state.turn, effect).includes(targetCell)) throw new LocalizedError('err.ownNeutralLand');
     } else if (targetCell.occupant === null && targetCell.god === null) {
       throw new LocalizedError('err.invalidTarget');
     }
@@ -912,6 +922,12 @@ export function playCard(state: GameState, handUid: number, target?: { col: numb
       createLand(state, state.turn, def.element, targetCell!);
       raiseLandsAround(state, state.turn, def.element, targetCell!, effect.amount - 1);
       if (effect.draw) drawCards(state, state.turn, effect.draw);
+      break;
+    case 'convert-land':
+      targetCell!.land = player.element;
+      log(state, 'log.landConverted', {
+        player: player.name, land: player.element, col: targetCell!.col, row: targetCell!.row,
+      });
       break;
     case 'draw':
       drawCards(state, state.turn, effect.amount);
@@ -983,12 +999,12 @@ function applySummonEffect(state: GameState, def: CardDef, summoned: Creature, c
       }
       break;
     case 'summon-adjacent': {
-      // Free own adjacent lands, in neighbors() order, while there are any.
+      // Free own adjacent lands that suit the card, in neighbors() order, while there are any.
       let placed = 0;
       for (const n of neighbors(cell.col, cell.row)) {
         if (placed >= eff.amount) break;
         const target = cellAt(state, n.col, n.row);
-        if (target.occupant !== null || target.land === null || target.landOwner !== owner) continue;
+        if (target.occupant !== null || target.landOwner !== owner || !landSuits(CARD_BY_ID[eff.cardId], target.land)) continue;
         summonCreature(state, eff.cardId, owner, target, 'token');
         placed += 1;
       }

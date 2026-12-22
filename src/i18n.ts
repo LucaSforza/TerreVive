@@ -278,7 +278,7 @@ const en = {
   'rules.turn':
     '<strong>Each turn</strong> you gain +3 elixir 💎 and draw 1 card. Then, once per turn, choose a <strong>land action</strong>: create 2 neutral lands, 1 land of your element, draw 1 card, or gain +1 elixir. Lands rise on empty tiles adjacent to one of your lands or your god: you build the board.',
   'rules.cards':
-    '<strong>Cards:</strong> creatures and structures are summoned by paying elixir onto one of your free lands; some require a number of lands of their element. Events take effect immediately.',
+    '<strong>Cards:</strong> creatures and structures are summoned by paying elixir onto one of your free lands. Cards of an element need a <strong>land of that element</strong>, and some require you to own several; neutral cards go on any land of yours. Events take effect immediately.',
   'rules.creatures':
     '<strong>Creatures:</strong> each turn, each creature can move 1 hex onto a free land and attack once (in any order), but not on the turn it is summoned, unless it has Haste. Combat damage is mutual and simultaneous. A creature adjacent to the enemy god can attack it.',
   'rules.wells':
@@ -303,7 +303,7 @@ const en = {
   'tutorial.step2':
     'Each turn you gain +3 elixir 💎 and draw a card. First, use the land action to raise new islets from the sea, starting from your god.',
   'tutorial.step3':
-    'Summon creatures onto your lands by paying elixir. Some cards require lands of their element: you can see them carved on the sides of the card frame.',
+    'Summon creatures onto your lands by paying elixir. Cards of an element go only on lands of that element, neutral ones on any land. The lands you must own are carved on the sides of the card frame.',
   'tutorial.step4':
     'Tap one of your creatures to move it (blue tiles) or attack (red tiles). Combat damage is mutual!',
   'tutorial.step5':
@@ -351,6 +351,8 @@ const en = {
   'detail.needElixir': 'You need {cost} elixir.',
   'detail.needLands': 'You need {req} {element} land(s).',
   'detail.noFreeLand': 'No free land of yours to summon onto.',
+  'detail.noFreeElementLand': 'You have no free {element} land to summon it onto.',
+  'detail.noTarget': 'There is no valid target now.',
   'detail.tapLand': 'Tap one of your highlighted lands to summon.',
   'detail.tapTarget': 'Tap a highlighted target.',
   'detail.play': 'Play',
@@ -399,6 +401,7 @@ const en = {
   'log.godHeal': '{player}’s god regains {amount} health.',
   'log.gainElixir': '{player} gains {amount} elixir.',
   'log.buff': '{card} gets +{atk}/+{hp}.',
+  'log.landConverted': '{player} turns the land at {col},{row} into a {land} land.',
   'log.landActionDraw': '{player} uses the land action to draw.',
   'log.landActionElixir': '{player} uses the land action for +1 elixir.',
   'log.landCreated': '{player} creates a {land} land at {col},{row}.',
@@ -434,6 +437,8 @@ const en = {
   'err.needLands': 'You need {req} {element} land(s).',
   'err.chooseSummonLand': 'Choose one of your free lands to summon onto.',
   'err.summonOwnLandOnly': 'You can only summon onto one of your free lands.',
+  'err.summonElementLand': 'This card can only be summoned onto a {element} land.',
+  'err.ownNeutralLand': 'Choose one of your neutral lands.',
   'err.eventNoEffect': 'Event with no effect.',
   'err.chooseTarget': 'Choose a target.',
   'err.buffOwnOnly': 'You can only buff one of your creatures.',
@@ -711,7 +716,7 @@ const it: Record<MsgKey, string> = {
   'rules.turn':
     '<strong>Ogni turno</strong> ricevi +3 elisir 💎 e peschi 1 carta. Poi, una volta per turno, scegli un’<strong>azione terra</strong>: crea 2 terre neutrali, 1 terra del tuo elemento, pesca 1 carta oppure +1 elisir. Le terre emergono su celle vuote adiacenti a una tua terra o al tuo dio: la plancia la costruisci tu.',
   'rules.cards':
-    '<strong>Carte:</strong> creature e strutture si evocano pagando elisir su una tua terra libera; alcune richiedono un certo numero di terre del loro elemento. Gli eventi hanno effetto immediato.',
+    '<strong>Carte:</strong> creature e strutture si evocano pagando elisir su una tua terra libera. Le carte di un elemento vanno su una <strong>terra di quell’elemento</strong>, e alcune richiedono di possederne più di una; le carte neutre vanno su qualsiasi tua terra. Gli eventi hanno effetto immediato.',
   'rules.creatures':
     '<strong>Creature:</strong> ogni turno ciascuna può muovere di 1 esagono su una terra libera e attaccare 1 volta (in qualsiasi ordine), ma non nel turno in cui è evocata, salvo Scatto. In combattimento il danno è reciproco e simultaneo. Una creatura adiacente al dio nemico può attaccarlo.',
   'rules.wells':
@@ -736,7 +741,7 @@ const it: Record<MsgKey, string> = {
   'tutorial.step2':
     'Ogni turno ricevi +3 elisir 💎 e peschi una carta. Prima cosa: usa l’azione terra per far emergere nuove isolette dal mare, partendo dal tuo dio.',
   'tutorial.step3':
-    'Evoca le creature sulle tue terre pagando elisir. Alcune carte richiedono terre del loro elemento: le vedi incise sui lati della cornice della carta.',
+    'Evoca le creature sulle tue terre pagando elisir. Le carte di un elemento vanno solo su terre di quell’elemento, le neutre su qualsiasi terra. Le terre da possedere sono incise sui lati della cornice della carta.',
   'tutorial.step4':
     'Tocca una tua creatura per muoverla (celle azzurre) o attaccare (celle rosse). Il danno in combattimento è reciproco!',
   'tutorial.step5':
@@ -785,6 +790,8 @@ const it: Record<MsgKey, string> = {
   'detail.needElixir': 'Servono {cost} elisir.',
   'detail.needLands': 'Servono {req} terre {element}.',
   'detail.noFreeLand': 'Nessuna tua terra libera dove evocare.',
+  'detail.noFreeElementLand': 'Non hai terre {element} libere dove evocarla.',
+  'detail.noTarget': 'Al momento non c’è un bersaglio valido.',
   'detail.tapLand': 'Tocca una tua terra evidenziata per evocare.',
   'detail.tapTarget': 'Tocca un bersaglio evidenziato.',
   'detail.play': 'Gioca',
@@ -832,6 +839,7 @@ const it: Record<MsgKey, string> = {
   'log.godHeal': 'Il dio di {player} recupera {amount} vita.',
   'log.gainElixir': '{player} ottiene {amount} elisir.',
   'log.buff': '{card} ottiene +{atk}/+{hp}.',
+  'log.landConverted': '{player} trasforma la terra in {col},{row} in una terra {land}.',
   'log.landActionDraw': '{player} usa l’azione terra per pescare.',
   'log.landActionElixir': '{player} usa l’azione terra per +1 elisir.',
   'log.landCreated': '{player} crea una terra {land} in {col},{row}.',
@@ -866,6 +874,8 @@ const it: Record<MsgKey, string> = {
   'err.needLands': 'Servono {req} terre {element}.',
   'err.chooseSummonLand': 'Scegli una tua terra libera dove evocare.',
   'err.summonOwnLandOnly': 'Puoi evocare solo su una tua terra libera.',
+  'err.summonElementLand': 'Questa carta si evoca solo su una terra {element}.',
+  'err.ownNeutralLand': 'Scegli una tua terra neutrale.',
   'err.eventNoEffect': 'Evento senza effetto.',
   'err.chooseTarget': 'Scegli un bersaglio.',
   'err.buffOwnOnly': 'Puoi potenziare solo una tua creatura.',
@@ -913,7 +923,7 @@ const CARD_TEXT_EN: Record<string, CardText> = {
   'n-rifornimenti': { name: 'Supplies', text: 'Draw 2 cards.' },
   'n-pozione': { name: 'Vigor Potion', text: 'Heal a creature or a god by 4.' },
   'n-allenamento': { name: 'Hard Training', text: 'Give one of your creatures +2/+2.' },
-  'n-mercato': { name: 'Wandering Market', text: 'Gain 2 elixir.' },
+  'n-mercato': { name: 'Wandering Market', text: 'Turn one of your neutral lands into a land of your element.' },
   'n-alchimista': { name: 'Wandering Alchemist', text: 'Last Breath: draw 1 card.' },
   'n-bardo': { name: 'Bard of the Lands', text: 'Your other creatures have +0/+1.' },
   'n-cacciatore': {
@@ -988,7 +998,7 @@ const CARD_TEXT_EN: Record<string, CardText> = {
   'v-cervo': { name: 'Blooming Stag', text: 'Swift. Last Breath: your other creatures get +1/+1.' },
   'v-madre-foresta': {
     name: 'Mother of the Forest',
-    text: 'Legendary. Taunt. When summoned: summon 2 Bear Cubs on adjacent free lands of yours, if possible.',
+    text: 'Legendary. Taunt. When summoned: summon 2 Bear Cubs on adjacent free Nature lands of yours, if possible.',
   },
   'v-spirito-foglia': { name: 'Leaf Spirit', text: 'Flying. Last Breath: draw 1 card.' },
   'v-semi': { name: 'Magic Seeds', text: 'Give one of your creatures +1/+3 and draw 1 card.' },
@@ -1029,7 +1039,7 @@ const CARD_TEXT_IT: Record<string, CardText> = {
   'n-rifornimenti': { name: 'Rifornimenti', text: 'Pesca 2 carte.' },
   'n-pozione': { name: 'Pozione di Vigore', text: 'Cura 4 a una creatura o a un dio.' },
   'n-allenamento': { name: 'Allenamento Duro', text: 'Una tua creatura ottiene +2/+2.' },
-  'n-mercato': { name: 'Mercato Itinerante', text: 'Ottieni 2 elisir.' },
+  'n-mercato': { name: 'Mercato Itinerante', text: 'Trasforma una tua terra neutrale in una terra del tuo elemento.' },
   'n-alchimista': { name: 'Alchimista Errante', text: 'Ultimo Respiro: pesca 1 carta.' },
   'n-bardo': { name: 'Bardo delle Terre', text: 'Le altre tue creature hanno +0/+1.' },
   'n-cacciatore': {
@@ -1104,7 +1114,7 @@ const CARD_TEXT_IT: Record<string, CardText> = {
   'v-cervo': { name: 'Cervo Fiorito', text: 'Carica. Ultimo Respiro: le altre tue creature ottengono +1/+1.' },
   'v-madre-foresta': {
     name: 'Madre della Foresta',
-    text: 'Leggendaria. Provocazione. All’evocazione: evoca 2 Cuccioli d’Orso su tue terre libere adiacenti, se possibile.',
+    text: 'Leggendaria. Provocazione. All’evocazione: evoca 2 Cuccioli d’Orso su tue terre Natura libere adiacenti, se possibile.',
   },
   'v-spirito-foglia': { name: 'Spirito Foglia', text: 'Volo. Ultimo Respiro: pesca 1 carta.' },
   'v-semi': { name: 'Semi Magici', text: 'Una tua creatura ottiene +1/+3 e pesca 1 carta.' },
