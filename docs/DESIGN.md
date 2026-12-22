@@ -430,6 +430,9 @@ Other rules:
 | **Shield** | Cancels the first damage taken (from any entity and source), then is spent. |
 | **Structure** | Immobile, does not attack; continuous or start-of-turn effects. |
 | **Last Breath** | Effect when the creature dies, however it happens (combat, area, start of turn). Simultaneous deaths: board order. |
+| **Wellspring** | Effect each time this creature collects from a well (it collects before other creatures next to the same well). |
+| **Raise** | Creates own lands on free sea cells (never on wells or gods). |
+| **Push** | Moves an enemy creature 1 hex away from your god, onto a free land (or sea, if it flies); with no room it takes 2 damage instead. Structures are immune. |
 | **Legendary** | At most **1 copy** in the deck (other cards: at most 3). |
 
 Notes on the expansion mechanics:
@@ -455,9 +458,9 @@ Notes on the expansion mechanics:
 | **Desert** | Value | Shields, Ranged, draw and area removal |
 | **Neutral** | Support | Common base for all decks: solid bodies, utility |
 
-The current collection has **69 original cards** (45 base + 24 from the
-expansion): 17 neutral and 13 per element (in total 45 creatures, 8 structures,
-16 events), including **5 legendaries** (Queen of the Isles, Ancient Phoenix,
+The current collection has **79 original cards** (45 base + 34 from the
+expansions): 19 neutral and 15 per element (in total 52 creatures, 8 structures,
+19 events), including **5 legendaries** (Queen of the Isles, Ancient Phoenix,
 Kraken, Mother of the Forest, Lamp Djinn) and 8 creatures with Last Breath. Elemental
 requirements range from 1 to 3 lands: the strong cards ask for territorial
 development, not for endless waiting.
@@ -481,7 +484,7 @@ development, not for endless waiting.
 
 ### 4.2 Collection
 
-- **All 69 cards unlocked from the start, for everyone.** No packs, rarities,
+- **All 79 cards unlocked from the start, for everyone.** No packs, rarities,
   currencies or progression: the collection is a catalogue, not a shop window.
   This is a design and model choice (§6.6).
 - Browsable with search and filters by element, type, cost and keyword; each card
@@ -496,13 +499,13 @@ Marked **"in this version"**: present in this release.
 | Feature | Status | Notes |
 |---|---|---|
 | 3D board (Three.js) | ✅ in this version | A table-top archipelago: hex islets on an open sea, crystal wells, statue-gods, a dedicated figurine for each unit, map-style camera; see `docs/ISLES_VIEW.md` |
-| Illustrated cards + frame in code | ✅ in this version | 69/69 painted illustrations, wood/parchment frame in CSS/SVG (§5.1) |
+| Illustrated cards + frame in code | ✅ in this version | 69 painted illustrations + 10 placeholder renders, wood/parchment frame in CSS/SVG (§5.1) |
 | Physical hand (fan + drag) | ✅ prototype | Lifting, dragging onto the board, elastic return (§5.1) |
 | Languages EN/IT | ✅ in this version | English default, EN/IT selector, choice saved locally (§5.1) |
 | Match against AI (3 difficulties) | ✅ in this version | Local heuristic AI, no server |
 | 2 players pass-and-play | ✅ in this version | Handover screen that hides the hand |
 | Deck builder | ✅ in this version | Rules §4.1, multiple decks saved locally |
-| Full collection | ✅ in this version | 69 cards, filters and search (§4.2) |
+| Full collection | ✅ in this version | 79 cards, filters and search (§4.2) |
 | Tutorial | ✅ in this version | Interactive guide to lands, summoning, wells and attacking the god |
 | Local statistics | ✅ in this version | Matches, wins, elements used; device only |
 | Settings | ✅ in this version | Audio, animations/reduced motion, graphics quality |
@@ -550,10 +553,11 @@ Derived rules, binding for the rest of development:
    glossary, validations and match log (the engine emits keys with parameters, not
    strings).
 
-Status: all 69 cards have their painted illustration (`src/assets/cards/<id>.webp`,
+Status: 69 cards have their painted illustration, the 10 added in 0.4.0 a placeholder
+render (status `segnaposto`) (`src/assets/cards/<id>.webp`,
 source sheets in `assets/art-sheets/`, prompts and status in `assets/prompts.json`);
 no residual emoji fallback in hand, collection, deck builder and detail views. Each
-of the 53 units (creatures and structures; events have no figurine) also has its
+of the 60 units (creatures and structures; events have no figurine) also has its
 own recognisable 3D figurine, coherent with its illustration (e.g. Wandering Recruit
 with a wooden sword and backpack, Bridge Guardian with a round shield and lantern,
 Messenger Falcon with a message tube, Hill Brute with a flower behind its ear, Wandering

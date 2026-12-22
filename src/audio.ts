@@ -1,4 +1,4 @@
-// Sound effects generated with WebAudio: no audio files.
+// Sound effects generated with WebAudio, and the background music playlist.
 // The AudioContext is created lazily on the first playSfx call, which the UI
 // must only make after a user gesture (click or tap),
 // to respect browser autoplay policies.
@@ -218,20 +218,30 @@ export function playSfx(name: SfxName, enabled: boolean): void {
   }
 }
 
-// ---------- generated background music ----------
-// Warm ambient loop: soft pads (Am7 - Fmaj7 - Cmaj7 - G6, one chord every
-// ~4.8s), a round bass on the root and a sparse pentatonic arpeggio.
-// No audio files. It starts only when the UI calls syncMusic or setMusicOn
-// after a user gesture; the on/off preference is persisted here (own key,
-// storage.ts does not know about music) and the master mute overrides it.
+// ---------- background music ----------
+// A shuffled playlist of short original pieces (src/assets/music, generated
+// by scripts/music.py, same licence as the game). One track at a time is
+// fetched, so nothing is downloaded with the music off. It starts only when
+// the UI calls syncMusic or setMusicOn after a user gesture; the preference is
+// persisted here (own key) and the master mute overrides it.
+
+const TRACKS = Object.values(
+  import.meta.glob<string>('./assets/music/*.mp3', { eager: true, query: '?url', import: 'default' }),
+);
+const MUSIC_VOLUME = 0.3;
+const PAUSE_BETWEEN_TRACKS_MS = 3500;
+const RETRY_MS = 30_000;
 
 const MUSIC_KEY = 'terre-vive:music';
 let musicPref: boolean | null = null;
 let musicGain: GainNode | null = null;
-let musicTimer: ReturnType<typeof setInterval> | null = null;
-let musicNextBar = 0; // time (ctx.currentTime) of the next chord
-let musicBar = 0;
+let musicSource: AudioBufferSourceNode | null = null;
+let musicTimer: ReturnType<typeof setTimeout> | undefined;
 let musicPlaying = false;
+/** Changes at every start/stop, so a slow download cannot play too late. */
+let musicRun = 0;
+let queue: string[] = [];
+let lastTrack = '';
 
 export function musicOn(): boolean {
   if (musicPref !== null) return musicPref;
@@ -243,81 +253,40 @@ export function musicOn(): boolean {
   return musicPref;
 }
 
-/** Chords: [bass root, pad notes] in Hz. */
-const MUSIC_CHORDS: Array<{ bass: number; pad: number[]; arp: number[] }> = [
-  { bass: 110.0, pad: [220.0, 261.63, 329.63, 392.0], arp: [440.0, 523.25, 659.25, 783.99] }, // Am7
-  { bass: 87.31, pad: [174.61, 220.0, 261.63, 329.63], arp: [349.23, 440.0, 523.25, 659.25] }, // Fmaj7
-  { bass: 130.81, pad: [196.0, 261.63, 329.63, 493.88], arp: [392.0, 523.25, 659.25, 987.77] }, // Cmaj7
-  { bass: 98.0, pad: [196.0, 246.94, 293.66, 329.63], arp: [392.0, 493.88, 587.33, 659.25] }, // G6
-];
-const MUSIC_BAR_SECONDS = 4.8;
-// Sparse, deterministic arpeggio pattern: [beat in quarters, note index]
-const MUSIC_ARP_PATTERN: Array<[number, number]> = [
-  [0.5, 0],
-  [1.5, 2],
-  [2.25, 1],
-  [3.25, 3],
-  [4.5, 2],
-  [5.5, 1],
-  [6.75, 0],
-];
-
-function musicPadNote(ctx: AudioContext, dest: AudioNode, freq: number, t0: number, dur: number): void {
-  // Two slightly detuned oscillators through a low-pass filter: warm pad.
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 1150;
-  filter.Q.value = 0.4;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, t0);
-  gain.gain.exponentialRampToValueAtTime(0.055, t0 + 1.6);
-  gain.gain.setValueAtTime(0.055, t0 + dur - 1.4);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.4);
-  filter.connect(gain).connect(dest);
-  for (const detune of [-5, 5]) {
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.value = freq;
-    osc.detune.value = detune;
-    osc.connect(filter);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.5);
-  }
-}
-
-function musicTone(
-  ctx: AudioContext,
-  dest: AudioNode,
-  freq: number,
-  t0: number,
-  dur: number,
-  peak: number,
-  type: OscillatorType,
-): void {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0.0001, t0);
-  gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.04);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(gain).connect(dest);
-  osc.start(t0);
-  osc.stop(t0 + dur + 0.05);
-}
-
-function scheduleMusicBar(ctx: AudioContext, dest: AudioNode, bar: number, t0: number): void {
-  const chord = MUSIC_CHORDS[bar % MUSIC_CHORDS.length];
-  for (const freq of chord.pad) musicPadNote(ctx, dest, freq, t0, MUSIC_BAR_SECONDS + 0.6);
-  // Bass: root at the start of the chord and a soft fifth in the middle.
-  musicTone(ctx, dest, chord.bass, t0, MUSIC_BAR_SECONDS * 0.62, 0.11, 'sine');
-  musicTone(ctx, dest, chord.bass * 1.5, t0 + MUSIC_BAR_SECONDS / 2, MUSIC_BAR_SECONDS * 0.4, 0.05, 'sine');
-  // Sparse arpeggio (even bars only, to leave room).
-  if (bar % 2 === 0) {
-    const beat = MUSIC_BAR_SECONDS / 8;
-    for (const [at, idx] of MUSIC_ARP_PATTERN) {
-      musicTone(ctx, dest, chord.arp[idx % chord.arp.length], t0 + at * beat, 1.5, 0.045, 'sine');
+/** Next track: every piece once in random order, never the same twice in a row. */
+export function nextTrack(tracks: string[] = TRACKS): string | undefined {
+  if (queue.length === 0) {
+    queue = [...tracks];
+    for (let i = queue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [queue[i], queue[j]] = [queue[j], queue[i]];
     }
+    if (queue.length > 1 && queue[0] === lastTrack) queue.push(queue.shift()!);
+  }
+  const track = queue.shift();
+  if (track) lastTrack = track;
+  return track;
+}
+
+async function playNextTrack(ctx: AudioContext, gain: GainNode, run: number): Promise<void> {
+  const again = (ms: number): void => {
+    if (run === musicRun) musicTimer = setTimeout(() => void playNextTrack(ctx, gain, run), ms);
+  };
+  const url = nextTrack();
+  if (!url) return;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(String(response.status));
+    const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    if (run !== musicRun) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gain);
+    source.onended = () => again(PAUSE_BETWEEN_TRACKS_MS);
+    source.start();
+    musicSource = source;
+  } catch {
+    again(RETRY_MS); // offline: the game goes on in silence
   }
 }
 
@@ -327,28 +296,12 @@ function startMusic(): void {
     const ctx = ensureContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
-    if (!musicGain) {
-      musicGain = ctx.createGain();
-      musicGain.gain.value = 0;
-      musicGain.connect(ctx.destination);
-    }
     musicPlaying = true;
-    const now = ctx.currentTime;
-    musicGain.gain.cancelScheduledValues(now);
-    musicGain.gain.setValueAtTime(Math.max(musicGain.gain.value, 0.0001), now);
-    musicGain.gain.exponentialRampToValueAtTime(0.5, now + 2.2); // gentle fade-in
-    musicBar = 0;
-    musicNextBar = now + 0.08;
-    const pump = (): void => {
-      if (!musicPlaying || !musicGain) return;
-      while (musicNextBar < ctx.currentTime + 1.2) {
-        scheduleMusicBar(ctx, musicGain, musicBar, musicNextBar);
-        musicBar += 1;
-        musicNextBar += MUSIC_BAR_SECONDS;
-      }
-    };
-    pump();
-    musicTimer = setInterval(pump, 300);
+    musicRun += 1;
+    musicGain = ctx.createGain();
+    musicGain.gain.value = MUSIC_VOLUME;
+    musicGain.connect(ctx.destination);
+    void playNextTrack(ctx, musicGain, musicRun);
   } catch {
     musicPlaying = false;
   }
@@ -357,20 +310,19 @@ function startMusic(): void {
 function stopMusic(): void {
   if (!musicPlaying) return;
   musicPlaying = false;
-  if (musicTimer !== null) {
-    clearInterval(musicTimer);
-    musicTimer = null;
-  }
+  musicRun += 1;
+  clearTimeout(musicTimer);
   try {
     if (context && musicGain) {
       const now = context.currentTime;
-      musicGain.gain.cancelScheduledValues(now);
-      musicGain.gain.setValueAtTime(Math.max(musicGain.gain.value, 0.0001), now);
-      musicGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7); // fade-out
+      musicGain.gain.setValueAtTime(MUSIC_VOLUME, now);
+      musicGain.gain.linearRampToValueAtTime(0, now + 0.7); // fade-out
+      musicSource?.stop(now + 0.75);
     }
   } catch {
     // ignore
   }
+  musicSource = null;
 }
 
 /**

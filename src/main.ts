@@ -40,6 +40,8 @@ import {
   createGame,
   effectiveAtk,
   endTurn,
+  eventNeedsTarget,
+  eventTargets,
   landCount,
   legalLandCells,
   moveCreature,
@@ -272,19 +274,8 @@ function currentTargets(): Map<string, TargetKind> {
     if (!def) return out;
     if (def.type !== 'event') {
       for (const c of summonCells(game, game.turn)) out.set(key(c), 'summon');
-    } else if (def.effect?.kind === 'empower') {
-      for (const c of game.cells)
-        if (c.occupant?.owner === game.turn && CARD_BY_ID[c.occupant.defId].type !== 'structure')
-          out.set(key(c), 'event');
-    } else if (def.effect?.kind === 'bounce') {
-      for (const c of game.cells)
-        if (c.occupant && c.occupant.owner !== game.turn && CARD_BY_ID[c.occupant.defId].type !== 'structure')
-          out.set(key(c), 'event');
-    } else if (def.effect?.kind === 'damage' || def.effect?.kind === 'heal') {
-      for (const c of game.cells) {
-        if (c.occupant) out.set(key(c), 'event');
-        else if (c.god !== null && !(def.effect.kind === 'damage' && def.effect.onlyCreature)) out.set(key(c), 'event');
-      }
+    } else if (def.effect) {
+      for (const c of eventTargets(game, game.turn, def.effect)) out.set(key(c), 'event');
     }
   }
   if (selection?.kind === 'creature') {
@@ -846,7 +837,7 @@ function cardBackHtml(extraClass = ''): string {
 
 /** Elixir as filled and empty gems (the number remains the source of truth). */
 function gemsHtml(elixir: number): string {
-  const slots = Math.min(16, Math.max(10, elixir));
+  const slots = Math.min(12, Math.max(10, elixir)); // more would push the number out of the panel
   let pips = '';
   for (let i = 0; i < slots; i++) pips += `<span class="gem ${i < elixir ? 'full' : 'empty'}"></span>`;
   return `<span class="gems" role="img" aria-label="${esc(t('game.elixirAria', { elixir: elixir }))}">${pips}</span><strong class="gems-num">${elixir}</strong>`;
@@ -1400,7 +1391,7 @@ function detailHtml(): string {
     const def = selectedCardDef();
     if (!def) return '';
     const playable = cardPlayable(game, game.turn, def);
-    const noTarget = def.type === 'event' && !['damage', 'heal', 'empower', 'bounce'].includes(def.effect?.kind ?? '');
+    const noTarget = def.type === 'event' && !(def.effect && eventNeedsTarget(def.effect));
     const hint = !playable
       ? def.cost > game.players[game.turn].elixir
         ? t('detail.needElixir', { cost: def.cost })
@@ -1665,7 +1656,7 @@ function updateSceneInsets(): void {
   const land = app.querySelector('.hud-bottom .land-actions');
   const inFlow = !!land && getComputedStyle(land).position !== 'absolute';
   const cover = inFlow ? land.getBoundingClientRect().top : dock ? dock.top + dock.height * 0.12 : h;
-  boardScene.setInsets(top ? top.bottom + 4 : 0, Math.max(0, h - cover));
+  boardScene.setInsets(top ? top.bottom + 22 : 0, Math.max(0, h - cover));
 }
 window.addEventListener('resize', () => {
   if (screen === 'game') updateSceneInsets();
@@ -1858,7 +1849,7 @@ function startDrag(d: DragState, cardEl: HTMLElement): void {
   }
   d.noTargetEvent =
     d.def.type === 'event' &&
-    !['damage', 'heal', 'empower', 'bounce'].includes(d.def.effect?.kind ?? '') &&
+    !(d.def.effect && eventNeedsTarget(d.def.effect)) &&
     !!game &&
     cardPlayable(game, game.turn, d.def);
   sfx('click');

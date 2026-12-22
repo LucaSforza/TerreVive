@@ -13,6 +13,7 @@ const FILES = {
   a: new URL('../../assets/models/units_acqua.glb', import.meta.url).href,
   v: new URL('../../assets/models/units_natura.glb', import.meta.url).href,
   d: new URL('../../assets/models/units_deserto.glb', import.meta.url).href,
+  pozzi: new URL('../../assets/models/units_pozzi.glb', import.meta.url).href,
 };
 type FileKey = keyof typeof FILES;
 
@@ -116,8 +117,10 @@ const MAX_WINGSPAN = 2.1;
 
 /** Merged figure of a unit card in its owner's colours, or null. */
 export async function loadFigure(cardId: string, owner: number): Promise<Figure | null> {
-  const scene = await load(cardId[0] as FileKey);
-  const root = scene?.children.find((child) => child.name === cardId);
+  // One file per element, plus one with the units of the 0.4.0 cards.
+  const inFile = async (key: FileKey): Promise<THREE.Object3D | undefined> =>
+    (await load(key))?.children.find((child) => child.name === cardId);
+  const root = (await inFile(cardId[0] as FileKey)) ?? (await inFile('pozzi'));
   if (!root) return null;
   root.updateMatrixWorld(true);
   const find = (name: string): THREE.Object3D | null => {

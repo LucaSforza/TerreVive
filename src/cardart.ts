@@ -1,6 +1,6 @@
 // Painted card illustrations: src/assets/cards/<id>.webp (480x600).
 // To complete a card, just save the file with the right id: the map
-// updates by itself. Prompts and status of all 69 cards: assets/prompts.json.
+// updates by itself. Prompts and status of all the cards: assets/prompts.json.
 //
 // The SVG frame ornaments also live here (approved concept:
 // carved wood, parchment, golden arch, corner leaves, shields):

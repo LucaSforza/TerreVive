@@ -24,8 +24,8 @@ start.
   your choice: 2 neutral lands, 1 land of your element, draw 1 card,
   or +1 elixir.
 - 4 elements (**Fire, Water, Nature, Desert**) plus neutral cards:
-  69 original cards across creatures, events, and structures (45 base
-  + 24 expansion, including 5 legendaries), with an elixir cost and
+  79 original cards across creatures, events, and structures (45 base
+  + 34 from the expansions, including 5 legendaries), with an elixir cost and
   an elemental-land requirement that is never consumed.
 - Creatures are summoned on your free lands, move 1 hex, and attack
   once per turn (not on the turn they are summoned, unless they have
@@ -49,9 +49,10 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
 - **Cartoon 3D graphics** (Three.js): a table-top
   archipelago of hex islets on an open sea, god-statues, crystal
   wells, a map-style camera (pan, zoom, rotate), and a dedicated, recognizable 3D figurine
-  for each of the 53 units (creatures and structures); focused,
+  for each of the 60 units (creatures and structures); focused,
   reducible animations and Low/Medium/High graphics quality.
-- **Illustrated cards**: all 69 cards with a painted illustration in
+- **Illustrated cards**: all 79 cards illustrated (the 10 newest
+  with placeholder renders) in
   a wood-and-parchment frame rendered in code (texts drawn by code,
   ready for new languages); a fanned hand you drag onto the board.
 - **English / Italian**: English by default, EN/IT selector with the
@@ -62,11 +63,12 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
 - **Deckbuilder**: 28-card decks, at most 3 copies (1 for
   legendaries), neutral cards + one element; multiple decks saved
   locally, plus 4 prebuilt decks.
-- **Complete collection**: all 69 cards unlocked from the start, with
+- **Complete collection**: all 79 cards unlocked from the start, with
   search and filters by element, type, cost, and keyword.
 - **Interactive tutorial**, local **statistics**, **settings**
-  (audio, animations, quality), and mutable **audio** with generated
-  ambient music.
+  (audio, animations, quality), and mutable **audio** with five
+  original background tunes, composed for the game and released
+  under the same license (`scripts/music.py`).
 - **PWA**: installable and playable offline (manifest, service
   worker, and icons in `public/`).
 - No account, no backend, no analytics: saves and statistics stay on
