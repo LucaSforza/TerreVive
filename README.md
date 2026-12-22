@@ -51,8 +51,7 @@ Complete rules and glossary in [docs/DESIGN.md](docs/DESIGN.md#3-game-rules-curr
   wells, a map-style camera (pan, zoom, rotate), and a dedicated, recognizable 3D figurine
   for each of the 60 units (creatures and structures); focused,
   reducible animations and Low/Medium/High graphics quality.
-- **Illustrated cards**: all 79 cards illustrated (the 10 newest
-  with placeholder renders) in
+- **Illustrated cards**: all 79 cards with a painted illustration in
   a wood-and-parchment frame rendered in code (texts drawn by code,
   ready for new languages); a fanned hand you drag onto the board.
 - **English / Italian**: English by default, EN/IT selector with the
