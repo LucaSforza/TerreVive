@@ -43,7 +43,10 @@ const en = {
   'common.cards': '{count} cards',
 
   'home.tagline':
-    'Cards, hexagonal islets and crystal wells. Build the board, summon your creatures and reach the enemy god.',
+    'Raise islands from the sea, summon your creatures and bring down the enemy god.',
+  'home.free': 'Free, in your browser, no account.',
+  'home.cardsTitle': '{count} cards, all yours',
+  'home.cardsText': 'Fire, Water, Nature and Desert. Every card is unlocked from the first match: pick an element and build your deck.',
   'home.playVsAi': "Play against the AI",
   'home.twoPlayers': '2 players',
   'home.collection': 'Collection',
@@ -454,7 +457,10 @@ const it: Record<MsgKey, string> = {
   'common.cards': '{count} carte',
 
   'home.tagline':
-    'Carte, isolette esagonali e pozzi di cristallo. Costruisci la plancia, evoca le tue creature e raggiungi il dio nemico.',
+    'Fai emergere le isole dal mare, evoca le tue creature e abbatti il dio nemico.',
+  'home.free': 'Gratis, nel browser, senza account.',
+  'home.cardsTitle': '{count} carte, tutte tue',
+  'home.cardsText': 'Fuoco, Acqua, Natura e Deserto. Ogni carta è sbloccata dalla prima partita: scegli un elemento e costruisci il tuo mazzo.',
   'home.playVsAi': 'Gioca contro l’AI',
   'home.twoPlayers': '2 giocatori',
   'home.collection': 'Collezione',

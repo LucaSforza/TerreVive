@@ -78,6 +78,8 @@ import {
   upsertDeck,
   type Settings,
 } from './storage';
+import homeTallUrl from './assets/home/home-tall.webp';
+import homeWideUrl from './assets/home/home-wide.webp';
 import { musicOn, playSfx, setMusicOn, syncMusic, type SfxName } from './audio';
 import { createIslesView } from './view/isles';
 import type { BoardHighlight, BoardView, ElixirHarvest } from './view/boardView';
@@ -903,25 +905,47 @@ function tutorialHtml(): string {
   </div>`;
 }
 
+/** Cards fanned on the home page: one per element, plus a neutral one. */
+const HOME_CARDS = ['v-cervo', 'f-fenice', 'n-cavaliere', 'a-leviatano', 'd-sfinge'];
+
 function homeHtml(): string {
   const stats = loadStats();
-  return `<main class="shell home">
-    <header class="hero">
-      <div class="hero-island" aria-hidden="true"><span class="hero-hex">⬢</span><span class="hero-tree">🌳</span><span class="hero-crystal">💎</span></div>
-      <h1 class="logo">Terre <span>Vive</span></h1>
-      <p class="tagline">${esc(t('home.tagline'))}</p>
+  const tile = (attrs: string, icon: string, label: string, note = ''): string =>
+    `<button type="button" class="home-tile" ${attrs}><span aria-hidden="true">${icon}</span><strong>${esc(label)}</strong>${note ? `<small>${esc(note)}</small>` : ''}</button>`;
+  return `<main class="home">
+    <section class="home-hero">
+      <picture class="home-art" aria-hidden="true">
+        <source media="(max-width: 47.99rem)" srcset="${homeTallUrl}" />
+        <img src="${homeWideUrl}" alt="" fetchpriority="high" />
+      </picture>
       ${langSwitchHtml()}
-    </header>
-    <nav class="home-menu">
-      <button type="button" class="menu-btn primary-menu" data-action="nav" data-screen="setup" data-mode="ai"><span>🤖</span> ${esc(t('home.playVsAi'))}</button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="setup" data-mode="2p"><span>👥</span> ${esc(t('home.twoPlayers'))}</button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="online"><span>🌐</span> ${esc(t('home.online'))}</button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="collection"><span>🃏</span> ${esc(t('home.collection'))} <small>${esc(t('common.cards', { count: CARDS.length }))}</small></button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="decks"><span>🎴</span> ${esc(t('home.myDecks'))} <small>${esc(t('home.customCount', { count: loadDecks().length }))}</small></button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="stats"><span>📊</span> ${esc(t('home.statistics'))} <small>${esc(t('home.matchesCount', { count: stats.total }))}</small></button>
-      <button type="button" class="menu-btn" data-action="rules"><span>📖</span> ${esc(t('common.rules'))}</button>
-      <button type="button" class="menu-btn" data-action="nav" data-screen="settings"><span>⚙️</span> ${esc(t('common.settings'))}</button>
-    </nav>
+      <div class="home-pitch">
+        <h1 class="logo">Terre <span>Vive</span></h1>
+        <p class="tagline">${esc(t('home.tagline'))}</p>
+        <div class="home-play">
+          <button type="button" class="home-cta" data-action="nav" data-screen="setup" data-mode="ai">${esc(t('home.playVsAi'))}</button>
+          <button type="button" class="home-alt" data-action="nav" data-screen="online">${esc(t('home.online'))}</button>
+          <button type="button" class="home-alt" data-action="nav" data-screen="setup" data-mode="2p">${esc(t('home.twoPlayers'))}</button>
+        </div>
+        <p class="home-free">${esc(t('home.free'))}</p>
+      </div>
+    </section>
+    <section class="home-more">
+      <button type="button" class="home-fan" data-action="nav" data-screen="collection" aria-label="${esc(t('home.collection'))}">
+        ${HOME_CARDS.map((id, i) => `<span class="fan-card" style="--i:${i - 2}">${cardFaceHtml(CARD_BY_ID[id])}</span>`).join('')}
+      </button>
+      <div class="home-cards">
+        <h2>${esc(t('home.cardsTitle', { count: CARDS.length }))}</h2>
+        <p>${esc(t('home.cardsText'))}</p>
+        <nav class="home-tiles">
+          ${tile('data-action="nav" data-screen="collection"', '🃏', t('home.collection'), t('common.cards', { count: CARDS.length }))}
+          ${tile('data-action="nav" data-screen="decks"', '🎴', t('home.myDecks'), t('home.customCount', { count: loadDecks().length }))}
+          ${tile('data-action="nav" data-screen="stats"', '📊', t('home.statistics'), t('home.matchesCount', { count: stats.total }))}
+          ${tile('data-action="rules"', '📖', t('common.rules'))}
+          ${tile('data-action="nav" data-screen="settings"', '⚙️', t('common.settings'))}
+        </nav>
+      </div>
+    </section>
     <p class="privacy">${esc(t('home.privacy'))}</p>
   </main>`;
 }
